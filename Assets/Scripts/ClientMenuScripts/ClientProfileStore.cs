@@ -1,33 +1,27 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
 using UnityEngine;
 
 namespace MushroomSurvival.ClientUI
 {
-    // PlayerPrefs에 저장되는 로컬 사용자 데이터입니다.
+    // CSV 파일로 저장하는 로컬 사용자 데이터입니다.
     [Serializable]
     public sealed class ClientProfile
     {
-        // 저장 데이터 구조의 버전입니다.
         public int schemaVersion = 1;
-        // 현재 보유한 로컬 재화입니다.
         public int softCurrency;
-        // 마지막으로 선택한 캐릭터입니다.
         public ClientCharacterId selectedCharacter = ClientCharacterId.Dog;
-        // 보유 코스메틱 ID 목록입니다.
         public List<string> ownedCosmeticIds = new List<string>();
-        // 캐릭터마다 장착한 꾸미기 정보입니다.
         public List<ClientCharacterLoadout> characterLoadouts = new List<ClientCharacterLoadout>();
-        // 중복 보상 수령 방지를 위해 기록한 경기 ID 목록입니다.
         public List<string> claimedMatchIds = new List<string>();
-        // 전체 음량 설정값(0~1)입니다.
         [Range(0, 1)] public float masterVolume = 1f;
-        // 음악 음량 설정값(0~1)입니다.
         [Range(0, 1)] public float musicVolume = .8f;
-        // 효과음 음량 설정값(0~1)입니다.
         [Range(0, 1)] public float effectsVolume = 1f;
+        [Range(0, 2)] public int languageIndex;
 
-        // 지정 캐릭터의 장착 데이터를 찾아 반환합니다.
         public ClientCharacterLoadout LoadoutFor(ClientCharacterId id)
         {
             return characterLoadouts != null
@@ -36,17 +30,15 @@ namespace MushroomSurvival.ClientUI
         }
     }
 
-    /// <summary>프로필 데이터를 불러오고 저장하며, Unity UI 오브젝트는 다루지 않습니다.</summary>
+    /// <summary>프로필을 CSV로 저장하고 불러옵니다. Unity UI 오브젝트는 다루지 않습니다.</summary>
     public sealed class ClientProfileStore
     {
-        // 프로필 저장에 사용하는 PlayerPrefs 키입니다.
-        private const string PlayerPrefsKey = "mushroom-survival.client-profile.v1";
+        private const string FileName = "client-profile.csv";
         private ClientMenuCatalog catalog;
         public ClientProfile Profile { get; private set; }
-        // 프로필 데이터가 바뀌었을 때 UI 갱신을 알리는 이벤트입니다.
+        public static string SaveFilePath => Path.Combine(Application.persistentDataPath, FileName);
         public event Action<ClientProfile> Changed;
 
-        // 카탈로그를 기준으로 프로필을 불러오고 보정한 뒤 저장합니다.
         public void Initialize(ClientMenuCatalog menuCatalog)
         {
             catalog = menuCatalog;
@@ -55,20 +47,17 @@ namespace MushroomSurvival.ClientUI
             Save();
         }
 
-        // 카탈로그에 존재하는 캐릭터만 선택 상태로 저장합니다.
         public void SelectCharacter(ClientCharacterId id)
         {
             if (catalog == null || catalog.FindCharacter(id) == null) return;
             Update(profile => profile.selectedCharacter = id);
         }
 
-        // 지정 캐릭터의 장착 정보를 조회합니다.
         public ClientCharacterLoadout LoadoutFor(ClientCharacterId character)
         {
             return Profile != null ? Profile.LoadoutFor(character) : null;
         }
 
-        // 세 종류의 음량 값을 0~1 범위로 제한하여 저장합니다.
         public void SetVolumes(float master, float music, float effects)
         {
             Update(profile =>
@@ -79,7 +68,11 @@ namespace MushroomSurvival.ClientUI
             });
         }
 
-        // 프로필을 수정하고 정규화·저장한 다음 변경 이벤트를 알립니다.
+        public void SetLanguageIndex(int index)
+        {
+            Update(profile => profile.languageIndex = Mathf.Clamp(index, 0, 2));
+        }
+
         internal void Update(Action<ClientProfile> update)
         {
             if (Profile == null) return;
@@ -89,25 +82,75 @@ namespace MushroomSurvival.ClientUI
             Changed?.Invoke(Profile);
         }
 
-        // PlayerPrefs의 JSON을 읽고 실패하면 기본 프로필을 생성합니다.
         private ClientProfile Load()
         {
-            if (!PlayerPrefs.HasKey(PlayerPrefsKey)) return NewProfile();
-            try { return JsonUtility.FromJson<ClientProfile>(PlayerPrefs.GetString(PlayerPrefsKey)) ?? NewProfile(); }
+            if (!File.Exists(SaveFilePath)) return NewProfile();
+            try
+            {
+                var profile = NewProfile();
+                foreach (var row in ParseCsv(File.ReadAllText(SaveFilePath, Encoding.UTF8)))
+                {
+                    if (row.Count == 0) continue;
+                    switch (row[0])
+                    {
+                        case "profile":
+                            ReadProfileValue(profile, row);
+                            break;
+                        case "owned":
+                            if (row.Count > 1 && !string.IsNullOrEmpty(row[1])) profile.ownedCosmeticIds.Add(row[1]);
+                            break;
+                        case "claimed":
+                            if (row.Count > 1 && !string.IsNullOrEmpty(row[1])) profile.claimedMatchIds.Add(row[1]);
+                            break;
+                        case "loadout":
+                            ReadLoadout(profile, row);
+                            break;
+                    }
+                }
+                return profile;
+            }
             catch (Exception exception)
             {
-                Debug.LogWarning("Could not read client menu profile; using defaults. " + exception.Message);
+                Debug.LogWarning("Could not read client profile CSV; using defaults. " + exception.Message);
                 return NewProfile();
             }
         }
 
-        // 카탈로그의 초기 재화를 적용한 새 프로필을 만듭니다.
+        private static void ReadProfileValue(ClientProfile profile, List<string> row)
+        {
+            if (row.Count < 3) return;
+            var value = row[2];
+            switch (row[1])
+            {
+                case "schemaVersion": int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out profile.schemaVersion); break;
+                case "softCurrency": int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out profile.softCurrency); break;
+                case "selectedCharacter":
+                    if (Enum.TryParse(value, true, out ClientCharacterId character)) profile.selectedCharacter = character;
+                    break;
+                case "masterVolume": float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out profile.masterVolume); break;
+                case "musicVolume": float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out profile.musicVolume); break;
+                case "effectsVolume": float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out profile.effectsVolume); break;
+                case "languageIndex": int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out profile.languageIndex); break;
+            }
+        }
+
+        private static void ReadLoadout(ClientProfile profile, List<string> row)
+        {
+            if (row.Count < 5 || !Enum.TryParse(row[1], true, out ClientCharacterId character)) return;
+            profile.characterLoadouts.Add(new ClientCharacterLoadout
+            {
+                character = character,
+                equippedSkinId = row[2],
+                equippedVoiceId = row[3],
+                equippedVictoryPoseId = row[4]
+            });
+        }
+
         private ClientProfile NewProfile()
         {
             return new ClientProfile { softCurrency = catalog != null ? Mathf.Max(0, catalog.startingCurrency) : 0 };
         }
 
-        // 누락된 목록과 캐릭터별 장착 정보를 보정하고 값 범위를 정리합니다.
         private void Normalize()
         {
             if (Profile == null) Profile = NewProfile();
@@ -119,6 +162,7 @@ namespace MushroomSurvival.ClientUI
             Profile.masterVolume = Mathf.Clamp01(Profile.masterVolume);
             Profile.musicVolume = Mathf.Clamp01(Profile.musicVolume);
             Profile.effectsVolume = Mathf.Clamp01(Profile.effectsVolume);
+            Profile.languageIndex = Mathf.Clamp(Profile.languageIndex, 0, 2);
             if (catalog == null) return;
             if (catalog.characters != null)
                 foreach (var character in catalog.characters)
@@ -130,11 +174,93 @@ namespace MushroomSurvival.ClientUI
                     Profile.ownedCosmeticIds.Add(item.id);
         }
 
-        // 현재 프로필을 JSON으로 직렬화해 PlayerPrefs에 저장합니다.
         private void Save()
         {
-            PlayerPrefs.SetString(PlayerPrefsKey, JsonUtility.ToJson(Profile));
-            PlayerPrefs.Save();
+            var folder = Path.GetDirectoryName(SaveFilePath);
+            if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
+            var csv = new StringBuilder();
+            AppendRow(csv, "record", "key", "value1", "value2", "value3");
+            AppendRow(csv, "profile", "schemaVersion", Profile.schemaVersion.ToString(CultureInfo.InvariantCulture));
+            AppendRow(csv, "profile", "softCurrency", Profile.softCurrency.ToString(CultureInfo.InvariantCulture));
+            AppendRow(csv, "profile", "selectedCharacter", Profile.selectedCharacter.ToString());
+            AppendRow(csv, "profile", "masterVolume", Profile.masterVolume.ToString("R", CultureInfo.InvariantCulture));
+            AppendRow(csv, "profile", "musicVolume", Profile.musicVolume.ToString("R", CultureInfo.InvariantCulture));
+            AppendRow(csv, "profile", "effectsVolume", Profile.effectsVolume.ToString("R", CultureInfo.InvariantCulture));
+            AppendRow(csv, "profile", "languageIndex", Profile.languageIndex.ToString(CultureInfo.InvariantCulture));
+            foreach (var id in Profile.ownedCosmeticIds) AppendRow(csv, "owned", id);
+            foreach (var id in Profile.claimedMatchIds) AppendRow(csv, "claimed", id);
+            foreach (var loadout in Profile.characterLoadouts)
+                if (loadout != null)
+                    AppendRow(csv, "loadout", loadout.character.ToString(), loadout.equippedSkinId, loadout.equippedVoiceId, loadout.equippedVictoryPoseId);
+
+            try
+            {
+                File.WriteAllText(SaveFilePath, csv.ToString(), new UTF8Encoding(false));
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError("Could not save client profile CSV at " + SaveFilePath + ". " + exception.Message);
+            }
+        }
+
+        private static void AppendRow(StringBuilder output, params string[] fields)
+        {
+            for (var i = 0; i < fields.Length; i++)
+            {
+                if (i > 0) output.Append(',');
+                var value = fields[i] ?? string.Empty;
+                var escaped = value.Replace("\"", "\"\"");
+                if (escaped.IndexOfAny(new[] { ',', '"', '\r', '\n' }) >= 0)
+                    output.Append('"').Append(escaped).Append('"');
+                else
+                    output.Append(escaped);
+            }
+            output.Append("\r\n");
+        }
+
+        private static List<List<string>> ParseCsv(string source)
+        {
+            var rows = new List<List<string>>();
+            var row = new List<string>();
+            var field = new StringBuilder();
+            var quoted = false;
+            for (var i = 0; i < source.Length; i++)
+            {
+                var ch = source[i];
+                if (quoted)
+                {
+                    if (ch == '"' && i + 1 < source.Length && source[i + 1] == '"')
+                    {
+                        field.Append('"');
+                        i++;
+                    }
+                    else if (ch == '"') quoted = false;
+                    else field.Append(ch);
+                    continue;
+                }
+
+                if (ch == '"' && field.Length == 0) quoted = true;
+                else if (ch == ',')
+                {
+                    row.Add(field.ToString());
+                    field.Length = 0;
+                }
+                else if (ch == '\n')
+                {
+                    row.Add(field.ToString().TrimEnd('\r'));
+                    field.Length = 0;
+                    if (row.Count > 1 || row[0].Length > 0) rows.Add(row);
+                    row = new List<string>();
+                }
+                else field.Append(ch);
+            }
+            if (quoted) throw new FormatException("CSV field has an unclosed quote.");
+            if (field.Length > 0 || row.Count > 0)
+            {
+                row.Add(field.ToString().TrimEnd('\r'));
+                rows.Add(row);
+            }
+            return rows;
         }
     }
 }

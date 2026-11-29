@@ -12,8 +12,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b6617ed59d9a9d64d9ba99aa5b71a1bd, type: 3}
   m_Name: ClientMenuCatalog
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.ClientUI.ClientMenuCatalog
-  startingCurrency: 0
-  rankRewards: 00000000000000000000000000000000
+  startingCurrency: 1000
+  rankRewards:
+  - 1000
+  - 700
+  - 500
+  - 300
   characters:
   - id: 0
     displayName: "\uAC15\uC544\uC9C0"
@@ -35,7 +39,84 @@ MonoBehaviour:
     description: 
     portrait: {fileID: 0}
     hasAssignedSkill: 1
-  cosmetics: []
+  - id: 4
+    displayName: "\uB2E4\uB78C\uC950"
+    description: ""
+    portrait: {fileID: 0}
+    hasAssignedSkill: 1
+  cosmetics:
+  - id: skin_forest
+    kind: 0
+    character: 5
+    displayName: "\uC232 \uC0B0\uCC45 \uC2A4\uD0A8"
+    description: "\uC784\uC2DC \uC0C1\uC810 \uC2DC\uC5F0 \uC0C1\uD488"
+    price: 250
+    icon: {fileID: 0}
+    previewSprite: {fileID: 0}
+    previewAudio: {fileID: 0}
+    characterAudio: {fileID: 0}
+    animatorState: ""
+    materialOverrides: []
+  - id: skin_autumn
+    kind: 0
+    character: 5
+    displayName: "\uAC00\uC744 \uD48D\uACBD \uC2A4\uD0A8"
+    description: "\uC784\uC2DC \uC0C1\uC810 \uC2DC\uC5F0 \uC0C1\uD488"
+    price: 400
+    icon: {fileID: 0}
+    previewSprite: {fileID: 0}
+    previewAudio: {fileID: 0}
+    characterAudio: {fileID: 0}
+    animatorState: ""
+    materialOverrides: []
+  - id: voice_playful
+    kind: 1
+    character: 5
+    displayName: "\uC7A5\uB09C\uC2A4\uB7F0 \uC74C\uC131"
+    description: "\uC784\uC2DC \uC0C1\uC810 \uC2DC\uC5F0 \uC0C1\uD488"
+    price: 150
+    icon: {fileID: 0}
+    previewSprite: {fileID: 0}
+    previewAudio: {fileID: 0}
+    characterAudio: {fileID: 0}
+    animatorState: ""
+    materialOverrides: []
+  - id: voice_bold
+    kind: 1
+    character: 5
+    displayName: "\uC6A9\uAC10\uD55C \uC74C\uC131"
+    description: "\uC784\uC2DC \uC0C1\uC810 \uC2DC\uC5F0 \uC0C1\uD488"
+    price: 300
+    icon: {fileID: 0}
+    previewSprite: {fileID: 0}
+    previewAudio: {fileID: 0}
+    characterAudio: {fileID: 0}
+    animatorState: ""
+    materialOverrides: []
+  - id: pose_victory
+    kind: 2
+    character: 5
+    displayName: "\uB2F9\uB2F9\uD55C \uC2B9\uB9AC \uD3EC\uC988"
+    description: "\uC784\uC2DC \uC0C1\uC810 \uC2DC\uC5F0 \uC0C1\uD488"
+    price: 500
+    icon: {fileID: 0}
+    previewSprite: {fileID: 0}
+    previewAudio: {fileID: 0}
+    characterAudio: {fileID: 0}
+    animatorState: ""
+    materialOverrides: []
+  - id: pose_dance
+    kind: 2
+    character: 5
+    displayName: "\uC2E0\uB098\uB294 \uB304\uC2A4 \uD3EC\uC988"
+    description: "\uC784\uC2DC \uC0C1\uC810 \uC2DC\uC5F0 \uC0C1\uD488"
+    price: 700
+    icon: {fileID: 0}
+    previewSprite: {fileID: 0}
+    previewAudio: {fileID: 0}
+    characterAudio: {fileID: 0}
+    animatorState: ""
+    materialOverrides: []
   items:
   - itemId: 001
     displayName: "\uBB3C\uC6C5\uB369\uC774"

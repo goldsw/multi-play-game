@@ -42,6 +42,8 @@ namespace MushroomSurvival.ClientUI
         [SerializeField] private List<ClientCharacterSceneBinding> sceneCharacters = new List<ClientCharacterSceneBinding>();
         // 선택하지 않은 캐릭터 모델을 비활성화할지 결정합니다.
         [SerializeField] private bool hideUnselectedSceneCharacters = true;
+        [Tooltip("sceneRoot의 자식으로 모델을 배치하면 Animator, AudioSource, Renderer를 자동으로 찾습니다.")]
+        [SerializeField] private bool autoResolveModelComponents = true;
 
         private ClientMenuCatalog catalog;
         private ClientProfile profile;
@@ -57,6 +59,7 @@ namespace MushroomSurvival.ClientUI
 
             activeBinding = null;
             if (sceneCharacters == null) return;
+            if (autoResolveModelComponents) ResolveModelComponents();
             foreach (var binding in sceneCharacters)
             {
                 if (binding == null) continue;
@@ -77,6 +80,35 @@ namespace MushroomSurvival.ClientUI
 
             ApplyEquippedSkin();
             SetEquippedVoiceClip();
+        }
+
+        // 미리 배치한 모델 루트의 컴포넌트를 찾아 Inspector 바인딩을 보완합니다.
+        private void ResolveModelComponents()
+        {
+            foreach (var binding in sceneCharacters)
+            {
+                if (binding == null || binding.sceneRoot == null) continue;
+                if (binding.animator == null)
+                    binding.animator = binding.sceneRoot.GetComponentInChildren<Animator>(true);
+                if (binding.voiceSource == null)
+                    binding.voiceSource = binding.sceneRoot.GetComponentInChildren<AudioSource>(true);
+                if (binding.renderers == null)
+                    binding.renderers = new List<ClientCharacterRendererSlot>();
+                if (binding.renderers.Count > 0) continue;
+
+                var modelRenderers = binding.sceneRoot.GetComponentsInChildren<Renderer>(true);
+                for (var i = 0; i < modelRenderers.Length; i++)
+                {
+                    var target = modelRenderers[i];
+                    if (target == null) continue;
+                    binding.renderers.Add(new ClientCharacterRendererSlot
+                    {
+                        key = $"{target.name}_{i}",
+                        target = target,
+                        defaultMaterials = target.sharedMaterials
+                    });
+                }
+            }
         }
 
         // 장착한 승리 포즈의 Animator 상태를 재생합니다.

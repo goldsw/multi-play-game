@@ -47,6 +47,9 @@ namespace MushroomSurvival.ClientUI
         [SerializeField] private Text victoryPoseStatus;
         [SerializeField] private ClientMenuCosmeticSlot[] cosmeticSlots = Array.Empty<ClientMenuCosmeticSlot>();
         [SerializeField] private Text[] itemRows = Array.Empty<Text>();
+        [Tooltip("상점 구매 버튼에 붙은 기존 Text를 런타임에 갱신합니다.")]
+        [SerializeField] private Button purchaseButton;
+        [SerializeField] private Text purchaseButtonLabel;
 
         // 화면에서 갱신할 텍스트와 이미지 참조입니다.
         [Header("Existing scene labels and preview images")]
@@ -137,6 +140,11 @@ namespace MushroomSurvival.ClientUI
             {
                 var button = action.GetComponent<Button>();
                 if (button == null) continue;
+                if (action.action == ClientMenuActionType.PurchaseSelected)
+                {
+                    purchaseButton = button;
+                    if (purchaseButtonLabel == null) purchaseButtonLabel = button.GetComponentInChildren<Text>(true);
+                }
                 var capturedAction = action;
                 UnityAction callback = () => Dispatch(capturedAction.action, capturedAction.index);
                 button.onClick.AddListener(callback);
@@ -167,12 +175,11 @@ namespace MushroomSurvival.ClientUI
             if (languageDropdown == null) return;
             if (languageDropdown.options == null || languageDropdown.options.Count == 0)
                 languageDropdown.AddOptions(new List<string> { "한국어", "English", "日本語" });
-            var selected = Mathf.Clamp(PlayerPrefs.GetInt("mushroom-survival.language", 0), 0, languageDropdown.options.Count - 1);
+            var selected = Mathf.Clamp(profiles.Profile.languageIndex, 0, languageDropdown.options.Count - 1);
             languageDropdown.SetValueWithoutNotify(selected);
             languageListener = value =>
             {
-                PlayerPrefs.SetInt("mushroom-survival.language", value);
-                PlayerPrefs.Save();
+                profiles.SetLanguageIndex(value);
                 SetNotice("언어 선택이 저장되었습니다. 번역 데이터는 별도 연결이 필요합니다.");
             };
             languageDropdown.onValueChanged.AddListener(languageListener);
@@ -203,12 +210,14 @@ namespace MushroomSurvival.ClientUI
             }
         }
 
-        // 지정 페이지 하나만 표시하고 해당 페이지의 데이터를 갱신합니다.
+        // 메뉴 창을 전환할 때 로비를 배경으로 유지하고 전체 화면 흐름에서는 숨깁니다.
         private void ShowPage(int index)
         {
             if (pages == null || index < 0 || index >= pages.Length) return;
+            var keepLobbyBehindWindow = index == 1 || index == 2 || index == 3 || index == 7;
             for (var i = 0; i < pages.Length; i++)
-                if (pages[i] != null) pages[i].SetActive(i == index);
+                if (pages[i] != null)
+                    pages[i].SetActive(i == index || (i == 0 && keepLobbyBehindWindow));
             SetNotice(string.Empty);
             if (index == 1) { RefreshCharacter(); RefreshVictoryPoses(); }
             if (index == 2) RefreshCosmetics();
@@ -460,7 +469,7 @@ namespace MushroomSurvival.ClientUI
                 if (slot.root != null) slot.root.SetActive(hasItem);
                 if (!hasItem) continue;
                 var item = visibleCosmetics[i];
-                if (slot.label != null) slot.label.text = $"{item.displayName}\n{(economy.Owns(item.id) ? "보유" : $"{item.price:N0} 잎")}";
+                if (slot.label != null) slot.label.text = item.displayName;
                 if (slot.icon != null && item.icon != null) slot.icon.sprite = item.icon;
             }
             if (selectedCosmetic != null && !visibleCosmetics.Contains(selectedCosmetic)) selectedCosmetic = null;
@@ -473,11 +482,28 @@ namespace MushroomSurvival.ClientUI
             if (selectedCosmetic == null)
             {
                 if (shopDetails != null) shopDetails.text = catalog.cosmetics == null || catalog.cosmetics.Count == 0 ? "등록된 상품이 없습니다." : "상품을 선택하세요.";
+                RefreshPurchaseButton(null);
                 return;
             }
             var state = economy.Owns(selectedCosmetic.id) ? "보유 중" : $"가격: {selectedCosmetic.price:N0} 잎";
             if (shopDetails != null) shopDetails.text = $"{selectedCosmetic.displayName}\n{selectedCosmetic.description}\n{state}";
             if (cosmeticPreviewImage != null && selectedCosmetic.previewSprite != null) cosmeticPreviewImage.sprite = selectedCosmetic.previewSprite;
+            RefreshPurchaseButton(selectedCosmetic);
+        }
+
+        // 선택 상품의 가격 또는 보유 상태를 구매 버튼 텍스트에 표시합니다.
+        private void RefreshPurchaseButton(ClientCosmeticDefinition item)
+        {
+            if (purchaseButton == null && purchaseButtonLabel == null) return;
+            var owned = item != null && economy != null && economy.Owns(item.id);
+            if (purchaseButtonLabel != null)
+            {
+                purchaseButtonLabel.text = item == null ? "상품 선택" : owned ? "보유중" : $"{item.price:N0} 잎";
+                purchaseButtonLabel.color = item == null || owned
+                    ? new Color(.55f, .55f, .55f, 1f)
+                    : new Color(.82f, .12f, .16f, 1f);
+            }
+            if (purchaseButton != null) purchaseButton.interactable = item != null && !owned;
         }
 
         // 선택 등수의 로컬 미리보기 보상을 표시합니다.
