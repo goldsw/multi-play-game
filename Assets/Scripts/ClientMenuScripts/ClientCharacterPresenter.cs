@@ -92,6 +92,13 @@ namespace MushroomSurvival.ClientUI
             SetEquippedVoiceClip();
         }
 
+        // 경기 장면이 열리는 동안 현재 로비 캐릭터 모델을 숨기고, 복귀 시 다시 표시합니다.
+        public void SetActiveCharacterVisible(bool visible)
+        {
+            if (activeBinding?.sceneRoot != null)
+                activeBinding.sceneRoot.SetActive(visible);
+        }
+
         // 씬에서 미리 만든 RawImage와 카메라를 공유 RenderTexture에 연결합니다.
         private void BindPreviewOutput()
         {

@@ -106,6 +106,8 @@ namespace MushroomSurvival.ClientUI.Editor
                     Undo.CollapseUndoOperations(undoGroup);
                 }
 
+                EnsureSettingsQuitButton(lobby);
+
                 var legacyView = FindInScene<MushroomSurvival.LobbyView>(lobby);
                 if (legacyView != null && legacyView.enabled)
                 {
@@ -224,8 +226,49 @@ namespace MushroomSurvival.ClientUI.Editor
 
             var roomCodeText = FindNamedObject(lobby, "Text_RoomNumber");
             SetObjectActive(roomCodeText, false);
+            EnsureSettingsQuitButton(lobby);
             EditorUtility.SetDirty(menu);
             EditorUtility.SetDirty(createStartLabel);
+        }
+
+        private static void EnsureSettingsQuitButton(Scene lobby)
+        {
+            var button = FindNamedObject(lobby, "Button_QuitGame");
+            if (button == null)
+            {
+                var settingsPage = FindNamedObject(lobby, "Page_3_Settings");
+                var template = FindNamedObject(lobby, "Button_Leave_2");
+                if (settingsPage == null || template == null)
+                    throw new System.InvalidOperationException("The Settings page or its scene button template was not found.");
+
+                button = Object.Instantiate(template, settingsPage.transform, false);
+                Undo.RegisterCreatedObjectUndo(button, "Add Game Quit Button");
+                button.name = "Button_QuitGame";
+                var rect = button.GetComponent<RectTransform>();
+                if (rect != null)
+                {
+                    Undo.RecordObject(rect, "Position Game Quit Button");
+                    rect.anchoredPosition = new Vector2(270f, -300f);
+                }
+                var label = button.GetComponentInChildren<Text>(true);
+                if (label != null) label.gameObject.name = "Label_QuitGame";
+            }
+
+            var action = button.GetComponent<ClientMenuAction>();
+            if (action == null) action = Undo.AddComponent<ClientMenuAction>(button);
+            Undo.RecordObject(action, "Configure Game Quit Button");
+            action.action = ClientMenuActionType.QuitGame;
+            action.index = 0;
+
+            var buttonLabel = button.GetComponentInChildren<Text>(true);
+            if (buttonLabel != null)
+            {
+                Undo.RecordObject(buttonLabel, "Label Game Quit Button");
+                buttonLabel.text = "게임 종료";
+                EditorUtility.SetDirty(buttonLabel);
+            }
+            EditorUtility.SetDirty(action);
+            EditorUtility.SetDirty(button);
         }
 
         private static Text EnsureHostIndicator(Scene lobby)
@@ -273,31 +316,25 @@ namespace MushroomSurvival.ClientUI.Editor
                 throw new System.InvalidOperationException("An existing lobby service reference is missing from MultiplayerLobby.");
 
             var bootstrap = FindInScene<MushroomSurvival.LobbyBootstrap>(lobby);
-            if (bootstrap != null && bootstrap.enabled)
-            {
-                Undo.RecordObject(bootstrap, "Disable Automatic Lobby Host");
-                bootstrap.enabled = false;
-                EditorUtility.SetDirty(bootstrap);
-            }
+            if (bootstrap == null)
+                throw new System.InvalidOperationException("LobbyBootstrap was not found in MultiplayerLobby.");
+
+            Undo.RecordObject(bootstrap, "Configure Lobby Bootstrap");
+            bootstrap.Configure(networkManager, networkState, sessionManager, presenter, view);
+            bootstrap.ConfigurePreview(preview);
+            bootstrap.enabled = true;
+
+            var serializedBootstrap = new SerializedObject(bootstrap);
+            var openRoomOnStart = serializedBootstrap.FindProperty("openRoomOnStart");
+            if (openRoomOnStart == null)
+                throw new System.InvalidOperationException("LobbyBootstrap is missing its openRoomOnStart setting.");
+            openRoomOnStart.boolValue = false;
+            serializedBootstrap.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(bootstrap);
 
             var composition = FindInScene<ClientMenuSessionComposition>(lobby);
-            if (composition == null)
-            {
-                var root = new GameObject("ClientMenuSessionComposition");
-                Undo.RegisterCreatedObjectUndo(root, "Add Client Menu Session Composition");
-                SceneManager.MoveGameObjectToScene(root, lobby);
-                composition = Undo.AddComponent<ClientMenuSessionComposition>(root);
-            }
-
-            var serialized = new SerializedObject(composition);
-            serialized.FindProperty("networkManager").objectReferenceValue = networkManager;
-            serialized.FindProperty("networkState").objectReferenceValue = networkState;
-            serialized.FindProperty("sessionManager").objectReferenceValue = sessionManager;
-            serialized.FindProperty("presenter").objectReferenceValue = presenter;
-            serialized.FindProperty("view").objectReferenceValue = view;
-            serialized.FindProperty("preview").objectReferenceValue = preview;
-            serialized.ApplyModifiedPropertiesWithoutUndo();
-            EditorUtility.SetDirty(composition);
+            if (composition != null)
+                Undo.DestroyObjectImmediate(composition.gameObject);
         }
 
         private static void SetAction(GameObject target, ClientMenuActionType action)

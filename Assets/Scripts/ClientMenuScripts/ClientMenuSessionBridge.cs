@@ -11,6 +11,8 @@ namespace MushroomSurvival.ClientUI
     /// </summary>
     public sealed class ClientMenuSessionBridge : MonoBehaviour
     {
+        private const float CharacterSelectionRetrySeconds = 0.5f;
+
         [SerializeField] private ClientMenuController menu;
         [SerializeField] private MushroomSurvival.SessionManager sessionManager;
         [SerializeField] private NetworkManager networkManager;
@@ -24,6 +26,7 @@ namespace MushroomSurvival.ClientUI
         private bool pendingMatchStart;
         private ClientCharacterId pendingStartCharacter;
         private float pendingStartDeadline;
+        private float nextCharacterSelectionRetryAt;
 
         private void Start()
         {
@@ -90,6 +93,7 @@ namespace MushroomSurvival.ClientUI
 
             pendingMatchStart = true;
             pendingStartDeadline = Time.realtimeSinceStartup + 5f;
+            nextCharacterSelectionRetryAt = Time.realtimeSinceStartup + CharacterSelectionRetrySeconds;
             menu?.PresentCharacterSyncMessage("캐릭터 선택을 방에 반영하고 있습니다...");
         }
 
@@ -102,6 +106,7 @@ namespace MushroomSurvival.ClientUI
             {
                 pendingStartCharacter = menu.SelectedCharacter;
                 pendingStartDeadline = Time.realtimeSinceStartup + 5f;
+                nextCharacterSelectionRetryAt = Time.realtimeSinceStartup + CharacterSelectionRetrySeconds;
                 SendCharacterSelection(pendingStartCharacter);
             }
 
@@ -110,6 +115,12 @@ namespace MushroomSurvival.ClientUI
             {
                 pendingMatchStart = false;
                 return;
+            }
+
+            if (Time.realtimeSinceStartup >= nextCharacterSelectionRetryAt)
+            {
+                SendCharacterSelection(pendingStartCharacter);
+                nextCharacterSelectionRetryAt = Time.realtimeSinceStartup + CharacterSelectionRetrySeconds;
             }
 
             if (IsCharacterSelectionReplicated(pendingStartCharacter))
@@ -159,6 +170,7 @@ namespace MushroomSurvival.ClientUI
             {
                 pendingStartCharacter = selectedCharacter;
                 pendingStartDeadline = Time.realtimeSinceStartup + 5f;
+                nextCharacterSelectionRetryAt = Time.realtimeSinceStartup + CharacterSelectionRetrySeconds;
             }
             SendCharacterSelection(selectedCharacter);
         }
@@ -178,16 +190,30 @@ namespace MushroomSurvival.ClientUI
                 lobbyNetworkState.Status != MushroomSurvival.SessionStatus.Lobby)
                 return;
 
-            int runnerCharacterId = ToRunnerCharacterId(selectedCharacter);
-            if (lobbyNetworkState.LocalCharacterId != runnerCharacterId)
-                lobbyNetworkState.SelectCharacter(runnerCharacterId);
+            if (IsCharacterSelectionReplicated(selectedCharacter))
+                return;
+
+            lobbyNetworkState.SelectCharacter(ToRunnerCharacterId(selectedCharacter));
         }
 
         private bool IsCharacterSelectionReplicated(ClientCharacterId selectedCharacter)
         {
-            return lobbyNetworkState != null && lobbyNetworkState.IsSpawned &&
-                   lobbyNetworkState.Status == MushroomSurvival.SessionStatus.Lobby &&
-                   lobbyNetworkState.LocalCharacterId == ToRunnerCharacterId(selectedCharacter);
+            if (networkManager == null)
+                networkManager = FindFirstObjectByType<NetworkManager>();
+            if (networkManager == null || !networkManager.IsListening || lobbyNetworkState == null ||
+                !lobbyNetworkState.IsSpawned || lobbyNetworkState.Status != MushroomSurvival.SessionStatus.Lobby)
+                return false;
+
+            int expectedCharacterId = ToRunnerCharacterId(selectedCharacter);
+            var slots = lobbyNetworkState.GetSlots();
+            for (int index = 0; index < slots.Length; index++)
+            {
+                var slot = slots[index];
+                if (slot.Occupied && slot.ClientId == networkManager.LocalClientId)
+                    return slot.CharacterId == expectedCharacterId;
+            }
+
+            return false;
         }
 
         private static int ToRunnerCharacterId(ClientCharacterId character) => character switch

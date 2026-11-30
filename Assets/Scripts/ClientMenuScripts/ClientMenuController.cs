@@ -107,6 +107,7 @@ namespace MushroomSurvival.ClientUI
         private int selectedRewardRank = 1;
         private bool locallyReady;
         private bool showingMatchResult;
+        private bool returningToRoomEntryAfterLeave;
 
         public ClientCharacterId SelectedCharacter => profiles != null && profiles.Profile != null
             ? profiles.Profile.selectedCharacter
@@ -235,6 +236,7 @@ namespace MushroomSurvival.ClientUI
                 case ClientMenuActionType.SubmitMessagePreview: SubmitMessage(); break;
                 case ClientMenuActionType.LeaveRoomPreview: LeaveRoom(); break;
                 case ClientMenuActionType.StartMatch: RequestMatchStart(); break;
+                case ClientMenuActionType.QuitGame: QuitGame(); break;
             }
         }
 
@@ -418,6 +420,7 @@ namespace MushroomSurvival.ClientUI
         // 방 생성 또는 참가 미리보기 이벤트를 알리고 상태 문구를 갱신합니다.
         private void RequestRoom(bool create)
         {
+            returningToRoomEntryAfterLeave = false;
             var code = roomCodeInput != null ? roomCodeInput.text.Trim() : string.Empty;
             var hasRequestHandler = RoomRequestPreview != null;
             RoomRequestPreview?.Invoke(code, create);
@@ -428,10 +431,34 @@ namespace MushroomSurvival.ClientUI
         // 실제 방 나가기는 네트워크 브리지가 처리하며, 연결되지 않은 미리보기에서는 안내만 표시합니다.
         private void LeaveRoom()
         {
+            returningToRoomEntryAfterLeave = true;
             var hasLeaveHandler = RoomLeaveRequested != null;
             RoomLeaveRequested?.Invoke();
             if (!hasLeaveHandler && lobbyStatus != null)
                 lobbyStatus.text = "방 나가기 미리보기 · 네트워크 연결이 필요합니다.";
+            ShowRoomEntryAfterLeave();
+        }
+
+        private void ShowRoomEntryAfterLeave()
+        {
+            SetActiveIfAssigned(roomCodeEntryRoot, true);
+            SetActiveIfAssigned(roomJoinButtonRoot, true);
+            SetActiveIfAssigned(roomCreateStartButtonRoot, true);
+            SetActiveIfAssigned(roomLeaveButtonRoot, false);
+            SetActiveIfAssigned(roomMessageButtonRoot, false);
+            if (roomCodeLabel != null) roomCodeLabel.gameObject.SetActive(false);
+            if (roomHostIndicatorLabel != null) roomHostIndicatorLabel.gameObject.SetActive(false);
+            if (roomCodeInput != null) roomCodeInput.SetTextWithoutNotify(string.Empty);
+
+            if (roomCreateStartButtonRoot != null)
+            {
+                var action = roomCreateStartButtonRoot.GetComponent<ClientMenuAction>();
+                if (action != null) action.action = ClientMenuActionType.CreateRoomPreview;
+                var button = roomCreateStartButtonRoot.GetComponent<Button>();
+                if (button != null) button.interactable = true;
+            }
+            if (roomCreateStartButtonLabel != null) roomCreateStartButtonLabel.text = "방 만들기";
+            if (lobbyStatus != null) lobbyStatus.text = "다른 방 번호를 입력하거나 새 방을 만드세요.";
         }
 
         private void RequestMatchStart()
@@ -552,6 +579,8 @@ namespace MushroomSurvival.ClientUI
             var matchSceneActive = state.Status == MushroomSurvival.SessionStatus.LoadingInGame ||
                                    state.Status == MushroomSurvival.SessionStatus.Starting ||
                                    state.Status == MushroomSurvival.SessionStatus.Playing;
+            if (characterPresenter != null)
+                characterPresenter.SetActiveCharacterVisible(!matchSceneActive);
             SetLobbyUiVisible(!matchSceneActive);
 
             var joinCode = string.IsNullOrWhiteSpace(state.JoinCode) ? string.Empty : state.JoinCode;
@@ -619,6 +648,9 @@ namespace MushroomSurvival.ClientUI
                 roomHostIndicatorLabel.text = "방장";
                 roomHostIndicatorLabel.gameObject.SetActive(isLobby && state.LocalIsHost);
             }
+
+            if (returningToRoomEntryAfterLeave && !matchSceneActive)
+                ShowRoomEntryAfterLeave();
         }
 
         public void SetLobbyUiVisible(bool visible)
@@ -655,6 +687,15 @@ namespace MushroomSurvival.ClientUI
             if (recentMessages.Count > 6) recentMessages.RemoveAt(0);
             if (messageHistory != null) messageHistory.text = string.Join("\n", recentMessages);
             if (messageInput != null) messageInput.text = string.Empty;
+        }
+
+        private static void QuitGame()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
         }
 
         // 슬라이더 순서에 따라 효과음·배경음·전체 음량을 로컬 프로필에 저장합니다.
