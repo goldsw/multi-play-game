@@ -2,7 +2,7 @@ using System;
 
 namespace MushroomSurvival.ClientUI
 {
-    /// <summary>로컬 클라이언트 미리보기용 경제 처리입니다. 실제 재화와 보상은 서버에서 검증해야 합니다.</summary>
+    /// <summary>호스트 결과의 등수 보상을 로컬 CSV 프로필에 반영하는 경제 처리입니다.</summary>
     public sealed class ClientEconomyService
     {
         private readonly ClientMenuCatalog catalog;
@@ -60,7 +60,7 @@ namespace MushroomSurvival.ClientUI
             return true;
         }
 
-        // 카탈로그에서 등수에 해당하는 임시 보상량을 가져옵니다.
+        // 카탈로그에서 등수에 설정된 경기 보상량을 가져옵니다.
         public int RewardForRank(int rank)
         {
             var rewards = catalog != null ? catalog.rankRewards : null;

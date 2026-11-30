@@ -853,6 +853,7 @@ MonoBehaviour:
   shopDetails: {fileID: 894850446}
   cosmeticPreviewImage: {fileID: 1863003607}
   lobbyStatus: {fileID: 0}
+  roomCodeLabel: {fileID: 0}
   rewardDetails: {fileID: 1987797833}
   messageHistory: {fileID: 288501197}
   roomCodeInput: {fileID: 588027710}

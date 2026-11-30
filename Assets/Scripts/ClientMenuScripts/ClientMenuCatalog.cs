@@ -82,10 +82,10 @@ namespace MushroomSurvival.ClientUI
     [CreateAssetMenu(fileName = "ClientMenuCatalog", menuName = "Mushroom Survival/Client Menu Catalog")]
     public sealed class ClientMenuCatalog : ScriptableObject
     {
-        // 로컬 미리보기용 시작 재화와 등수별 보상입니다.
-        [Header("Economy defaults: temporary balance values")]
-        [Min(0)] public int startingCurrency = 500;
-        public int[] rankRewards = { 500, 300, 200, 100 };
+        // 로컬 프로필 시작 잔액과 경기 등수별 보상입니다.
+        [Header("Economy defaults (also configured in ClientMenuCatalog.asset)")]
+        [Min(0)] public int startingCurrency = 1000;
+        public int[] rankRewards = { 1000, 700, 500, 300 };
         // 화면에서 사용할 캐릭터·코스메틱·아이템 데이터 목록입니다.
         [Header("Catalogs")]
         public List<ClientCharacterDefinition> characters = new List<ClientCharacterDefinition>();

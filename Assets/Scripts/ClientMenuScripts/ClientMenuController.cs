@@ -35,6 +35,10 @@ namespace MushroomSurvival.ClientUI
     {
         // 외부 로컬 코드가 방 생성/참가 미리보기 요청을 구독하는 이벤트입니다.
         public event Action<string, bool> RoomRequestPreview;
+        // 네트워크 브리지가 현재 방 나가기 버튼 요청을 구독합니다.
+        public event Action RoomLeaveRequested;
+        public event Action MatchStartRequested;
+        public event Action<ClientCharacterId> CharacterSelectionChanged;
         // 외부 로컬 코드가 메시지 제출 미리보기를 구독하는 이벤트입니다.
         public event Action<string> MessageSubmittedPreview;
 
@@ -42,6 +46,8 @@ namespace MushroomSurvival.ClientUI
         [Header("Data and empty page groups")]
         [SerializeField] private ClientMenuCatalog catalog;
         [SerializeField] private ClientCharacterPresenter characterPresenter;
+        [Tooltip("The scene-authored lobby Canvas root to hide while the match scene is active.")]
+        [SerializeField] private GameObject menuCanvasRoot;
         [Tooltip("Button actions activate the selected group and deactivate every other group.")]
         [SerializeField] private GameObject[] pages = new GameObject[8];
         [SerializeField] private ClientMenuCharacterSlot[] characterSlots = Array.Empty<ClientMenuCharacterSlot>();
@@ -64,7 +70,19 @@ namespace MushroomSurvival.ClientUI
         [SerializeField] private Text shopDetails;
         [SerializeField] private Image cosmeticPreviewImage;
         [SerializeField] private Text lobbyStatus;
+        [SerializeField] private Text roomCodeLabel;
+        [Header("Existing room flow controls")]
+        [SerializeField] private GameObject roomCodeEntryRoot;
+        [SerializeField] private GameObject roomJoinButtonRoot;
+        [SerializeField] private GameObject roomCreateStartButtonRoot;
+        [SerializeField] private Text roomCreateStartButtonLabel;
+        [SerializeField] private GameObject roomLeaveButtonRoot;
+        [SerializeField] private GameObject roomMessageButtonRoot;
+        [SerializeField] private Text roomHostIndicatorLabel;
         [SerializeField] private Text rewardDetails;
+        [Header("Existing match result labels")]
+        [SerializeField] private Text matchResultTitle;
+        [SerializeField] private Text[] matchResultRows = Array.Empty<Text>();
         [SerializeField] private Text messageHistory;
 
         // 입력 필드, 음량 슬라이더와 미리보기 AudioSource입니다.
@@ -87,8 +105,12 @@ namespace MushroomSurvival.ClientUI
         private int shopCategoryFilter = -1;
         private ClientCosmeticDefinition selectedCosmetic;
         private int selectedRewardRank = 1;
-        private string rewardPreviewId;
         private bool locallyReady;
+        private bool showingMatchResult;
+
+        public ClientCharacterId SelectedCharacter => profiles != null && profiles.Profile != null
+            ? profiles.Profile.selectedCharacter
+            : ClientCharacterId.Dog;
 
         private sealed class ButtonListener
         {
@@ -212,6 +234,7 @@ namespace MushroomSurvival.ClientUI
                 case ClientMenuActionType.ToggleReadyPreview: ToggleReady(); break;
                 case ClientMenuActionType.SubmitMessagePreview: SubmitMessage(); break;
                 case ClientMenuActionType.LeaveRoomPreview: LeaveRoom(); break;
+                case ClientMenuActionType.StartMatch: RequestMatchStart(); break;
             }
         }
 
@@ -219,6 +242,25 @@ namespace MushroomSurvival.ClientUI
         private void ShowPage(int index)
         {
             if (pages == null || index < 0 || index >= pages.Length) return;
+            if (index != 6)
+            {
+                if (showingMatchResult)
+                {
+                    if (matchResultTitle != null)
+                        matchResultTitle.text = "경기 결과";
+                    var resultRows = matchResultRows ?? Array.Empty<Text>();
+                    for (int rowIndex = 0; rowIndex < resultRows.Length; rowIndex++)
+                    {
+                        if (resultRows[rowIndex] == null)
+                            continue;
+                        resultRows[rowIndex].gameObject.SetActive(true);
+                        resultRows[rowIndex].text = $"{rowIndex + 1}위   —";
+                    }
+                }
+                showingMatchResult = false;
+                if (rewardDetails != null)
+                    rewardDetails.gameObject.SetActive(true);
+            }
             var keepLobbyBehindWindow = index == 1 || index == 2 || index == 3 || index == 7;
             for (var i = 0; i < pages.Length; i++)
                 if (pages[i] != null)
@@ -230,7 +272,20 @@ namespace MushroomSurvival.ClientUI
                 RefreshCosmetics();
                 ResetShopScrollPosition();
             }
-            if (index == 6) RefreshReward();
+            if (index == 6)
+            {
+                if (showingMatchResult)
+                {
+                    if (rewardDetails != null)
+                        rewardDetails.gameObject.SetActive(false);
+                }
+                else
+                {
+                    if (rewardDetails != null)
+                        rewardDetails.gameObject.SetActive(true);
+                    RefreshReward();
+                }
+            }
             if (index == 5) RefreshItems();
         }
 
@@ -241,6 +296,7 @@ namespace MushroomSurvival.ClientUI
             var entry = catalog.characters[slotIndex];
             if (entry == null) return;
             profiles.SelectCharacter(entry.id);
+            CharacterSelectionChanged?.Invoke(entry.id);
             RefreshCharacter();
             RefreshVictoryPoses();
         }
@@ -350,31 +406,236 @@ namespace MushroomSurvival.ClientUI
         private void SelectRewardRank(int rank)
         {
             selectedRewardRank = Mathf.Clamp(rank, 1, Math.Max(1, catalog.rankRewards != null ? catalog.rankRewards.Length : 1));
-            rewardPreviewId = "client-menu-preview-rank-" + selectedRewardRank;
             RefreshReward();
         }
 
-        // 로컬 미리보기 보상을 수령하고 결과 문구를 표시합니다.
+        // 보상 화면은 등수별 보상량만 미리 보여주며, 실제 지급은 경기 결과에서 처리합니다.
         private void ClaimReward()
         {
-            if (string.IsNullOrEmpty(rewardPreviewId)) SelectRewardRank(selectedRewardRank);
-            var claimed = economy.TryClaimReward(rewardPreviewId, selectedRewardRank, out var amount);
-            SetNotice(claimed ? $"{amount:N0} 잎을 받았습니다." : "이 미리보기 보상은 이미 받았습니다.");
-            RefreshReward();
+            SetNotice("경기 종료 후 실제 순위에 따라 잎이 자동 지급됩니다.");
         }
 
         // 방 생성 또는 참가 미리보기 이벤트를 알리고 상태 문구를 갱신합니다.
         private void RequestRoom(bool create)
         {
             var code = roomCodeInput != null ? roomCodeInput.text.Trim() : string.Empty;
+            var hasRequestHandler = RoomRequestPreview != null;
             RoomRequestPreview?.Invoke(code, create);
-            if (lobbyStatus != null) lobbyStatus.text = create ? "방 생성 요청 미리보기" : $"방 코드 {code} 참가 요청 미리보기";
+            if (!hasRequestHandler && lobbyStatus != null)
+                lobbyStatus.text = create ? "방 생성 요청 미리보기" : $"방 코드 {code} 참가 요청 미리보기";
         }
 
-        // 현재 방을 떠날 때의 로컬 안내만 표시합니다. 실제 참가자 이동은 네트워크 연결 후 처리합니다.
+        // 실제 방 나가기는 네트워크 브리지가 처리하며, 연결되지 않은 미리보기에서는 안내만 표시합니다.
         private void LeaveRoom()
         {
-            if (lobbyStatus != null) lobbyStatus.text = "방 나가기 미리보기 · 실제 이동은 네트워크 연결 후 처리됩니다.";
+            var hasLeaveHandler = RoomLeaveRequested != null;
+            RoomLeaveRequested?.Invoke();
+            if (!hasLeaveHandler && lobbyStatus != null)
+                lobbyStatus.text = "방 나가기 미리보기 · 네트워크 연결이 필요합니다.";
+        }
+
+        private void RequestMatchStart()
+        {
+            MatchStartRequested?.Invoke();
+        }
+
+        public void PresentMatchResult(
+            ulong[] orderedClientIds,
+            IReadOnlyList<MushroomSurvival.LobbySlotData> slots,
+            ulong? localClientId,
+            string matchId,
+            ClientCharacterId? localCharacterOverride = null)
+        {
+            showingMatchResult = true;
+            SetLobbyUiVisible(true);
+            ShowPage(6);
+
+            var ranking = orderedClientIds ?? Array.Empty<ulong>();
+            var winner = ranking.Length > 0
+                ? ResultPlayerName(ranking[0], slots, localClientId, localCharacterOverride)
+                : "승자 없음";
+
+            var localRankIndex = localClientId.HasValue ? Array.IndexOf(ranking, localClientId.Value) : -1;
+            var rewardAmount = localRankIndex >= 0 && economy != null
+                ? economy.RewardForRank(localRankIndex + 1)
+                : 0;
+            var rewardClaimed = localRankIndex >= 0 && economy != null &&
+                                !string.IsNullOrWhiteSpace(matchId) &&
+                                economy.TryClaimReward(matchId, localRankIndex + 1, out rewardAmount);
+            var balance = profiles != null ? profiles.Profile.softCurrency : 0;
+
+            if (matchResultTitle != null)
+            {
+                var title = ranking.Length > 0 ? $"승리: {winner}" : "경기 결과";
+                if (localRankIndex >= 0)
+                {
+                    var payout = string.IsNullOrWhiteSpace(matchId)
+                        ? "경기 ID 없음"
+                        : rewardAmount <= 0
+                            ? "순위 보상 없음"
+                            : rewardClaimed
+                                ? $"이번 경기 +{rewardAmount:N0} 잎"
+                                : "이번 경기 보상 이미 지급됨";
+                    title += $"\n내 순위: {localRankIndex + 1}위 · {payout} · 보유 잎: {balance:N0}";
+                }
+                matchResultTitle.text = title;
+            }
+
+            var resultRows = matchResultRows ?? Array.Empty<Text>();
+            for (int index = 0; index < resultRows.Length; index++)
+            {
+                var row = resultRows[index];
+                if (row == null)
+                    continue;
+
+                bool hasPlacement = index < ranking.Length;
+                row.gameObject.SetActive(hasPlacement);
+                row.text = hasPlacement
+                    ? $"{index + 1}위   {ResultPlayerName(ranking[index], slots, localClientId, localCharacterOverride)}"
+                    : string.Empty;
+            }
+        }
+
+        private string ResultPlayerName(
+            ulong clientId,
+            IReadOnlyList<MushroomSurvival.LobbySlotData> slots,
+            ulong? localClientId,
+            ClientCharacterId? localCharacterOverride)
+        {
+            if (localClientId.HasValue && clientId == localClientId.Value && localCharacterOverride.HasValue)
+            {
+                var localCharacter = catalog.FindCharacter(localCharacterOverride.Value);
+                if (localCharacter != null && !string.IsNullOrWhiteSpace(localCharacter.displayName))
+                    return localCharacter.displayName;
+            }
+
+            if (slots != null)
+            {
+                for (int index = 0; index < slots.Count; index++)
+                {
+                    var slot = slots[index];
+                    if (!slot.Occupied || slot.ClientId != clientId)
+                        continue;
+
+                    var character = catalog.FindCharacter(ToMenuCharacterId(slot.CharacterId));
+                    return character != null && !string.IsNullOrWhiteSpace(character.displayName)
+                        ? character.displayName
+                        : $"플레이어 {index + 1}";
+                }
+            }
+
+            return $"플레이어 {clientId + 1}";
+        }
+
+        public void PresentCharacterSyncMessage(string message)
+        {
+            if (lobbyStatus != null)
+                lobbyStatus.text = message;
+        }
+
+        private static ClientCharacterId ToMenuCharacterId(int characterId) =>
+            ((MushroomSurvival.RunnerCharacter)characterId) switch
+            {
+                MushroomSurvival.RunnerCharacter.Cat => ClientCharacterId.Cat,
+                MushroomSurvival.RunnerCharacter.Duck => ClientCharacterId.Duck,
+                MushroomSurvival.RunnerCharacter.Dog => ClientCharacterId.Dog,
+                MushroomSurvival.RunnerCharacter.Rabbit => ClientCharacterId.Rabbit,
+                MushroomSurvival.RunnerCharacter.Squirrel => ClientCharacterId.Squirrel,
+                _ => ClientCharacterId.Any
+            };
+
+        // SessionManager의 실제 상태와 참가 코드를 현재 씬 UI에 반영합니다.
+        public void PresentNetworkState(MushroomSurvival.SessionData state)
+        {
+            if (state == null) return;
+
+            var matchSceneActive = state.Status == MushroomSurvival.SessionStatus.LoadingInGame ||
+                                   state.Status == MushroomSurvival.SessionStatus.Starting ||
+                                   state.Status == MushroomSurvival.SessionStatus.Playing;
+            SetLobbyUiVisible(!matchSceneActive);
+
+            var joinCode = string.IsNullOrWhiteSpace(state.JoinCode) ? string.Empty : state.JoinCode;
+            if (roomCodeLabel != null)
+            {
+                roomCodeLabel.text = string.IsNullOrEmpty(joinCode) ? "방 번호: --" : $"방 번호: {joinCode}";
+                var showJoinCode = !string.IsNullOrEmpty(joinCode) &&
+                                   (state.Status == MushroomSurvival.SessionStatus.Connecting ||
+                                    state.Status == MushroomSurvival.SessionStatus.Lobby);
+                roomCodeLabel.gameObject.SetActive(showJoinCode);
+            }
+            if (roomCodeInput != null)
+            {
+                if (state.Status == MushroomSurvival.SessionStatus.Offline)
+                    roomCodeInput.SetTextWithoutNotify(string.Empty);
+                else if (!string.IsNullOrEmpty(joinCode) && roomCodeInput.text != joinCode)
+                    roomCodeInput.SetTextWithoutNotify(joinCode);
+            }
+
+            var statusText = state.Status switch
+            {
+                MushroomSurvival.SessionStatus.Offline => "오프라인",
+                MushroomSurvival.SessionStatus.Connecting => "방 연결 중...",
+                MushroomSurvival.SessionStatus.Lobby when state.LocalIsHost => "방을 만들었습니다.",
+                MushroomSurvival.SessionStatus.Lobby => "방에 참가했습니다.",
+                MushroomSurvival.SessionStatus.Starting => "플레이어 준비 중",
+                MushroomSurvival.SessionStatus.Playing => "게임 중",
+                MushroomSurvival.SessionStatus.Leaving => "방에서 나가는 중...",
+                MushroomSurvival.SessionStatus.LoadingInGame => "경기장 로딩 중",
+                MushroomSurvival.SessionStatus.Failed => "연결 실패",
+                _ => state.Status.ToString()
+            };
+            if (!string.IsNullOrWhiteSpace(state.Message)) statusText += "\n" + state.Message;
+
+            if (lobbyStatus != null) lobbyStatus.text = statusText;
+
+            var isOffline = state.Status == MushroomSurvival.SessionStatus.Offline ||
+                            state.Status == MushroomSurvival.SessionStatus.Failed;
+            var isLobby = state.Status == MushroomSurvival.SessionStatus.Lobby;
+            SetActiveIfAssigned(roomCodeEntryRoot, isOffline);
+            SetActiveIfAssigned(roomJoinButtonRoot, isOffline);
+            SetActiveIfAssigned(roomLeaveButtonRoot, isLobby);
+            SetActiveIfAssigned(roomMessageButtonRoot, isLobby);
+
+            var canCreateRoom = isOffline;
+            var canStartMatch = isLobby && state.LocalIsHost;
+            SetActiveIfAssigned(roomCreateStartButtonRoot, canCreateRoom || canStartMatch);
+            if (roomCreateStartButtonRoot != null)
+            {
+                var action = roomCreateStartButtonRoot.GetComponent<ClientMenuAction>();
+                if (action != null)
+                    action.action = canStartMatch ? ClientMenuActionType.StartMatch : ClientMenuActionType.CreateRoomPreview;
+
+                var button = roomCreateStartButtonRoot.GetComponent<Button>();
+                if (button != null)
+                    button.interactable = canCreateRoom || canStartMatch;
+            }
+            if (roomCreateStartButtonLabel != null)
+                roomCreateStartButtonLabel.text = canStartMatch
+                    ? $"시작 ({state.PlayerCount}/{MushroomSurvival.LobbySettings.PlayerCount})"
+                    : "방 만들기";
+
+            if (roomHostIndicatorLabel != null)
+            {
+                roomHostIndicatorLabel.text = "방장";
+                roomHostIndicatorLabel.gameObject.SetActive(isLobby && state.LocalIsHost);
+            }
+        }
+
+        public void SetLobbyUiVisible(bool visible)
+        {
+            if (menuCanvasRoot == null && pages != null && pages.Length > 0 && pages[0] != null)
+                menuCanvasRoot = pages[0].transform.parent != null ? pages[0].transform.parent.gameObject : null;
+
+            if (menuCanvasRoot != null && menuCanvasRoot.activeSelf != visible)
+                menuCanvasRoot.SetActive(visible);
+            if (enabled != visible)
+                enabled = visible;
+        }
+
+        private static void SetActiveIfAssigned(GameObject target, bool active)
+        {
+            if (target != null && target.activeSelf != active)
+                target.SetActive(active);
         }
 
         // 네트워크와 무관한 로컬 준비 상태 표시를 전환합니다.

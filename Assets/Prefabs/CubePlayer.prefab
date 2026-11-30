@@ -34,6 +34,8 @@ GameObject:
   - component: {fileID: 2056415714897541504}
   - component: {fileID: 4789426785264130979}
   - component: {fileID: 258903623309377073}
+  - component: {fileID: 7493201647834500012}
+  - component: {fileID: 7493201647834500013}
   m_Layer: 0
   m_Name: CubePlayer
   m_TagString: Untagged
@@ -499,3 +501,31 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.ItemInput
   ShowTopMostFoldoutHeaderGroup: 1
   inputActions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+--- !u!114 &7493201647834500012
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7642104388839635564}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f245883676974fc19b88f78b4fc9c4c7, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.MushroomMatchResultBroadcaster
+--- !u!114 &7493201647834500013
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7642104388839635564}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 04f6c4c986b54b16a21b5f982ed847a5, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.MushroomTaggerVisual
+  mushroomPrefab: {fileID: 0}
+  localPosition: {x: 0.45, y: 0.9, z: 0}
+  localEulerAngles: {x: 0, y: 0, z: -15}
+  localScale: {x: 0.25, y: 0.25, z: 0.25}
