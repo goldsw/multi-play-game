@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace MushroomSurvival.ClientUI
 {
@@ -44,6 +45,11 @@ namespace MushroomSurvival.ClientUI
         [SerializeField] private bool hideUnselectedSceneCharacters = true;
         [Tooltip("sceneRoot의 자식으로 모델을 배치하면 Animator, AudioSource, Renderer를 자동으로 찾습니다.")]
         [SerializeField] private bool autoResolveModelComponents = true;
+        [Header("Scene-authored 3D preview viewport")]
+        [SerializeField] private Camera previewCamera;
+        [SerializeField] private RawImage previewImage;
+        [SerializeField] private RenderTexture previewTexture;
+        [SerializeField, Range(0, 31)] private int previewLayer = 8;
 
         private ClientMenuCatalog catalog;
         private ClientProfile profile;
@@ -59,14 +65,18 @@ namespace MushroomSurvival.ClientUI
 
             activeBinding = null;
             if (sceneCharacters == null) return;
+            BindPreviewOutput();
             if (autoResolveModelComponents) ResolveModelComponents();
             foreach (var binding in sceneCharacters)
             {
                 if (binding == null) continue;
                 var selected = binding.character == profile.selectedCharacter;
                 if (selected) activeBinding = binding;
-                if (hideUnselectedSceneCharacters && binding.sceneRoot != null)
-                    binding.sceneRoot.SetActive(selected);
+                if (binding.sceneRoot != null)
+                {
+                    SetLayerRecursively(binding.sceneRoot.transform, previewLayer);
+                    if (hideUnselectedSceneCharacters) binding.sceneRoot.SetActive(selected);
+                }
             }
 
             if (activeBinding == null)
@@ -80,6 +90,23 @@ namespace MushroomSurvival.ClientUI
 
             ApplyEquippedSkin();
             SetEquippedVoiceClip();
+        }
+
+        // 씬에서 미리 만든 RawImage와 카메라를 공유 RenderTexture에 연결합니다.
+        private void BindPreviewOutput()
+        {
+            if (previewImage != null && previewTexture != null && previewImage.texture != previewTexture)
+                previewImage.texture = previewTexture;
+            if (previewCamera != null && previewTexture != null && previewCamera.targetTexture != previewTexture)
+                previewCamera.targetTexture = previewTexture;
+        }
+
+        // 모델 루트와 자식 모델을 전용 카메라 레이어에 넣습니다.
+        private static void SetLayerRecursively(Transform root, int layer)
+        {
+            root.gameObject.layer = layer;
+            for (var i = 0; i < root.childCount; i++)
+                SetLayerRecursively(root.GetChild(i), layer);
         }
 
         // 미리 배치한 모델 루트의 컴포넌트를 찾아 Inspector 바인딩을 보완합니다.

@@ -23,6 +23,8 @@ namespace MushroomSurvival.ClientUI
         public Button button;
         public Text label;
         public Image icon;
+        [Tooltip("씬에 미리 만든 아이템 카드 안의 보유/구매 상태 표시입니다.")]
+        public Text statusLabel;
     }
 
     /// <summary>
@@ -50,6 +52,8 @@ namespace MushroomSurvival.ClientUI
         [Tooltip("상점 구매 버튼에 붙은 기존 Text를 런타임에 갱신합니다.")]
         [SerializeField] private Button purchaseButton;
         [SerializeField] private Text purchaseButtonLabel;
+        [Tooltip("Inspector에 지정하지 않으면 상점 페이지 안의 기존 ScrollRect를 찾아 사용합니다.")]
+        [SerializeField] private ScrollRect shopScrollRect;
 
         // 화면에서 갱신할 텍스트와 이미지 참조입니다.
         [Header("Existing scene labels and preview images")]
@@ -79,7 +83,8 @@ namespace MushroomSurvival.ClientUI
         private readonly List<string> recentMessages = new List<string>();
         private ClientProfileStore profiles;
         private ClientEconomyService economy;
-        private ClientCosmeticKind shopCategory;
+        // -1 shows every catalog item. Shop category buttons keep their selected filter active.
+        private int shopCategoryFilter = -1;
         private ClientCosmeticDefinition selectedCosmetic;
         private int selectedRewardRank = 1;
         private string rewardPreviewId;
@@ -220,7 +225,11 @@ namespace MushroomSurvival.ClientUI
                     pages[i].SetActive(i == index || (i == 0 && keepLobbyBehindWindow));
             SetNotice(string.Empty);
             if (index == 1) { RefreshCharacter(); RefreshVictoryPoses(); }
-            if (index == 2) RefreshCosmetics();
+            if (index == 2)
+            {
+                RefreshCosmetics();
+                ResetShopScrollPosition();
+            }
             if (index == 6) RefreshReward();
             if (index == 5) RefreshItems();
         }
@@ -251,9 +260,33 @@ namespace MushroomSurvival.ClientUI
         private void SelectShopCategory(int categoryIndex)
         {
             if (!Enum.IsDefined(typeof(ClientCosmeticKind), categoryIndex)) return;
-            shopCategory = (ClientCosmeticKind)categoryIndex;
+            // Category buttons live outside the page groups; keep the shop and lobby visible.
+            if (pages != null)
+            {
+                if (pages.Length > 0 && pages[0] != null) pages[0].SetActive(true);
+                if (pages.Length > 2 && pages[2] != null) pages[2].SetActive(true);
+            }
+            shopCategoryFilter = categoryIndex;
             selectedCosmetic = null;
             RefreshCosmetics();
+            ResetShopScrollPosition();
+        }
+
+        // 카테고리별 상품 수가 달라질 때 이전 스크롤 위치 때문에 목록이 빈 것처럼 보이지 않게 합니다.
+        private void ResetShopScrollPosition()
+        {
+            if (shopScrollRect == null && pages != null && pages.Length > 2 && pages[2] != null)
+                shopScrollRect = pages[2].GetComponentInChildren<ScrollRect>(true);
+            if (shopScrollRect == null) return;
+
+            shopScrollRect.StopMovement();
+            if (shopScrollRect.content != null)
+            {
+                Canvas.ForceUpdateCanvases();
+                LayoutRebuilder.ForceRebuildLayoutImmediate(shopScrollRect.content);
+                Canvas.ForceUpdateCanvases();
+            }
+            shopScrollRect.verticalNormalizedPosition = 1f;
         }
 
         // 현재 상품 목록에서 선택 상품을 지정합니다.
@@ -457,7 +490,7 @@ namespace MushroomSurvival.ClientUI
             visibleCosmetics.Clear();
             if (catalog.cosmetics != null)
                 foreach (var item in catalog.cosmetics)
-                    if (item != null && item.kind == shopCategory &&
+                    if (item != null && MatchesShopCategory(item.kind) &&
                         (item.character == ClientCharacterId.Any || item.character == profiles.Profile.selectedCharacter))
                         visibleCosmetics.Add(item);
 
@@ -471,9 +504,26 @@ namespace MushroomSurvival.ClientUI
                 var item = visibleCosmetics[i];
                 if (slot.label != null) slot.label.text = item.displayName;
                 if (slot.icon != null && item.icon != null) slot.icon.sprite = item.icon;
+                if (slot.statusLabel != null)
+                {
+                    var owned = economy != null && economy.Owns(item.id);
+                    slot.statusLabel.text = owned ? "보유중" : "구매";
+                    slot.statusLabel.color = owned
+                        ? new Color(.55f, .55f, .55f, 1f)
+                        : new Color(.82f, .12f, .16f, 1f);
+                }
             }
             if (selectedCosmetic != null && !visibleCosmetics.Contains(selectedCosmetic)) selectedCosmetic = null;
             RefreshSelectedCosmetic();
+        }
+
+        // UI의 Skin&Sound 분류는 스킨과 음성을 함께 보여주고, Victory Motion은 포즈만 보여줍니다.
+        private bool MatchesShopCategory(ClientCosmeticKind kind)
+        {
+            if (shopCategoryFilter < 0) return true;
+            if (shopCategoryFilter == (int)ClientCosmeticKind.Skin)
+                return kind == ClientCosmeticKind.Skin || kind == ClientCosmeticKind.Voice;
+            return (int)kind == shopCategoryFilter;
         }
 
         // 선택 상품의 상세 설명과 미리보기 이미지를 갱신합니다.
@@ -495,6 +545,8 @@ namespace MushroomSurvival.ClientUI
         private void RefreshPurchaseButton(ClientCosmeticDefinition item)
         {
             if (purchaseButton == null && purchaseButtonLabel == null) return;
+            if (purchaseButton != null && !purchaseButton.gameObject.activeSelf)
+                purchaseButton.gameObject.SetActive(true);
             var owned = item != null && economy != null && economy.Owns(item.id);
             if (purchaseButtonLabel != null)
             {
