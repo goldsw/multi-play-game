@@ -60,7 +60,13 @@ namespace MushroomSurvival.Editor
                 sceneNetwork.NetworkConfig.Prefabs.NetworkPrefabsLists.Clear();
                 sceneNetwork.NetworkConfig.Prefabs.NetworkPrefabsLists.Add(cachedRegistry);
                 ConfigureLobbyPreview(loadedScene);
+                LobbyCanvasSetup.Configure(loadedScene);
                 InGameSceneSetup.Configure(loadedScene, cachedPrefab.GetComponent<NetworkObject>());
+                var existingState = loadedScene.GetRootGameObjects()
+                    .SelectMany(root => root.GetComponentsInChildren<SessionNetworkState>()).Single();
+                if (!existingState.TryGetComponent<MatchResultStore>(out _))
+                    existingState.gameObject.AddComponent<MatchResultStore>();
+                ResultSceneSetup.Configure();
                 EditorUtility.SetDirty(sceneNetwork);
                 EditorSceneManager.SaveScene(loadedScene);
                 if (!wasLoaded)
@@ -128,9 +134,10 @@ namespace MushroomSurvival.Editor
             network.NetworkConfig.Prefabs.NetworkPrefabsLists.Clear();
             network.NetworkConfig.Prefabs.NetworkPrefabsLists.Add(prefabs);
 
-            var stateObject = new GameObject("LobbyNetworkState");
+            var stateObject = new GameObject("SessionNetworkState");
             stateObject.AddComponent<NetworkObject>();
-            var state = stateObject.AddComponent<LobbyNetworkState>();
+            var state = stateObject.AddComponent<SessionNetworkState>();
+            stateObject.AddComponent<MatchResultStore>();
 
             var roots = new GameObject("LobbyComposition");
             var manager = roots.AddComponent<SessionManager>();
@@ -154,8 +161,10 @@ namespace MushroomSurvival.Editor
             spawner.Configure(playerPrefab.GetComponent<NetworkObject>(), points);
             roots.AddComponent<LobbyBootstrap>().Configure(network, state, manager, presenter, view);
             ConfigureLobbyPreview(scene);
+            LobbyCanvasSetup.Configure(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
             InGameSceneSetup.Configure(scene, playerPrefab.GetComponent<NetworkObject>());
+            ResultSceneSetup.Configure();
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             var existingScenes = EditorBuildSettings.scenes.Where(item => item.path != ScenePath);
@@ -174,7 +183,7 @@ namespace MushroomSurvival.Editor
         {
             CreateScene();
             var report = BuildPipeline.BuildPlayer(
-                new[] { ScenePath, InGameSceneSetup.ScenePath },
+                new[] { ScenePath, InGameSceneSetup.ScenePath, ResultSceneSetup.ScenePath },
                 "Builds/MultiplayerSmoke/MushroomSurvival.exe",
                 BuildTarget.StandaloneWindows64,
                 BuildOptions.Development);
@@ -208,6 +217,9 @@ namespace MushroomSurvival.Editor
                 player.AddComponent<PlayerPositionCorrection>();
             SkillSceneSetup.ConfigurePlayer(player, input);
             ItemSceneSetup.ConfigurePlayer(player, input);
+            if (!player.TryGetComponent<Test_eliminated>(out var testEliminated))
+                testEliminated = player.AddComponent<Test_eliminated>();
+            testEliminated.Configure(input);
         }
 
         private static void ConfigureLobbyPreview(Scene scene)
@@ -266,6 +278,12 @@ namespace MushroomSurvival.Editor
             {
                 registry = ScriptableObject.CreateInstance<NetworkPrefabsList>();
                 AssetDatabase.CreateAsset(registry, path);
+            }
+            // Item boxes are placed in the InGame scene now; drop the removed pooled box and spawner entries.
+            foreach (var entry in registry.PrefabList.ToArray())
+            {
+                if (entry.Prefab == null || entry.Prefab.GetComponent<ItemBox>() != null)
+                    registry.Remove(entry);
             }
             foreach (var prefab in prefabs)
             {
