@@ -21,6 +21,7 @@ namespace MushroomSurvival
             public Vector3 Observed;
             public Vector3 CenterOffset;
             public Vector3 HalfExtents;
+            public Vector3 PairHalfExtents;
             public Vector3 Delta;
             public Vector3 Normal;
             public Vector3 LastCorrection;
@@ -151,6 +152,14 @@ namespace MushroomSurvival
                 HalfExtents = Vector3.Scale(box.size * 0.5f,
                     new Vector3(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z)))
             };
+            state.PairHalfExtents = state.HalfExtents;
+            if (player.TryGetComponent(out SoftSeparation separation) && separation.Settings != null
+                && player.TryGetComponent(out SeparationCircle circle))
+            {
+                // Soft separation owns shallow overlaps; the host only steps in below a fraction of the circle.
+                float half = circle.Radius * separation.Settings.SafetyDepth;
+                state.PairHalfExtents = new Vector3(half, state.HalfExtents.y, half);
+            }
             tracked[freeSlot] = state;
             return state;
         }
@@ -173,7 +182,7 @@ namespace MushroomSurvival
                         if (PlayerCollisionSweep.TryHit(
                             first.Accepted + first.CenterOffset, first.Delta,
                             second.Accepted + second.CenterOffset, second.Delta,
-                            first.HalfExtents + second.HalfExtents, out float time, out Vector3 normal)
+                            first.PairHalfExtents + second.PairHalfExtents, out float time, out Vector3 normal)
                             && time < earliest)
                         {
                             earliest = time;
@@ -225,7 +234,7 @@ namespace MushroomSurvival
                     if (PlayerCollisionSweep.Overlaps(
                         position + first.CenterOffset,
                         second.Accepted + second.Delta + second.CenterOffset,
-                        first.HalfExtents + second.HalfExtents))
+                        first.PairHalfExtents + second.PairHalfExtents))
                         return false;
                 }
             }

@@ -14,6 +14,7 @@ namespace MushroomSurvival
         private PlayerMovementBlocker blocker;
         private WallContactResponse wallResponse;
         private MovementEffectSync effects;
+        private SoftSeparation separation;
         private CharacterStateMachine character;
         private InputAction moveAction;
 
@@ -26,6 +27,7 @@ namespace MushroomSurvival
             wallResponse = GetComponent<WallContactResponse>();
             effects = GetComponent<MovementEffectSync>();
             character = GetComponent<CharacterStateMachine>();
+            separation = GetComponent<SoftSeparation>();
         }
 
         public void Configure(InputActionAsset actions)
@@ -90,10 +92,13 @@ namespace MushroomSurvival
 
             var effectState = effects != null ? effects.State : MovementEffectState.Neutral;
             var velocity = body.linearVelocity;
+            // The separation push is its own velocity: it is kept out of the input-driven part below, so the walking
+            // acceleration does not brake a push that is separating overlapping bodies.
+            var pushed = separation != null ? separation.Velocity : Vector2.zero;
             if (effectState.Stunned || character?.IsEliminated == true ||
                 (!effectState.HasForcedMovement && character?.StopsMovement == true))
             {
-                body.linearVelocity = new Vector3(0f, velocity.y, 0f);
+                body.linearVelocity = new Vector3(pushed.x, velocity.y, pushed.y);
                 return;
             }
 
@@ -106,8 +111,9 @@ namespace MushroomSurvival
                 desiredVelocity = input * (MovementSettings.Speed * effectState.SpeedMultiplier);
             }
 
-            var planarVelocity = Vector2.MoveTowards(new Vector2(velocity.x, velocity.z), desiredVelocity,
+            var ownVelocity = Vector2.MoveTowards(new Vector2(velocity.x, velocity.z) - pushed, desiredVelocity,
                 MovementSettings.Acceleration * Time.fixedDeltaTime);
+            var planarVelocity = ownVelocity + pushed;
             var targetVelocity = blocker.LimitHorizontalVelocity(
                 new Vector3(planarVelocity.x, velocity.y, planarVelocity.y));
             var movementForce = (targetVelocity - velocity) * (body.mass / Time.fixedDeltaTime);
