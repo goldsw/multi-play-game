@@ -108,14 +108,7 @@ namespace MushroomSurvival.ClientUI.Editor
 
                 EnsureSettingsQuitButton(lobby);
                 MushroomSurvival.Editor.SceneControllerSetup.ConfigureLobby(lobby);
-
-                var legacyView = FindInScene<MushroomSurvival.LobbyView>(lobby);
-                if (legacyView != null && legacyView.enabled)
-                {
-                    Undo.RecordObject(legacyView, "Hide Legacy Lobby GUI");
-                    legacyView.enabled = false;
-                    EditorUtility.SetDirty(legacyView);
-                }
+                ClientLobbyLayoutSetup.Apply(lobby);
 
                 EditorSceneManager.SetActiveScene(lobby);
                 EditorSceneManager.MarkSceneDirty(lobby);
@@ -125,7 +118,7 @@ namespace MushroomSurvival.ClientUI.Editor
                 if (source.isLoaded) EditorSceneManager.CloseScene(source, true);
                 EditorUtility.DisplayDialog(
                     "Client UI Integration",
-                    "The TestScene menu UI is now in MultiplayerLobby, connected to SessionManager and shown or hidden by LobbySceneController. The legacy LobbyView component is disabled.",
+                    "The TestScene menu UI is now in MultiplayerLobby, connected to SessionManager and shown or hidden by LobbySceneController.",
                     "OK");
             }
             catch (System.Exception exception)
@@ -159,14 +152,7 @@ namespace MushroomSurvival.ClientUI.Editor
                 ConfigureBridge(menu, lobby);
                 ConfigureRoomFlow(menu, lobby);
                 ConfigureSessionComposition(lobby);
-
-                var legacyView = FindInScene<MushroomSurvival.LobbyView>(lobby);
-                if (legacyView != null && legacyView.enabled)
-                {
-                    Undo.RecordObject(legacyView, "Disable Legacy Lobby View");
-                    legacyView.enabled = false;
-                    EditorUtility.SetDirty(legacyView);
-                }
+                ClientLobbyLayoutSetup.Apply(lobby);
 
                 EditorSceneManager.SetActiveScene(lobby);
                 EditorSceneManager.MarkSceneDirty(lobby);

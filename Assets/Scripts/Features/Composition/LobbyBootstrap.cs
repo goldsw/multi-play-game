@@ -44,7 +44,7 @@ namespace MushroomSurvival
                 throw new System.InvalidOperationException("SessionNetworkState needs a MatchResultStore. Run Tools/Mushroom Survival/Create Multiplayer Lobby.");
             sessionManager.Initialize(networkManager, networkState, new InGameSceneLoader(networkManager),
                 new ResultSceneLoader(networkManager), resultStore, connector, slots);
-            sceneController.Initialize(sessionManager, networkState);
+            sceneController.Initialize(sessionManager);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             gameObject.AddComponent<Test_endMatch>().Configure(networkManager);
             if (smokeTest)

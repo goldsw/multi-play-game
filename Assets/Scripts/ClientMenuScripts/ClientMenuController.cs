@@ -71,6 +71,9 @@ namespace MushroomSurvival.ClientUI
         [SerializeField] private Image cosmeticPreviewImage;
         [SerializeField] private Text lobbyStatus;
         [SerializeField] private Text roomCodeLabel;
+        [Tooltip("방 번호와 인원을 담는 오른쪽 위 영역입니다. 방에 있을 때만 표시합니다.")]
+        [SerializeField] private GameObject roomInfoRoot;
+        [SerializeField] private Text playerCountLabel;
         [Header("Existing room flow controls")]
         [SerializeField] private GameObject roomCodeEntryRoot;
         [SerializeField] private GameObject roomJoinButtonRoot;
@@ -481,7 +484,7 @@ namespace MushroomSurvival.ClientUI
             SetActiveIfAssigned(roomCreateStartButtonRoot, true);
             SetActiveIfAssigned(roomLeaveButtonRoot, false);
             SetActiveIfAssigned(roomMessageButtonRoot, false);
-            if (roomCodeLabel != null) roomCodeLabel.gameObject.SetActive(false);
+            SetActiveIfAssigned(roomInfoRoot, false);
             if (roomHostIndicatorLabel != null) roomHostIndicatorLabel.gameObject.SetActive(false);
             if (roomCodeInput != null) roomCodeInput.SetTextWithoutNotify(string.Empty);
 
@@ -612,45 +615,32 @@ namespace MushroomSurvival.ClientUI
             var matchSceneActive = state.Status == MushroomSurvival.SessionStatus.LoadingInGame ||
                                    state.Status == MushroomSurvival.SessionStatus.Starting ||
                                    state.Status == MushroomSurvival.SessionStatus.Playing;
-            var joinCode = string.IsNullOrWhiteSpace(state.JoinCode) ? string.Empty : state.JoinCode;
-            if (roomCodeLabel != null)
-            {
-                roomCodeLabel.text = string.IsNullOrEmpty(joinCode) ? "방 번호: --" : $"방 번호: {joinCode}";
-                var showJoinCode = !string.IsNullOrEmpty(joinCode) &&
-                                   (state.Status == MushroomSurvival.SessionStatus.Connecting ||
-                                    state.Status == MushroomSurvival.SessionStatus.Lobby);
-                roomCodeLabel.gameObject.SetActive(showJoinCode);
-            }
-            if (roomCodeInput != null)
-            {
-                if (state.Status == MushroomSurvival.SessionStatus.Offline)
-                    roomCodeInput.SetTextWithoutNotify(string.Empty);
-                else if (!string.IsNullOrEmpty(joinCode) && roomCodeInput.text != joinCode)
-                    roomCodeInput.SetTextWithoutNotify(joinCode);
-            }
+            var inRoom = state.Status == MushroomSurvival.SessionStatus.Lobby && !string.IsNullOrWhiteSpace(state.JoinCode);
+            SetActiveIfAssigned(roomInfoRoot, inRoom);
+            if (roomCodeLabel != null) roomCodeLabel.text = inRoom ? $"방 번호: {state.JoinCode}" : string.Empty;
+            if (playerCountLabel != null)
+                playerCountLabel.text = $"인원 {state.PlayerCount} / {MushroomSurvival.LobbySettings.PlayerCount}";
 
+            // 방 안에서는 알릴 내용이 있을 때만 문구를 남기고, 그 밖의 연결 상태는 항상 알려 줍니다.
             var statusText = state.Status switch
             {
                 MushroomSurvival.SessionStatus.Offline => "오프라인",
                 MushroomSurvival.SessionStatus.Connecting => "방 연결 중...",
-                MushroomSurvival.SessionStatus.Lobby when state.LocalIsHost => "방을 만들었습니다.",
-                MushroomSurvival.SessionStatus.Lobby => "방에 참가했습니다.",
-                MushroomSurvival.SessionStatus.Starting => "플레이어 준비 중",
-                MushroomSurvival.SessionStatus.Playing => "게임 중",
                 MushroomSurvival.SessionStatus.Leaving => "방에서 나가는 중...",
-                MushroomSurvival.SessionStatus.LoadingInGame => "경기장 로딩 중",
                 MushroomSurvival.SessionStatus.Failed => "연결 실패",
-                _ => state.Status.ToString()
+                _ => string.Empty
             };
-            if (!string.IsNullOrWhiteSpace(state.Message)) statusText += "\n" + state.Message;
-
+            if (!string.IsNullOrWhiteSpace(state.Message))
+                statusText = statusText.Length == 0 ? state.Message : statusText + "\n" + state.Message;
             if (lobbyStatus != null) lobbyStatus.text = statusText;
 
             var isOffline = state.Status == MushroomSurvival.SessionStatus.Offline ||
                             state.Status == MushroomSurvival.SessionStatus.Failed;
             var isLobby = state.Status == MushroomSurvival.SessionStatus.Lobby;
-            SetActiveIfAssigned(roomCodeEntryRoot, isOffline);
-            SetActiveIfAssigned(roomJoinButtonRoot, isOffline);
+            // 방장은 자기 방에 있으면서도 다른 방 번호를 입력해 참가할 수 있습니다.
+            var canJoin = isOffline || (isLobby && state.LocalIsHost);
+            SetActiveIfAssigned(roomCodeEntryRoot, canJoin);
+            SetActiveIfAssigned(roomJoinButtonRoot, canJoin);
             SetActiveIfAssigned(roomLeaveButtonRoot, isLobby);
             SetActiveIfAssigned(roomMessageButtonRoot, isLobby);
 

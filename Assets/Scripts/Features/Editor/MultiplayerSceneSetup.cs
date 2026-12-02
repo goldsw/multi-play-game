@@ -156,7 +156,6 @@ namespace MushroomSurvival.Editor
             var roots = new GameObject("LobbyComposition");
             var manager = roots.AddComponent<SessionManager>();
             var spawner = roots.AddComponent<NetworkPlayerSpawner>();
-            var view = roots.AddComponent<LobbyView>();
             var positions = new[]
             {
                 new Vector3(-3f, 0.6f, -2f),
