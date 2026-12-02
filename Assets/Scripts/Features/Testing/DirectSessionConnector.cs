@@ -17,7 +17,7 @@ namespace MushroomSurvival
             network.GetComponent<UnityTransport>().SetConnectionData("127.0.0.1", Port());
         }
 
-        // --smoke-port <n> lets several test runs share one machine.
+        // --smoke-port <n> lets parallel test runs on one machine use different ports.
         private static ushort Port()
         {
             var arguments = Environment.GetCommandLineArgs();
