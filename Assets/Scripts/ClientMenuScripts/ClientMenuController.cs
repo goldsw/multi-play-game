@@ -329,7 +329,11 @@ namespace MushroomSurvival.ClientUI
                 SetNotice("다른 플레이어가 선택한 캐릭터라 다른 캐릭터로 배정되었습니다.");
             }
             else if (changed)
-                RefreshCharacter();
+            {
+                // Buttons only: re-presenting the preview model here would show it again while a match loads.
+                var character = catalog.FindCharacter(SelectedCharacter);
+                if (character != null) RefreshCharacterSlots(character);
+            }
         }
 
         // 현재 캐릭터에 장착할 보유 승리 포즈를 선택합니다.
@@ -771,6 +775,11 @@ namespace MushroomSurvival.ClientUI
                 characterDetails.text = $"{character.displayName}\n{character.description}\n고유 스킬 보유: {(character.hasAssignedSkill ? "보유" : "미보유")}\n스킨: {CosmeticName(loadout?.equippedSkinId)} · 사운드: {CosmeticName(loadout?.equippedVoiceId)} · 승리 포즈: {CosmeticName(loadout?.equippedVictoryPoseId)}";
             }
             if (characterPortrait != null && character.portrait != null) characterPortrait.sprite = character.portrait;
+            RefreshCharacterSlots(character);
+        }
+
+        private void RefreshCharacterSlots(ClientCharacterDefinition character)
+        {
             for (var i = 0; i < characterSlots.Length; i++)
             {
                 var slot = characterSlots[i];
