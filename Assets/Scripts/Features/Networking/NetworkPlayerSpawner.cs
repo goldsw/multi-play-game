@@ -32,6 +32,8 @@ namespace MushroomSurvival
                 throw new InvalidOperationException("The participant count is outside the lobby limits.");
             if (playerPrefab == null || spawnPoints == null || spawnPoints.Length < participants.Count)
                 throw new InvalidOperationException("The player prefab and a spawn point for each participant are required.");
+            if (gameObject.scene != SceneManager.GetActiveScene())
+                throw new InvalidOperationException("The InGame scene must be active before players spawn.");
 
             var spawned = new List<NetworkObject>();
             var availablePoints = new List<Transform>(spawnPoints);
@@ -49,7 +51,6 @@ namespace MushroomSurvival
                     availablePoints.RemoveAt(pointIndex);
                     var player = Instantiate(playerPrefab, point.position, point.rotation);
                     spawned.Add(player);
-                    SceneManager.MoveGameObjectToScene(player.gameObject, gameObject.scene);
                     if (player.TryGetComponent<SkillCaster>(out var caster))
                     {
                         int lobbyIndex = Array.FindIndex(lobbySlots, entry => entry.Occupied && entry.ClientId == clientId);
