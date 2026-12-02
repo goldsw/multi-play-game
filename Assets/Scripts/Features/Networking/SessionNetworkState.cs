@@ -42,6 +42,19 @@ namespace MushroomSurvival
             }
         }
 
+        // Any peer: whether another player in the room already uses this character (the host rejects it then).
+        public bool IsCharacterTakenByOther(int characterId)
+        {
+            if (!IsSpawned)
+                return false;
+            foreach (var slot in slots)
+            {
+                if (slot.Occupied && slot.ClientId != NetworkManager.LocalClientId && slot.CharacterId == characterId)
+                    return true;
+            }
+            return false;
+        }
+
         private void Awake() => slots = new NetworkList<LobbySlotData>();
 
         public void Initialize(SlotManager manager) => slotManager = manager;
@@ -113,7 +126,9 @@ namespace MushroomSurvival
 
             ulong sender = rpc.Receive.SenderClientId;
             int index = slotManager.GetSlotIndex(sender);
-            if (index >= 0 && slots[index].Occupied && slots[index].ClientId == sender)
+            // First come, first served: a character another slot already uses is refused.
+            if (index >= 0 && slots[index].Occupied && slots[index].ClientId == sender &&
+                !slotManager.IsCharacterTaken(characterId, sender))
                 PublishSlot(index, slotManager.InitSlot(index, sender, characterId));
         }
 

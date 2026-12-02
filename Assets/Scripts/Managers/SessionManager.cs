@@ -271,7 +271,7 @@ namespace MushroomSurvival
                         networkManager.DisconnectClient(clientId);
                         return;
                     }
-                    var slot = slotManager.InitSlot(index, clientId, index);
+                    var slot = slotManager.InitSlot(index, clientId, slotManager.PickFreeCharacter(index, clientId));
                     if (networkState.IsSpawned)
                         networkState.PublishSlot(index, slot);
                 }
@@ -291,13 +291,19 @@ namespace MushroomSurvival
                 return;
             }
             int index = slotManager.ReleaseSlot(clientId);
-            if (networkState.Status == SessionStatus.LoadingInGame ||
-                networkState.Status == SessionStatus.Starting || networkState.Status == SessionStatus.Playing)
+            // While the host is tearing the session down there is nothing left to update.
+            if (busy || networkManager.ShutdownInProgress)
+                return;
+            if (networkState.Status == SessionStatus.LoadingInGame || networkState.Status == SessionStatus.Starting)
             {
                 if (Array.IndexOf(matchParticipants, clientId) >= 0)
-                    FailSession("A player left. The session has ended.");
+                    FailSession("A player left before the match began. The session has ended.");
+                return;
             }
-            else if (networkState.IsSpawned && index >= 0)
+            // A running match goes on without the player.
+            if (networkState.Status == SessionStatus.Playing && matchState != null)
+                matchState.Withdraw(clientId);
+            if (networkState.IsSpawned && index >= 0)
                 networkState.PublishSlot(index, default);
         }
 

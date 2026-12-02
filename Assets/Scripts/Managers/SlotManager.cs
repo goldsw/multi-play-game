@@ -33,6 +33,22 @@ namespace MushroomSurvival
 
         public LobbySlotData GetSlot(int index) => slots[index];
 
+        public bool IsCharacterTaken(int characterId, ulong exceptClientId) => Array.Exists(slots,
+            slot => slot.Occupied && slot.ClientId != exceptClientId && slot.CharacterId == characterId);
+
+        /// <summary>The preferred character if nobody else uses it, otherwise the first free one.</summary>
+        public int PickFreeCharacter(int preferred, ulong clientId)
+        {
+            if (!IsCharacterTaken(preferred, clientId))
+                return preferred;
+            foreach (RunnerCharacter character in Enum.GetValues(typeof(RunnerCharacter)))
+            {
+                if (!IsCharacterTaken((int)character, clientId))
+                    return (int)character;
+            }
+            return preferred;
+        }
+
         public int ReleaseSlot(ulong clientId)
         {
             int index = GetSlotIndex(clientId);

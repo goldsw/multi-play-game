@@ -42,7 +42,7 @@ MonoBehaviour:
   cosmetics:
   - id: skin_forest
     kind: 0
-    character: 5
+    character: 4
     displayName: "\uC232 \uC0B0\uCC45 \uC2A4\uD0A8"
     description: "\uC784\uC2DC \uC0C1\uC810 \uC2DC\uC5F0 \uC0C1\uD488"
     price: 250
@@ -54,7 +54,7 @@ MonoBehaviour:
     materialOverrides: []
   - id: skin_autumn
     kind: 0
-    character: 5
+    character: 4
     displayName: "\uAC00\uC744 \uD48D\uACBD \uC2A4\uD0A8"
     description: "\uC784\uC2DC \uC0C1\uC810 \uC2DC\uC5F0 \uC0C1\uD488"
     price: 400
@@ -66,7 +66,7 @@ MonoBehaviour:
     materialOverrides: []
   - id: voice_playful
     kind: 1
-    character: 5
+    character: 4
     displayName: "\uC7A5\uB09C\uC2A4\uB7F0 \uC74C\uC131"
     description: "\uC784\uC2DC \uC0C1\uC810 \uC2DC\uC5F0 \uC0C1\uD488"
     price: 150
@@ -78,7 +78,7 @@ MonoBehaviour:
     materialOverrides: []
   - id: voice_bold
     kind: 1
-    character: 5
+    character: 4
     displayName: "\uC6A9\uAC10\uD55C \uC74C\uC131"
     description: "\uC784\uC2DC \uC0C1\uC810 \uC2DC\uC5F0 \uC0C1\uD488"
     price: 300
@@ -90,7 +90,7 @@ MonoBehaviour:
     materialOverrides: []
   - id: pose_victory
     kind: 2
-    character: 5
+    character: 4
     displayName: "\uB2F9\uB2F9\uD55C \uC2B9\uB9AC \uD3EC\uC988"
     description: "\uC784\uC2DC \uC0C1\uC810 \uC2DC\uC5F0 \uC0C1\uD488"
     price: 500
@@ -102,7 +102,7 @@ MonoBehaviour:
     materialOverrides: []
   - id: pose_dance
     kind: 2
-    character: 5
+    character: 4
     displayName: "\uC2E0\uB098\uB294 \uB304\uC2A4 \uD3EC\uC988"
     description: "\uC784\uC2DC \uC0C1\uC810 \uC2DC\uC5F0 \uC0C1\uD488"
     price: 700
