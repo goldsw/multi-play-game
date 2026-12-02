@@ -17,15 +17,13 @@ namespace MushroomSurvival
             network.GetComponent<UnityTransport>().SetConnectionData("127.0.0.1", Port());
         }
 
-        // Parallel test runs on one PC pick their own port: --smoke-port <n> or MUSHROOM_SMOKE_PORT.
+        // --smoke-port <n> lets parallel test runs on one machine use different ports.
         private static ushort Port()
         {
             var arguments = Environment.GetCommandLineArgs();
             int at = Array.IndexOf(arguments, "--smoke-port");
-            var value = at >= 0 && at + 1 < arguments.Length
-                ? arguments[at + 1]
-                : Environment.GetEnvironmentVariable("MUSHROOM_SMOKE_PORT");
-            return ushort.TryParse(value, out var port) ? port : (ushort)17777;
+            return at >= 0 && at + 1 < arguments.Length && ushort.TryParse(arguments[at + 1], out var port)
+                ? port : (ushort)17777;
         }
 
         public Task<string> CreateAsync()
