@@ -29,6 +29,7 @@ namespace MushroomSurvival.Editor
             if (added)
                 circle = player.AddComponent<SeparationCircle>();
             var separation = GetOrAdd<SoftSeparation>(player);
+            GetOrAdd<ContactImpulseReceiver>(player);
             if (added)
                 circle.Configure(PlayerRadius, Vector2.zero);
             separation.Configure(LoadOrCreateSettings());
