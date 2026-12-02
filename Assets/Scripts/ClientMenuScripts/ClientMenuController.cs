@@ -151,6 +151,7 @@ namespace MushroomSurvival.ClientUI
             economy = new ClientEconomyService(catalog, profiles);
             AudioListener.volume = profiles.Profile.masterVolume;
             profiles.Changed += OnProfileChanged;
+            MushroomSurvival.PlayerWallet.Changed += OnWalletChanged;
             if (previewAudio != null) previewAudio.playOnAwake = false;
             BindExistingButtons();
             BindExistingSliders();
@@ -163,6 +164,7 @@ namespace MushroomSurvival.ClientUI
         private void OnDestroy()
         {
             if (profiles != null) profiles.Changed -= OnProfileChanged;
+            MushroomSurvival.PlayerWallet.Changed -= OnWalletChanged;
             foreach (var binding in buttonListeners)
                 if (binding.button != null) binding.button.onClick.RemoveListener(binding.callback);
             foreach (var binding in sliderListeners)
@@ -521,7 +523,7 @@ namespace MushroomSurvival.ClientUI
             var rewardClaimed = localRankIndex >= 0 && economy != null &&
                                 !string.IsNullOrWhiteSpace(matchId) &&
                                 economy.TryClaimReward(matchId, localRankIndex + 1, out rewardAmount);
-            var balance = profiles != null ? profiles.Profile.softCurrency : 0;
+            var balance = MushroomSurvival.PlayerWallet.Balance;
 
             if (matchResultTitle != null)
             {
@@ -757,7 +759,7 @@ namespace MushroomSurvival.ClientUI
         // 현재 로컬 재화 표시를 갱신합니다.
         private void RefreshCurrency()
         {
-            if (currencyLabel != null && profiles != null) currencyLabel.text = $"{profiles.Profile.softCurrency:N0} 잎";
+            if (currencyLabel != null) currencyLabel.text = $"{MushroomSurvival.PlayerWallet.Balance:N0} 잎";
         }
 
         // 선택 캐릭터 정보와 슬롯, 초상화 및 모델 미리보기를 갱신합니다.
@@ -944,6 +946,14 @@ namespace MushroomSurvival.ClientUI
         {
             RefreshCurrency();
             RefreshCharacter();
+            RefreshCosmetics();
+        }
+
+        // 재화나 보유 목록이 바뀌면 모델 미리보기는 건드리지 않고 표시만 갱신합니다.
+        private void OnWalletChanged()
+        {
+            RefreshCurrency();
+            RefreshVictoryPoses();
             RefreshCosmetics();
         }
 
