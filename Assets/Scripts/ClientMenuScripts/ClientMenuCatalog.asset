@@ -40,6 +40,30 @@ MonoBehaviour:
     portrait: {fileID: 0}
     hasAssignedSkill: 1
   cosmetics:
+  - id: skin_default
+    kind: 0
+    character: 4
+    displayName: "\uAE30\uBCF8 \uC2A4\uD0A8"
+    description: 
+    price: 0
+    icon: {fileID: 0}
+    previewSprite: {fileID: 0}
+    previewAudio: {fileID: 0}
+    characterAudio: {fileID: 0}
+    animatorState: ""
+    materialOverrides: []
+  - id: pose_default
+    kind: 2
+    character: 4
+    displayName: "\uAE30\uBCF8 \uD3EC\uC988"
+    description: 
+    price: 0
+    icon: {fileID: 0}
+    previewSprite: {fileID: 0}
+    previewAudio: {fileID: 0}
+    characterAudio: {fileID: 0}
+    animatorState: ""
+    materialOverrides: []
   - id: skin_forest
     kind: 0
     character: 4
@@ -52,6 +76,7 @@ MonoBehaviour:
     characterAudio: {fileID: 0}
     animatorState: ""
     materialOverrides: []
+    tint: {r: 0.32, g: 0.72, b: 0.36, a: 1}
   - id: skin_autumn
     kind: 0
     character: 4
@@ -64,6 +89,7 @@ MonoBehaviour:
     characterAudio: {fileID: 0}
     animatorState: ""
     materialOverrides: []
+    tint: {r: 0.94, g: 0.52, b: 0.18, a: 1}
   - id: voice_playful
     kind: 1
     character: 4

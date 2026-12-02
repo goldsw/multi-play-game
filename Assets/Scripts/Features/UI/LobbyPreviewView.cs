@@ -36,6 +36,16 @@ namespace MushroomSurvival
 
         private GameObject[,] slotModels;
         private GameObject[] shownObjects;
+        private SessionData shownState;
+
+        // Set by the menu: dresses one slot's renderers; the flag says whether the slot is the local player's.
+        public Action<Renderer[], bool> Dress { get; set; }
+
+        public void Redress()
+        {
+            if (shownState != null)
+                Show(shownState);
+        }
 
         public void Configure(GameObject[] slotObjects)
         {
@@ -51,6 +61,7 @@ namespace MushroomSurvival
 
         public void Show(SessionData state)
         {
+            shownState = state;
             EnsureSlotModelStorage();
             if (lobbySlots == null)
                 return;
@@ -84,6 +95,11 @@ namespace MushroomSurvival
                     placeholderRenderer.enabled = selectedModel == null;
 
                 shownObjects[index] = !occupied ? null : selectedModel != null ? selectedModel : slotObject;
+                if (occupied)
+                    Dress?.Invoke(selectedModel != null
+                        ? selectedModel.GetComponentsInChildren<Renderer>(true)
+                        : placeholderRenderer != null ? new[] { placeholderRenderer } : Array.Empty<Renderer>(),
+                        IsLocal(slots[index]));
                 ShowTag(index, occupied, occupied ? slots[index] : default);
             }
         }
@@ -97,14 +113,14 @@ namespace MushroomSurvival
             if (!occupied)
                 return;
 
-            var network = NetworkManager.Singleton;
+            bool local = IsLocal(slot);
             if (tag.characterName != null)
                 tag.characterName.text = slot.CharacterId >= 0 && slot.CharacterId < CharacterNames.Length
                     ? CharacterNames[slot.CharacterId] : string.Empty;
             if (tag.hostMark != null)
                 tag.hostMark.SetActive(slot.ClientId == NetworkManager.ServerClientId);
             if (tag.localMark != null)
-                tag.localMark.SetActive(network != null && slot.ClientId == network.LocalClientId);
+                tag.localMark.SetActive(local);
             PlaceTag(index);
         }
 
@@ -112,6 +128,12 @@ namespace MushroomSurvival
         {
             for (int index = 0; index < tags.Length; index++)
                 PlaceTag(index);
+        }
+
+        private static bool IsLocal(LobbySlotData slot)
+        {
+            var network = NetworkManager.Singleton;
+            return network != null && slot.ClientId == network.LocalClientId;
         }
 
         // The menu canvas is a screen space overlay, so a screen point is also the tag's world position.

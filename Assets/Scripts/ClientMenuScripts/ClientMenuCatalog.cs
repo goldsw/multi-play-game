@@ -56,6 +56,8 @@ namespace MushroomSurvival.ClientUI
         public string animatorState;
         // 스킨 적용 시 Renderer 키별로 덮어쓸 Material 목록입니다.
         public ClientRendererMaterialOverride[] materialOverrides = Array.Empty<ClientRendererMaterialOverride>();
+        [Tooltip("Material 에셋이 아직 없는 스킨을 구분하는 임시 색입니다. 알파가 0이면 원래 색입니다.")]
+        public Color tint = Color.clear;
     }
 
     // 아이템 안내 화면의 메타데이터입니다. 실제 효과 실행은 담당하지 않습니다.

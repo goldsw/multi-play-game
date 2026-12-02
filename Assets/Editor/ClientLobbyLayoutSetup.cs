@@ -43,6 +43,7 @@ namespace MushroomSurvival.ClientUI.Editor
             SetupHeader(lobby, serialized);
             SetupRoomFlow(lobby, serialized);
             SetupLineup(lobby);
+            SetupSelectionRows(lobby, serialized);
             serialized.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(menu);
         }
@@ -149,6 +150,84 @@ namespace MushroomSurvival.ClientUI.Editor
             }
             preview.ConfigureTags(camera, tags);
             EditorUtility.SetDirty(preview);
+        }
+
+        // The character row sits at the bottom of the main screen with that character's skin row under it.
+        private static void SetupSelectionRows(Scene lobby, SerializedObject menu)
+        {
+            var page = Find(lobby, "Page_0_Lobby").transform;
+            var characterRow = (RectTransform)Child(page, "CharacterRow", typeof(RectTransform)).transform;
+            Place(characterRow, 0f, -315f, 660f, 76f);
+            var ids = new[] { "Dog", "Cat", "Rabbit", "Duck" };
+            var slots = menu.FindProperty("characterSlots");
+            for (int index = 0; index < ids.Length; index++)
+            {
+                var button = (RectTransform)Find(lobby, "Button_" + ids[index]).transform;
+                button.SetParent(characterRow, false);
+                Place(button, -247.5f + index * 165f, 0f, 150f, 74f);
+                var label = Find(lobby, "Label_" + ids[index]).GetComponent<Text>();
+                Place(label.rectTransform, 0f, 0f, 146f, 64f);
+                Style(label, 28, TextAnchor.MiddleCenter, Color.white);
+                var icon = button.Find("CharacterIcon");
+                if (icon != null) icon.gameObject.SetActive(false);
+                slots.GetArrayElementAtIndex(index).FindPropertyRelative("label").objectReferenceValue = label;
+            }
+            Remove(lobby, "CharacterButtonsGroup");
+            Remove(lobby, "Button_CharacterSelect");
+            Remove(lobby, "Button_Skin");
+
+            var title = Label(page, "SkinRowTitle", 0f, -383f, 600f, 36f, 24, TextAnchor.MiddleCenter, Ink);
+            var skinRow = (RectTransform)Child(page, "SkinRow", typeof(RectTransform)).transform;
+            Place(skinRow, 0f, -462f, 800f, 108f);
+            var skinSlots = menu.FindProperty("skinSlots");
+            skinSlots.arraySize = 4;
+            for (int index = 0; index < skinSlots.arraySize; index++)
+                SetSlot(skinSlots.GetArrayElementAtIndex(index),
+                    Card(skinRow, "SkinCard_" + index, -297f + index * 198f, 0f, 186f, 108f,
+                        ClientMenuActionType.SelectSkin, index));
+
+            Set(menu, "skinRowTitle", title);
+            Set(menu, "lobbyPreview", lobby.GetRootGameObjects()
+                .Select(root => root.GetComponent<MushroomSurvival.LobbyPreviewView>())
+                .First(component => component != null));
+        }
+
+        // A selectable item card: colour swatch, name and state.
+        private static ClientMenuCosmeticSlot Card(Transform parent, string name, float x, float y, float width,
+            float height, ClientMenuActionType type, int index)
+        {
+            var card = Child(parent, name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+            Place((RectTransform)card.transform, x, y, width, height);
+            var button = card.GetComponent<Button>();
+            button.targetGraphic = card.GetComponent<Image>();
+            var action = card.GetComponent<ClientMenuAction>();
+            if (action == null) action = card.AddComponent<ClientMenuAction>();
+            action.action = type;
+            action.index = index;
+            var swatch = Panel(card.transform, "Swatch", 0f, height * 0.5f - 17f, width - 24f, 20f, Color.white);
+            var label = Label(card.transform, "Name", 0f, 2f, width - 10f, 34f, 23, TextAnchor.MiddleCenter, Ink);
+            var state = Label(card.transform, "State", 0f, -height * 0.5f + 19f, width - 10f, 30f, 19,
+                TextAnchor.MiddleCenter, Ink);
+            return new ClientMenuCosmeticSlot
+            {
+                root = card, button = button, label = label, icon = swatch.GetComponent<Image>(), statusLabel = state
+            };
+        }
+
+        private static void SetSlot(SerializedProperty slot, ClientMenuCosmeticSlot value)
+        {
+            slot.FindPropertyRelative("root").objectReferenceValue = value.root;
+            slot.FindPropertyRelative("button").objectReferenceValue = value.button;
+            slot.FindPropertyRelative("label").objectReferenceValue = value.label;
+            slot.FindPropertyRelative("icon").objectReferenceValue = value.icon;
+            slot.FindPropertyRelative("statusLabel").objectReferenceValue = value.statusLabel;
+        }
+
+        private static void Remove(Scene scene, string name)
+        {
+            var found = TryFind(scene, name);
+            if (found != null)
+                Object.DestroyImmediate(found);
         }
 
         internal static GameObject Find(Scene scene, string name)

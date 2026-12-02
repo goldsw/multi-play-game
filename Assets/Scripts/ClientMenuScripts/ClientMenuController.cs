@@ -52,6 +52,11 @@ namespace MushroomSurvival.ClientUI
         [Tooltip("Button actions activate the selected group and deactivate every other group.")]
         [SerializeField] private GameObject[] pages = new GameObject[8];
         [SerializeField] private ClientMenuCharacterSlot[] characterSlots = Array.Empty<ClientMenuCharacterSlot>();
+        [Header("Skin row under the character row")]
+        [SerializeField] private Text skinRowTitle;
+        [SerializeField] private ClientMenuCosmeticSlot[] skinSlots = Array.Empty<ClientMenuCosmeticSlot>();
+        [Tooltip("로비의 3D 캐릭터에 내 장착 스킨을 입힙니다.")]
+        [SerializeField] private MushroomSurvival.LobbyPreviewView lobbyPreview;
         [SerializeField] private ClientMenuCosmeticSlot[] victoryPoseSlots = Array.Empty<ClientMenuCosmeticSlot>();
         [SerializeField] private Text victoryPoseStatus;
         [SerializeField] private ClientMenuCosmeticSlot[] cosmeticSlots = Array.Empty<ClientMenuCosmeticSlot>();
@@ -101,6 +106,7 @@ namespace MushroomSurvival.ClientUI
 
         private readonly List<ClientCosmeticDefinition> visibleCosmetics = new List<ClientCosmeticDefinition>();
         private readonly List<ClientCosmeticDefinition> visibleVictoryPoses = new List<ClientCosmeticDefinition>();
+        private readonly List<ClientCosmeticDefinition> visibleSkins = new List<ClientCosmeticDefinition>();
         private readonly List<ButtonListener> buttonListeners = new List<ButtonListener>();
         private readonly List<SliderListener> sliderListeners = new List<SliderListener>();
         private UnityAction<int> languageListener;
@@ -158,6 +164,7 @@ namespace MushroomSurvival.ClientUI
             profiles.Changed += OnProfileChanged;
             MushroomSurvival.PlayerWallet.Changed += OnWalletChanged;
             if (previewAudio != null) previewAudio.playOnAwake = false;
+            if (lobbyPreview != null) lobbyPreview.Dress = DressLobbyCharacter;
             BindExistingButtons();
             BindExistingSliders();
             BindLanguageDropdown();
@@ -238,6 +245,7 @@ namespace MushroomSurvival.ClientUI
             {
                 case ClientMenuActionType.OpenPage: ShowPage(index); break;
                 case ClientMenuActionType.SelectCharacter: SelectCharacter(index); break;
+                case ClientMenuActionType.SelectSkin: SelectSkin(index); break;
                 case ClientMenuActionType.SelectVictoryPose: SelectVictoryPose(index); break;
                 case ClientMenuActionType.SelectShopCategory: SelectShopCategory(index); break;
                 case ClientMenuActionType.SelectCosmeticSlot: SelectCosmetic(index); break;
@@ -341,6 +349,69 @@ namespace MushroomSurvival.ClientUI
                 var character = catalog.FindCharacter(SelectedCharacter);
                 if (character != null) RefreshCharacterSlots(character);
             }
+        }
+
+        // 아래 줄의 스킨을 선택합니다. 보유한 스킨은 바로 장착하고, 잠긴 스킨은 구매 방법을 알려 줍니다.
+        private void SelectSkin(int slotIndex)
+        {
+            if (slotIndex < 0 || slotIndex >= visibleSkins.Count) return;
+            var skin = visibleSkins[slotIndex];
+            if (!economy.Owns(skin.id))
+            {
+                if (lobbyStatus != null) lobbyStatus.text = $"{skin.displayName}은(는) 잠겨 있습니다. 상점에서 구매하세요.";
+                return;
+            }
+            economy.TryEquip(skin.id, out var message);
+            if (lobbyStatus != null) lobbyStatus.text = message;
+        }
+
+        // 선택한 캐릭터가 쓸 수 있는 스킨을 보유·잠금·장착 상태와 함께 보여 줍니다.
+        private void RefreshSkinRow()
+        {
+            if (catalog == null || profiles == null || economy == null) return;
+            var character = profiles.Profile.selectedCharacter;
+            visibleSkins.Clear();
+            if (catalog.cosmetics != null)
+                foreach (var item in catalog.cosmetics)
+                    if (item != null && item.kind == ClientCosmeticKind.Skin &&
+                        (item.character == ClientCharacterId.Any || item.character == character))
+                        visibleSkins.Add(item);
+
+            if (skinRowTitle != null)
+                skinRowTitle.text = $"{catalog.FindCharacter(character)?.displayName} 스킨 선택";
+            var equippedId = profiles.Profile.LoadoutFor(character)?.equippedSkinId;
+            for (var i = 0; i < skinSlots.Length; i++)
+            {
+                var slot = skinSlots[i];
+                if (slot == null) continue;
+                var shown = i < visibleSkins.Count;
+                if (slot.root != null) slot.root.SetActive(shown);
+                if (!shown) continue;
+                var skin = visibleSkins[i];
+                var owned = economy.Owns(skin.id);
+                var equipped = owned && skin.id == equippedId;
+                if (slot.label != null) slot.label.text = skin.displayName;
+                if (slot.statusLabel != null)
+                    slot.statusLabel.text = equipped ? "사용 중" : owned ? "보유중" : $"잠김 · {skin.price:N0} 잎";
+                if (slot.icon != null) slot.icon.color = SwatchColor(skin, owned);
+                if (slot.button != null && slot.button.image != null)
+                    slot.button.image.color = equipped ? new Color(.72f, .93f, .7f, 1f)
+                        : owned ? new Color(.97f, .97f, .95f, 1f) : new Color(.55f, .55f, .56f, 1f);
+            }
+        }
+
+        private static Color SwatchColor(ClientCosmeticDefinition item, bool owned)
+        {
+            var color = item.tint.a > 0f ? item.tint : new Color(.82f, .78f, .7f, 1f);
+            if (!owned) color = Color.Lerp(color, Color.black, .45f);
+            return color;
+        }
+
+        // 내 캐릭터에는 장착 스킨을, 다른 사람의 캐릭터에는 원래 모습을 입힙니다. 스킨은 아직 네트워크로 보내지 않습니다.
+        private void DressLobbyCharacter(Renderer[] renderers, bool local)
+        {
+            var loadout = local && profiles != null ? profiles.Profile.LoadoutFor(profiles.Profile.selectedCharacter) : null;
+            ClientSkinAppearance.Apply(renderers, loadout != null ? catalog.FindCosmetic(loadout.equippedSkinId) : null);
         }
 
         // 현재 캐릭터에 장착할 보유 승리 포즈를 선택합니다.
@@ -735,6 +806,8 @@ namespace MushroomSurvival.ClientUI
             }
             if (characterPortrait != null && character.portrait != null) characterPortrait.sprite = character.portrait;
             RefreshCharacterSlots(character);
+            RefreshSkinRow();
+            if (lobbyPreview != null) lobbyPreview.Redress();
         }
 
         private void RefreshCharacterSlots(ClientCharacterDefinition character)
@@ -911,6 +984,7 @@ namespace MushroomSurvival.ClientUI
         private void OnWalletChanged()
         {
             RefreshCurrency();
+            RefreshSkinRow();
             RefreshVictoryPoses();
             RefreshCosmetics();
         }
