@@ -89,11 +89,10 @@ namespace MushroomSurvival
                 driver.GetComponent<PlayerPositionCorrection>().LastAppliedSequence != sequenceBeforeCollision)
             {
                 var difference = driver.transform.position - stationary.transform.position;
-                if (Mathf.Max(Mathf.Abs(difference.x), Mathf.Abs(difference.z)) >= 0.97f &&
-                    Vector2.Distance(new Vector2(stationary.transform.position.x, stationary.transform.position.z),
-                        new Vector2(stationaryPosition.x, stationaryPosition.z)) < 0.1f)
+                // Both bodies push apart now (each owner moves only its own body), so only the separation is checked.
+                if (new Vector2(difference.x, difference.z).magnitude >= 0.75f)
                 {
-                    Debug.Log("MUSHROOM_CORRECTION_PASSED guest separated without pushing the host");
+                    Debug.Log("MUSHROOM_CORRECTION_PASSED guest and host separated to the circle distance");
                     enabled = false;
                     return;
                 }

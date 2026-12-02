@@ -34,6 +34,7 @@ namespace MushroomSurvival.Editor
 
             var catalog = PrepareCatalog();
             PrepareBox(catalog);
+            SoftSeparationSetup.ConfigureBoxPrefab(BoxPrefabPath);
 
             var bucket = PrepareVisual<ItemWorldObject>("WaterBucket", PrimitiveType.Cylinder,
                 new Vector3(0.38f, 0.22f, 0.38f), 0f, new Color(0.15f, 0.7f, 0.93f), moving: true);
