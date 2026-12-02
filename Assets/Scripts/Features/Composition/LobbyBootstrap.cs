@@ -11,7 +11,7 @@ namespace MushroomSurvival
         [SerializeField] private LobbyPresenter presenter;
         [SerializeField] private LobbyView view;
         [SerializeField] private LobbyPreviewView preview;
-        private bool openRoomOnStart = true;
+        [SerializeField] private bool openRoomOnStart = true;
 
         public void ConfigurePreview(LobbyPreviewView lobbyPreview) => preview = lobbyPreview;
 
