@@ -596,7 +596,6 @@ namespace MushroomSurvival.ClientUI
                 MushroomSurvival.RunnerCharacter.Duck => ClientCharacterId.Duck,
                 MushroomSurvival.RunnerCharacter.Dog => ClientCharacterId.Dog,
                 MushroomSurvival.RunnerCharacter.Rabbit => ClientCharacterId.Rabbit,
-                MushroomSurvival.RunnerCharacter.Squirrel => ClientCharacterId.Squirrel,
                 _ => ClientCharacterId.Any
             };
 
@@ -792,7 +791,7 @@ namespace MushroomSurvival.ClientUI
 
         private static bool IsSelectableCharacter(ClientCharacterDefinition character)
         {
-            return character != null && character.id != ClientCharacterId.Squirrel;
+            return character != null && character.id != ClientCharacterId.Any;
         }
 
         // 선택 캐릭터가 보유한 승리 포즈를 선택 목록에 표시합니다.

@@ -252,7 +252,6 @@ namespace MushroomSurvival.ClientUI
             ClientCharacterId.Duck => (int)MushroomSurvival.RunnerCharacter.Duck,
             ClientCharacterId.Dog => (int)MushroomSurvival.RunnerCharacter.Dog,
             ClientCharacterId.Rabbit => (int)MushroomSurvival.RunnerCharacter.Rabbit,
-            ClientCharacterId.Squirrel => (int)MushroomSurvival.RunnerCharacter.Squirrel,
             _ => (int)MushroomSurvival.RunnerCharacter.Cat
         };
 

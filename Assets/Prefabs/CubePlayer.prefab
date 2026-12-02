@@ -381,7 +381,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 11760fd5b7414977acec9748a983a847, type: 2}
   - {fileID: 11400000, guid: 2ad700e724eb4c57ae5637823f8f3de4, type: 2}
   - {fileID: 11400000, guid: d0b2bfcb0805482c880c4cecabd721b0, type: 2}
-  - {fileID: 11400000, guid: 1253afbfa5d547b8b549d276279938db, type: 2}
   taggerSkill: {fileID: 11400000, guid: f0ef672217274999b06dde97a3f299c0, type: 2}
 --- !u!114 &3913910381715139742
 MonoBehaviour:
@@ -477,7 +476,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 576753732c1341a4b1a578a9e69051a5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.CharacterVisibility
-  definition: {fileID: 11400000, guid: cce989fec72c4cfe93a2ec353614094b, type: 2}
+  definition: {fileID: 0}
 --- !u!114 &4789426785264130979
 MonoBehaviour:
   m_ObjectHideFlags: 0
