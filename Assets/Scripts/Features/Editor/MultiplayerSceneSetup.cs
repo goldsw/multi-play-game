@@ -18,6 +18,19 @@ namespace MushroomSurvival.Editor
         private const string CubeMaterialPath = "Assets/Resources/Models/Characters/CubePlayer.mat";
         private const string ArenaMaterialPath = "Assets/Resources/Models/Maps/Arena.mat";
 
+        private static readonly Color AmbientLight = new(0.65f, 0.65f, 0.65f);
+
+        // The match scenes become the active scene while they are shown, so they carry the lobby lighting.
+        internal static void ApplyAmbientLight(Scene scene)
+        {
+            var previous = SceneManager.GetActiveScene();
+            SceneManager.SetActiveScene(scene);
+            RenderSettings.ambientLight = AmbientLight;
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (previous.IsValid() && previous.isLoaded)
+                SceneManager.SetActiveScene(previous);
+        }
+
         [MenuItem("Tools/Mushroom Survival/Create Multiplayer Lobby")]
         public static void CreateScene()
         {
@@ -122,7 +135,7 @@ namespace MushroomSurvival.Editor
             var lightObject = new GameObject("Directional Light");
             lightObject.AddComponent<Light>().type = LightType.Directional;
             lightObject.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
-            RenderSettings.ambientLight = new Color(0.65f, 0.65f, 0.65f);
+            RenderSettings.ambientLight = AmbientLight;
 
             var networkObject = new GameObject("NetworkManager");
             var network = networkObject.AddComponent<NetworkManager>();
