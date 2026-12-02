@@ -14,9 +14,9 @@ namespace MushroomSurvival
 
         private NetworkManager networkManager;
         private SessionNetworkState networkState;
-        private NetworkPlayerSpawner playerSpawner;
-        private InGameSceneLoader sceneLoader;
-        private ResultSceneLoader resultLoader;
+        private IMatchArena arena;
+        private IMatchSceneLoader sceneLoader;
+        private IResultSceneLoader resultLoader;
         private MatchResultStore matchResults;
         private MatchPlayerStateManager matchState;
         private ISessionConnector connector;
@@ -36,8 +36,8 @@ namespace MushroomSurvival
         public void Initialize(
             NetworkManager network,
             SessionNetworkState state,
-            InGameSceneLoader loader,
-            ResultSceneLoader resultSceneLoader,
+            IMatchSceneLoader loader,
+            IResultSceneLoader resultSceneLoader,
             MatchResultStore resultStore,
             ISessionConnector sessionConnector,
             SlotManager slots)
@@ -169,18 +169,8 @@ namespace MushroomSurvival
             startDeadline = Time.realtimeSinceStartup + 15f;
             try
             {
-                var scene = sceneLoader.LoadedScene;
-                if (!scene.IsValid() || !scene.isLoaded)
-                    throw new InvalidOperationException("The InGame scene is unavailable.");
-                playerSpawner = scene.GetRootGameObjects()
-                    .SelectMany(root => root.GetComponentsInChildren<NetworkPlayerSpawner>())
-                    .SingleOrDefault();
-                if (playerSpawner == null)
-                    throw new InvalidOperationException("The InGame scene has no player spawner.");
-                playerSpawner.GetComponent<PlayerCollisionManager>()?.Configure(networkManager, networkState);
-                playerSpawner.GetComponent<ContactImpulseManager>()?.Configure(networkManager, networkState);
-                playerSpawner.InitializeSkills(playerSpawner.GetComponent<EffectObjectManager>(), networkState);
-                playerSpawner.SpawnPlayers(networkManager, matchParticipants);
+                arena = sceneLoader.FindArena();
+                arena.SpawnPlayers(networkManager, networkState, matchParticipants);
             }
             catch (Exception exception)
             {
@@ -208,12 +198,12 @@ namespace MushroomSurvival
             }
             if (networkState.Status != SessionStatus.Starting)
                 return;
-            if (playerSpawner != null && playerSpawner.AllPlayersReady(networkManager, matchParticipants))
+            if (arena != null && arena.AllPlayersReady(networkManager, matchParticipants))
             {
                 matchResults.Clear();
                 networkState.PublishWinner(default);
                 pendingResults = null;
-                matchState = playerSpawner.GetComponent<MatchPlayerStateManager>();
+                matchState = arena.MatchState;
                 if (matchState != null)
                 {
                     matchState.Begin(networkManager, matchParticipants, networkState);
@@ -331,7 +321,7 @@ namespace MushroomSurvival
                 joinCode = "";
                 matchParticipants = Array.Empty<ulong>();
                 pendingResults = null;
-                playerSpawner = null;
+                arena = null;
                 inGameLoaded = false;
                 slotManager.Clear();
             }

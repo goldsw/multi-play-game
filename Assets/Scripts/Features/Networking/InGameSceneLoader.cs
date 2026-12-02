@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Unity.Netcode;
 using UnityEngine;
@@ -6,7 +7,7 @@ using UnityEngine.SceneManagement;
 
 namespace MushroomSurvival
 {
-    public sealed class InGameSceneLoader : IDisposable
+    public sealed class InGameSceneLoader : IMatchSceneLoader
     {
         public const string SceneName = "InGame";
 
@@ -51,6 +52,19 @@ namespace MushroomSurvival
             var status = _observedSceneManager.LoadScene(SceneName, LoadSceneMode.Additive);
             error = status == SceneEventProgressStatus.Started ? null : $"InGame load failed ({status}).";
             return status == SceneEventProgressStatus.Started;
+        }
+
+        public IMatchArena FindArena()
+        {
+            var scene = LoadedScene;
+            if (!scene.IsValid() || !scene.isLoaded)
+                throw new InvalidOperationException("The InGame scene is unavailable.");
+            var spawner = scene.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<NetworkPlayerSpawner>())
+                .SingleOrDefault();
+            if (spawner == null)
+                throw new InvalidOperationException("The InGame scene has no player spawner.");
+            return spawner;
         }
 
         public async Task UnloadAsync()
