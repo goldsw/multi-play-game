@@ -78,6 +78,19 @@ namespace MushroomSurvival
                 yield break;
             }
 
+            until = Time.realtimeSinceStartup + 2f; // client panels start after their own open-event latency
+            while (!boxes.All(PanelStoppedOnResult))
+            {
+                if (Time.realtimeSinceStartup > until)
+                {
+                    Fail("reel panel did not stop centred on the synced result: " + string.Join(";", boxes.Select(box =>
+                        $"{box.name}:{box.Result}/{(PanelOf(box) != null ? PanelOf(box).IsStoppedOn(box.Result) : false)}")));
+                    yield break;
+                }
+                yield return null;
+            }
+            Debug.Log($"MUSHROOM_PLACED_BOX_REEL_STOPPED peer={network.LocalClientId} {Describe()}");
+
             double ready = boxes.Max(box => box.OpenAt) + 4.3d;
             ulong me = network.LocalClientId;
             ulong[] ids = network.ConnectedClientsIds.OrderBy(id => id).ToArray();
@@ -128,6 +141,14 @@ namespace MushroomSurvival
             Debug.Log($"MUSHROOM_PLACED_BOX_PASSED peer={me} {Describe()}");
             yield return new WaitForSeconds(2f); // keep the host up until clients verified too
             Application.Quit(0);
+        }
+
+        private static ItemGachaReelPanel PanelOf(ItemBox box) => box.GetComponentInChildren<ItemGachaReelPanel>(true);
+
+        private static bool PanelStoppedOnResult(ItemBox box)
+        {
+            var panel = PanelOf(box);
+            return panel != null && panel.IsStoppedOn(box.Result);
         }
 
         private bool FindBoxes()
