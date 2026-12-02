@@ -638,6 +638,7 @@ namespace MushroomSurvival.ClientUI
 
             var canCreateRoom = isOffline;
             var canStartMatch = isLobby && state.LocalIsHost;
+            var hasEnoughPlayers = state.PlayerCount >= MushroomSurvival.LobbySettings.MinimumPlayersToStart;
             SetActiveIfAssigned(roomCreateStartButtonRoot, canCreateRoom || canStartMatch);
             if (roomCreateStartButtonRoot != null)
             {
@@ -647,11 +648,11 @@ namespace MushroomSurvival.ClientUI
 
                 var button = roomCreateStartButtonRoot.GetComponent<Button>();
                 if (button != null)
-                    button.interactable = canCreateRoom || canStartMatch;
+                    button.interactable = canCreateRoom || (canStartMatch && hasEnoughPlayers);
             }
             if (roomCreateStartButtonLabel != null)
                 roomCreateStartButtonLabel.text = canStartMatch
-                    ? $"시작 ({state.PlayerCount}/{MushroomSurvival.LobbySettings.PlayerCount})"
+                    ? $"{(hasEnoughPlayers ? "시작" : "인원 부족")} ({state.PlayerCount}/{MushroomSurvival.LobbySettings.PlayerCount})"
                     : "방 만들기";
 
             if (roomHostIndicatorLabel != null)
