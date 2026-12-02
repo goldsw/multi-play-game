@@ -8,7 +8,8 @@ namespace MushroomSurvival
     /// <summary>
     /// World-space slot reel above an item box. A fixed pool of cells scrolls right to left with an ease-out and
     /// always stops with the host-decided result centred. Cells passing by are local decoration; only the cell at
-    /// the stop index is forced to the result. Purely local presentation: the box never depends on its details.
+    /// the stop index is forced to the result. Shortly after the stop the strip (backdrop and other cells) fades out,
+    /// leaving only the emphasised result. Purely local presentation: the box never depends on its details.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class ItemGachaReelPanel : MonoBehaviour, IItemGachaPanel
@@ -41,14 +42,23 @@ namespace MushroomSurvival
         [SerializeField] private Color frameColor = new(1f, 1f, 1f, 0.9f);
         [SerializeField] private Color resultFrameColor = new(1f, 0.82f, 0.15f, 1f);
 
+        [Header("Strip fade after stop")]
+        [Tooltip("Time after the stop before the backdrop and the other cells start fading out.")]
+        [SerializeField, Min(0f)] private float stripHideDelaySeconds = 0.2f;
+        [Tooltip("Fade-out time of the backdrop and the other cells.")]
+        [SerializeField, Min(0f)] private float stripFadeSeconds = 0.25f;
+
         [Header("Facing")]
         [SerializeField] private bool billboard = true;
         [SerializeField] private Vector3 fixedEuler = new(58f, 0f, 0f);
 
         private readonly List<RectTransform> cells = new();
         private readonly List<Image> icons = new();
+        private readonly List<CanvasGroup> cellGroups = new();
         private readonly List<Sprite> pickable = new();
         private Camera lookCamera;
+        private Image backdrop;
+        private RectMask2D mask;
         private int stopIndex;
         private uint salt;
         private ItemKind result;
@@ -72,6 +82,8 @@ namespace MushroomSurvival
             Mathf.Abs(cells[((stopIndex % cells.Count) + cells.Count) % cells.Count].anchoredPosition.x) < 0.001f;
 
         private void Awake() => Build();
+
+        private void OnEnable() => SetStripAlpha(1f);
 
         private void OnDisable()
         {
@@ -147,6 +159,8 @@ namespace MushroomSurvival
         private void Scroll(float position)
         {
             ScrollPosition = position;
+            float stripAlpha = StripAlpha();
+            SetStripAlpha(stripAlpha);
             float pitch = cellSize + cellSpacing;
             int pool = cells.Count;
             int first = Mathf.FloorToInt(position) - pool / 2;
@@ -159,10 +173,35 @@ namespace MushroomSurvival
                     scale = Mathf.Lerp(1.12f, resultScale, Mathf.Clamp01(resultAge / resultPunchSeconds));
                 cells[slot].anchoredPosition = new Vector2(offset * pitch, 0f);
                 cells[slot].localScale = Vector3.one * scale;
+                cellGroups[slot].alpha = showingResult && index == stopIndex ? 1f : stripAlpha;
                 var sprite = SpriteAt(index);
                 icons[slot].sprite = sprite;
                 icons[slot].enabled = sprite != null;
             }
+            // The gold frame grows with the result cell so it stays visible around it.
+            if (frame != null)
+                frame.rectTransform.localScale = Vector3.one *
+                    (showingResult ? Mathf.Lerp(1f, resultScale, Mathf.Clamp01(resultAge / resultPunchSeconds)) : 1f);
+        }
+
+        private float StripAlpha()
+        {
+            if (!showingResult)
+                return 1f;
+            float fading = resultAge - stripHideDelaySeconds;
+            if (stripFadeSeconds <= 0f)
+                return fading >= 0f ? 0f : 1f;
+            return 1f - Mathf.Clamp01(fading / stripFadeSeconds);
+        }
+
+        // The backdrop alpha is set on its renderer only, because its children include the result cell.
+        private void SetStripAlpha(float alpha)
+        {
+            if (backdrop != null)
+                backdrop.canvasRenderer.SetAlpha(alpha);
+            // Once the strip is gone the mask would only clip the enlarged result.
+            if (mask != null)
+                mask.enabled = alpha > 0f;
         }
 
         private Sprite SpriteAt(int index)
@@ -197,6 +236,8 @@ namespace MushroomSurvival
             if (cells.Count > 0 || viewport == null || cellTemplate == null)
                 return;
 
+            backdrop = viewport.parent.GetComponent<Image>();
+            mask = viewport.GetComponent<RectMask2D>();
             float pitch = cellSize + cellSpacing;
             viewport.sizeDelta = new Vector2(visibleCells * pitch - cellSpacing + framePadding * 2f, cellSize + framePadding * 2f);
             if (frame != null)
@@ -217,6 +258,7 @@ namespace MushroomSurvival
                 cell.sizeDelta = Vector2.one * cellSize;
                 cells.Add(cell);
                 icons.Add(cell.Find("Icon").GetComponent<Image>());
+                cellGroups.Add(cell.gameObject.AddComponent<CanvasGroup>());
             }
             cellTemplate.gameObject.SetActive(false);
         }
