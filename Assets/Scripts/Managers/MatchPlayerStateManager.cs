@@ -15,6 +15,7 @@ namespace MushroomSurvival
         private readonly HashSet<ulong> contacts = new();
         private NetworkManager network;
         private SessionNetworkState sessionState;
+        private MushroomMatchRoundController fuse;
         private bool matchEnded;
 
         // Host only. Raised once with the final ranking when the match is ended.
@@ -27,6 +28,7 @@ namespace MushroomSurvival
 
             network = manager;
             sessionState = state;
+            fuse = GetComponent<MushroomMatchRoundController>();
             matchEnded = false;
             participants.Clear();
             roster.Clear();
@@ -41,7 +43,7 @@ namespace MushroomSurvival
                 roster.Add(new MatchResultEntry(clientId, characterId, 0));
             }
             if (participants.Count > 1)
-                SetTagger(participants[UnityEngine.Random.Range(0, participants.Count)]);
+                AssignCarrier(participants);
         }
 
         public bool SetTagger(NetworkObject player)
@@ -70,7 +72,18 @@ namespace MushroomSurvival
             contacts.Clear();
         }
 
+        // Host only. Puts a player out and carries the match on: the last survivor wins, and if the tagger went
+        // out, one of the others takes over with a new fuse.
         public bool Eliminate(NetworkObject player)
+        {
+            bool carriedTag = tagger != null && player != null && tagger.NetworkObject == player;
+            if (!TakeOut(player))
+                return false;
+            ContinueMatch(carriedTag);
+            return true;
+        }
+
+        private bool TakeOut(NetworkObject player)
         {
             if (network == null || !network.IsServer || matchEnded || player == null || !participants.Contains(player) ||
                 !player.IsSpawned || !player.IsPlayerObject ||
@@ -108,17 +121,29 @@ namespace MushroomSurvival
             if (carriedTag)
                 ClearTagger();
             GetComponent<EffectObjectManager>()?.DespawnOwned(clientId);
+            ContinueMatch(carriedTag);
+            return true;
+        }
 
+        private void ContinueMatch(bool carriedTag)
+        {
+            var alive = AlivePlayers();
             if (alive.Count == 1)
                 EndMatchByExplosion();
             else if (alive.Count == 0)
                 PublishResults();
             else if (carriedTag)
-                SetTagger(alive[UnityEngine.Random.Range(0, alive.Count)]);
-            return true;
+                AssignCarrier(alive);
         }
 
-        // Entry point for the poison mushroom bomb rule (host only). The bomb carrier loses, the rest are
+        // The match picks the tagger itself (not by touch), so the fuse starts over.
+        private void AssignCarrier(List<NetworkObject> candidates)
+        {
+            if (SetTagger(candidates[UnityEngine.Random.Range(0, candidates.Count)]) && fuse != null)
+                fuse.Light(network.ServerTime.Time);
+        }
+
+        // Ends the match now (host only): the last survivor, the F9 test key. The bomb carrier loses, the rest are
         // ranked in participant order, and the final ranking is published through MatchEnded.
         public bool EndMatchByExplosion()
         {
@@ -139,7 +164,7 @@ namespace MushroomSurvival
             for (int index = alive.Count - 1; index > 0; index--)
                 losers.Add(alive[index]);
             foreach (var loser in losers)
-                Eliminate(loser);
+                TakeOut(loser);
 
             PublishResults();
             return true;
@@ -177,6 +202,21 @@ namespace MushroomSurvival
                 return;
 
             var carrier = tagger.NetworkObject;
+            double now = network.ServerTime.Time;
+            bool fused = fuse != null && fuse.isActiveAndEnabled;
+            // The explosion is judged first: a touch in the same tick does not save the carrier.
+            if (fused && fuse.IsDue(now))
+            {
+                Eliminate(carrier);
+                return;
+            }
+            // Touches held through the stun are recorded, so passing back needs a new touch.
+            if (fused && fuse.IsPassBlocked(now))
+            {
+                RecordContacts(carrier);
+                return;
+            }
+
             NetworkObject target = null;
             float nearestDistance = float.PositiveInfinity;
             foreach (var player in participants)
@@ -195,7 +235,10 @@ namespace MushroomSurvival
             }
 
             if (target != null)
-                SetTagger(target);
+            {
+                if (SetTagger(target) && fused)
+                    fuse.Pass(target, now);
+            }
             else
                 RecordContacts(carrier);
         }
