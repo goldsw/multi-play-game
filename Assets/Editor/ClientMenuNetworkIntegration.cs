@@ -179,7 +179,6 @@ namespace MushroomSurvival.ClientUI.Editor
             var leaveRoot = FindNamedObject(lobby, "Button_Leave");
             var messageRoot = FindNamedObject(lobby, "Button_Message");
             var createStartLabel = FindNamedObject(lobby, "Label_Start")?.GetComponent<Text>();
-            var hostIndicator = EnsureHostIndicator(lobby);
 
             if (inputRoot == null || joinRoot == null || createStartRoot == null || leaveRoot == null || messageRoot == null || createStartLabel == null)
                 throw new System.InvalidOperationException("A required room control was not found in the scene-authored menu.");
@@ -192,7 +191,6 @@ namespace MushroomSurvival.ClientUI.Editor
             serialized.FindProperty("startButtonLabel").objectReferenceValue = createStartLabel;
             serialized.FindProperty("roomLeaveButtonRoot").objectReferenceValue = leaveRoot;
             serialized.FindProperty("roomMessageButtonRoot").objectReferenceValue = messageRoot;
-            serialized.FindProperty("roomHostIndicatorLabel").objectReferenceValue = hostIndicator;
             serialized.ApplyModifiedPropertiesWithoutUndo();
 
             SetAction(createStartRoot, ClientMenuActionType.StartMatch);
@@ -202,7 +200,6 @@ namespace MushroomSurvival.ClientUI.Editor
             SetObjectActive(createStartRoot, false);
             SetObjectActive(leaveRoot, false);
             SetObjectActive(messageRoot, false);
-            SetObjectActive(hostIndicator.gameObject, false);
 
             var roomCodeText = FindNamedObject(lobby, "Text_RoomNumber");
             SetObjectActive(roomCodeText, false);
@@ -249,39 +246,6 @@ namespace MushroomSurvival.ClientUI.Editor
             }
             EditorUtility.SetDirty(action);
             EditorUtility.SetDirty(button);
-        }
-
-        private static Text EnsureHostIndicator(Scene lobby)
-        {
-            var avatar = FindNamedObject(lobby, "Avatar_LocalPlayer");
-            if (avatar == null) throw new System.InvalidOperationException("Avatar_LocalPlayer was not found.");
-
-            var marker = avatar.transform.Find("RoomHostIndicator");
-            var markerObject = marker != null ? marker.gameObject : null;
-            if (markerObject == null)
-            {
-                markerObject = new GameObject("RoomHostIndicator", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
-                Undo.RegisterCreatedObjectUndo(markerObject, "Create Room Host Indicator");
-                markerObject.transform.SetParent(avatar.transform, false);
-                var rect = markerObject.GetComponent<RectTransform>();
-                rect.anchorMin = new Vector2(0.5f, 1f);
-                rect.anchorMax = new Vector2(0.5f, 1f);
-                rect.pivot = new Vector2(0.5f, 0f);
-                rect.anchoredPosition = new Vector2(0f, 8f);
-                rect.sizeDelta = new Vector2(128f, 32f);
-            }
-
-            var label = markerObject.GetComponent<Text>();
-            if (label == null) label = Undo.AddComponent<Text>(markerObject);
-            label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            label.fontSize = 22;
-            label.fontStyle = FontStyle.Bold;
-            label.alignment = TextAnchor.MiddleCenter;
-            label.color = new Color(0.34f, 0.20f, 0.04f, 1f);
-            label.raycastTarget = false;
-            label.text = "방장";
-            EditorUtility.SetDirty(label);
-            return label;
         }
 
         private static void ConfigureSessionComposition(Scene lobby)

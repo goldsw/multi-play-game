@@ -85,7 +85,6 @@ namespace MushroomSurvival.ClientUI
         private Text startButtonLabel;
         [SerializeField] private GameObject roomLeaveButtonRoot;
         [SerializeField] private GameObject roomMessageButtonRoot;
-        [SerializeField] private Text roomHostIndicatorLabel;
         [SerializeField] private Text rewardDetails;
         [Header("Existing match result labels")]
         [SerializeField] private Text matchResultTitle;
@@ -640,12 +639,6 @@ namespace MushroomSurvival.ClientUI
                 startButtonLabel.text = canStartMatch
                     ? $"{(hasEnoughPlayers ? "시작" : "인원 부족")} ({state.PlayerCount}/{MushroomSurvival.LobbySettings.PlayerCount})"
                     : "다시 시도";
-
-            if (roomHostIndicatorLabel != null)
-            {
-                roomHostIndicatorLabel.text = "방장";
-                roomHostIndicatorLabel.gameObject.SetActive(isLobby && state.LocalIsHost);
-            }
         }
 
         // LobbySceneController decides when the lobby menu is on screen.

@@ -42,6 +42,7 @@ namespace MushroomSurvival.ClientUI.Editor
             var serialized = new SerializedObject(menu);
             SetupHeader(lobby, serialized);
             SetupRoomFlow(lobby, serialized);
+            SetupLineup(lobby);
             serialized.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(menu);
         }
@@ -100,6 +101,53 @@ namespace MushroomSurvival.ClientUI.Editor
             serializedBootstrap.FindProperty("openRoomOnStart").boolValue = true;
             serializedBootstrap.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(bootstrap);
+        }
+
+        // The four characters stand in the middle of the screen. Each has a tag with its name, the host mark every
+        // player sees, and the green triangle over the local player's own character.
+        private static void SetupLineup(Scene lobby)
+        {
+            var presentation = Find(lobby, "LobbyPresentation");
+            var camera = presentation.GetComponentInChildren<Camera>(true);
+            camera.transform.SetPositionAndRotation(new Vector3(0f, 0.9f, -5.2f), Quaternion.identity);
+            EditorUtility.SetDirty(camera.transform);
+
+            var preview = lobby.GetRootGameObjects()
+                .Select(root => root.GetComponent<MushroomSurvival.LobbyPreviewView>())
+                .First(component => component != null);
+            for (int index = 0; index < MushroomSurvival.LobbySettings.PlayerCount; index++)
+            {
+                var slot = preview.transform.Find("Lobby Slot " + index);
+                slot.localPosition = new Vector3(-2.7f + index * 1.8f, slot.localPosition.y, slot.localPosition.z);
+                EditorUtility.SetDirty(slot);
+            }
+
+            var oldHostLabel = TryFind(lobby, "RoomHostIndicator");
+            if (oldHostLabel != null)
+                Object.DestroyImmediate(oldHostLabel);
+
+            var page = Find(lobby, "Page_0_Lobby").transform;
+            var tags = new MushroomSurvival.LobbySlotTag[MushroomSurvival.LobbySettings.PlayerCount];
+            for (int index = 0; index < tags.Length; index++)
+            {
+                var root = (RectTransform)Child(page, "SlotTag_" + index, typeof(RectTransform)).transform;
+                Place(root, 0f, 0f, 0f, 0f);
+                root.SetSiblingIndex(index);
+                var name = Label(root, "CharacterName", 0f, 24f, 200f, 36f, 24, TextAnchor.MiddleCenter, Ink);
+                var local = Label(root, "LocalMark", 0f, 70f, 80f, 52f, 44, TextAnchor.MiddleCenter,
+                    new Color(0.16f, 0.75f, 0.25f));
+                local.text = "▼";
+                var host = Panel(root, "HostMark", 0f, 122f, 96f, 38f, new Color(1f, 0.78f, 0.18f, 0.96f));
+                var hostText = Label(host.transform, "Label", 0f, 0f, 96f, 38f, 24, TextAnchor.MiddleCenter, Ink);
+                hostText.text = "방장";
+                root.gameObject.SetActive(false);
+                tags[index] = new MushroomSurvival.LobbySlotTag
+                {
+                    root = root, characterName = name, hostMark = host, localMark = local.gameObject
+                };
+            }
+            preview.ConfigureTags(camera, tags);
+            EditorUtility.SetDirty(preview);
         }
 
         internal static GameObject Find(Scene scene, string name)
