@@ -113,7 +113,7 @@ namespace MushroomSurvival
         {
             if (session == null)
                 return;
-            if (!succeeded && host && session.State.Status == SessionStatus.Lobby &&
+            if (!succeeded && host && !ClientUiSmokeProbe.IsRequested && session.State.Status == SessionStatus.Lobby &&
                 session.State.PlayerCount == expectedPlayers && (rules == null || rules.LobbyVerified))
                 session.StartMatch();
 
