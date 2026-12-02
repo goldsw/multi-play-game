@@ -126,7 +126,8 @@ namespace MushroomSurvival
                 // RunnerCharacter ID 4 (Squirrel) remains reserved for compatibility, but is no longer selectable.
                 bool availableCharacter = index < 4;
                 button.gameObject.SetActive(canSelect && availableCharacter);
-                button.interactable = availableCharacter && index != selected;
+                button.interactable = availableCharacter && index != selected &&
+                    !(canSelect && networkState.IsCharacterTakenByOther(index));
             }
         }
 

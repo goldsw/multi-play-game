@@ -104,6 +104,7 @@ namespace MushroomSurvival.ClientUI
         // -1 shows every catalog item. Shop category buttons keep their selected filter active.
         private int shopCategoryFilter = -1;
         private ClientCosmeticDefinition selectedCosmetic;
+        private readonly HashSet<ClientCharacterId> takenCharacters = new HashSet<ClientCharacterId>();
         private int selectedRewardRank = 1;
         private bool locallyReady;
         private bool showingMatchResult;
@@ -306,12 +307,29 @@ namespace MushroomSurvival.ClientUI
         {
             if (catalog.characters == null || slotIndex < 0 || slotIndex >= catalog.characters.Count) return;
             var entry = catalog.characters[slotIndex];
-            if (!IsSelectableCharacter(entry)) return;
+            if (!IsSelectableCharacter(entry) || takenCharacters.Contains(entry.id)) return;
             profiles.SelectCharacter(entry.id);
             CharacterSelectionChanged?.Invoke(entry.id);
             RefreshCharacter();
             RefreshVictoryPoses();
             RefreshCosmetics();
+        }
+
+        // 방의 다른 플레이어가 쓰는 캐릭터를 비활성화합니다. assigned는 내 선택이 겹쳐 방에서 배정받은 캐릭터입니다.
+        public void PresentTakenCharacters(IReadOnlyCollection<ClientCharacterId> taken, ClientCharacterId? assigned)
+        {
+            if (profiles == null) return;
+            var changed = !takenCharacters.SetEquals(taken);
+            takenCharacters.Clear();
+            takenCharacters.UnionWith(taken);
+            if (assigned.HasValue && assigned.Value != SelectedCharacter)
+            {
+                profiles.SelectCharacter(assigned.Value);
+                RefreshVictoryPoses();
+                SetNotice("다른 플레이어가 선택한 캐릭터라 다른 캐릭터로 배정되었습니다.");
+            }
+            else if (changed)
+                RefreshCharacter();
         }
 
         // 현재 캐릭터에 장착할 보유 승리 포즈를 선택합니다.
@@ -571,7 +589,7 @@ namespace MushroomSurvival.ClientUI
                 lobbyStatus.text = message;
         }
 
-        private static ClientCharacterId ToMenuCharacterId(int characterId) =>
+        internal static ClientCharacterId ToMenuCharacterId(int characterId) =>
             ((MushroomSurvival.RunnerCharacter)characterId) switch
             {
                 MushroomSurvival.RunnerCharacter.Cat => ClientCharacterId.Cat,
@@ -763,7 +781,8 @@ namespace MushroomSurvival.ClientUI
                 if (slot.button != null)
                 {
                     slot.button.gameObject.SetActive(selectable);
-                    slot.button.interactable = selectable && definition.id != character.id;
+                    slot.button.interactable = selectable && definition.id != character.id &&
+                                               !takenCharacters.Contains(definition.id);
                 }
                 if (!selectable) continue;
                 if (slot.label != null) slot.label.text = definition.displayName + (definition.id == character.id ? " ✓" : string.Empty);

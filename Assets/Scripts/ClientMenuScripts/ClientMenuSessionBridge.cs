@@ -141,6 +141,7 @@ namespace MushroomSurvival.ClientUI
         private void OnSessionStateChanged(MushroomSurvival.SessionData state)
         {
             if (menu != null) menu.PresentNetworkState(state);
+            PresentTakenCharacters(state);
 
             if (state != null && state.Status == MushroomSurvival.SessionStatus.LoadingInGame &&
                 (!hasObservedSessionStatus || previousSessionStatus != MushroomSurvival.SessionStatus.LoadingInGame))
@@ -158,6 +159,35 @@ namespace MushroomSurvival.ClientUI
                 previousSessionStatus = state.Status;
                 hasObservedSessionStatus = true;
             }
+        }
+
+        // Tells the menu which characters others already use. If ours is one of them, the host kept the character it
+        // assigned to our slot, so the menu follows that one.
+        private void PresentTakenCharacters(MushroomSurvival.SessionData state)
+        {
+            if (menu == null) return;
+            var taken = new System.Collections.Generic.List<ClientCharacterId>();
+            ClientCharacterId? assigned = null;
+            if (state != null && state.Status == MushroomSurvival.SessionStatus.Lobby && networkManager != null &&
+                lobbyNetworkState != null && lobbyNetworkState.IsSpawned)
+            {
+                foreach (ClientCharacterId character in Enum.GetValues(typeof(ClientCharacterId)))
+                {
+                    if (character != ClientCharacterId.Any &&
+                        lobbyNetworkState.IsCharacterTakenByOther(ToRunnerCharacterId(character)))
+                        taken.Add(character);
+                }
+
+                if (taken.Contains(menu.SelectedCharacter))
+                {
+                    foreach (var slot in lobbyNetworkState.GetSlots())
+                    {
+                        if (slot.Occupied && slot.ClientId == networkManager.LocalClientId)
+                            assigned = ClientMenuController.ToMenuCharacterId(slot.CharacterId);
+                    }
+                }
+            }
+            menu.PresentTakenCharacters(taken, assigned);
         }
 
         private void OnCharacterSelectionChanged(ClientCharacterId selectedCharacter)

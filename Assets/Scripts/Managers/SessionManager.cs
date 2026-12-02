@@ -271,7 +271,7 @@ namespace MushroomSurvival
                         networkManager.DisconnectClient(clientId);
                         return;
                     }
-                    var slot = slotManager.InitSlot(index, clientId, index);
+                    var slot = slotManager.InitSlot(index, clientId, slotManager.PickFreeCharacter(index, clientId));
                     if (networkState.IsSpawned)
                         networkState.PublishSlot(index, slot);
                 }
