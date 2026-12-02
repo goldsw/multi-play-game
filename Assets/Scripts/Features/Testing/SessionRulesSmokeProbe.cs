@@ -116,7 +116,7 @@ namespace MushroomSurvival
             if (!VerifyRunning("tagger left", 3))
                 yield break;
 
-            // Eliminate a runner: eliminating the tagger leaves nobody tagged until the fuse rule is hooked up.
+            // Eliminate a runner, so that the tag stays with the host.
             if (!match.SetTagger(network.ConnectedClients[NetworkManager.ServerClientId].PlayerObject) ||
                 !match.Eliminate(network.ConnectedClients[2].PlayerObject))
             {
@@ -176,7 +176,8 @@ namespace MushroomSurvival
             if (id == 3)
             {
                 yield return Wait("becoming the tagger", 20f, () => player.GetComponent<SkillCaster>().IsTagger);
-                yield return new WaitForSeconds(1f);
+                // Longer than the host's wait: the match may have picked this guest as the first tagger.
+                yield return new WaitForSeconds(3f);
             }
             else if (id == 2)
             {
