@@ -44,6 +44,7 @@ namespace MushroomSurvival.ClientUI.Editor
             SetupRoomFlow(lobby, serialized);
             SetupLineup(lobby);
             SetupSelectionRows(lobby, serialized);
+            RemoveMatchPages(lobby, serialized);
             serialized.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(menu);
         }
@@ -228,6 +229,17 @@ namespace MushroomSurvival.ClientUI.Editor
             var found = TryFind(scene, name);
             if (found != null)
                 Object.DestroyImmediate(found);
+        }
+
+        // The result is shown by the Result scene and the match HUD by the InGame scene, not by lobby pages.
+        private static void RemoveMatchPages(Scene lobby, SerializedObject menu)
+        {
+            var pages = menu.FindProperty("pages");
+            pages.GetArrayElementAtIndex(5).objectReferenceValue = null;
+            pages.GetArrayElementAtIndex(6).objectReferenceValue = null;
+            Remove(lobby, "Page_5_Gameplay");
+            Remove(lobby, "Page_6_Result");
+            Remove(lobby, "Button_PreviewGameplay");
         }
 
         internal static GameObject Find(Scene scene, string name)

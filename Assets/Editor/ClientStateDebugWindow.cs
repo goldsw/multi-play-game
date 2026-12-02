@@ -145,9 +145,6 @@ public sealed class ClientStateDebugWindow : EditorWindow
                 switch (row[0])
                 {
                     case "profile": readProfileValue.Invoke(null, new object[] { result, row }); break;
-                    case "claimed":
-                        if (row.Count > 1 && !string.IsNullOrEmpty(row[1])) result.claimedMatchIds.Add(row[1]);
-                        break;
                     case "loadout": readLoadout.Invoke(null, new object[] { result, row }); break;
                 }
             }
@@ -173,7 +170,6 @@ public sealed class ClientStateDebugWindow : EditorWindow
         EditorGUILayout.LabelField("보유 재화", MushroomSurvival.PlayerWallet.Balance.ToString("N0") + " 잎");
         EditorGUILayout.LabelField("보유 코스메틱 수", SafeCount(catalog.cosmetics.FindAll(item =>
             item != null && (item.price <= 0 || MushroomSurvival.PlayerWallet.Owns(item.id)))).ToString());
-        EditorGUILayout.LabelField("수령 기록 경기 수", SafeCount(profile.claimedMatchIds).ToString());
         EditorGUILayout.LabelField("음량", $"전체 {profile.masterVolume:P0} · 배경 {profile.musicVolume:P0} · 효과 {profile.effectsVolume:P0}");
         EditorGUILayout.Space(8f);
     }

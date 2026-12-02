@@ -60,7 +60,6 @@ namespace MushroomSurvival.ClientUI
         [SerializeField] private ClientMenuCosmeticSlot[] victoryPoseSlots = Array.Empty<ClientMenuCosmeticSlot>();
         [SerializeField] private Text victoryPoseStatus;
         [SerializeField] private ClientMenuCosmeticSlot[] cosmeticSlots = Array.Empty<ClientMenuCosmeticSlot>();
-        [SerializeField] private Text[] itemRows = Array.Empty<Text>();
         [Tooltip("상점 구매 버튼에 붙은 기존 Text를 런타임에 갱신합니다.")]
         [SerializeField] private Button purchaseButton;
         [SerializeField] private Text purchaseButtonLabel;
@@ -90,10 +89,6 @@ namespace MushroomSurvival.ClientUI
         private Text startButtonLabel;
         [SerializeField] private GameObject roomLeaveButtonRoot;
         [SerializeField] private GameObject roomMessageButtonRoot;
-        [SerializeField] private Text rewardDetails;
-        [Header("Existing match result labels")]
-        [SerializeField] private Text matchResultTitle;
-        [SerializeField] private Text[] matchResultRows = Array.Empty<Text>();
         [SerializeField] private Text messageHistory;
 
         // 입력 필드, 음량 슬라이더와 미리보기 AudioSource입니다.
@@ -117,9 +112,7 @@ namespace MushroomSurvival.ClientUI
         private int shopCategoryFilter = -1;
         private ClientCosmeticDefinition selectedCosmetic;
         private readonly HashSet<ClientCharacterId> takenCharacters = new HashSet<ClientCharacterId>();
-        private int selectedRewardRank = 1;
         private bool locallyReady;
-        private bool showingMatchResult;
 
         public ClientCharacterId SelectedCharacter => profiles != null && profiles.Profile != null
             ? profiles.Profile.selectedCharacter
@@ -254,8 +247,6 @@ namespace MushroomSurvival.ClientUI
                 case ClientMenuActionType.PreviewSelectedAudio: PreviewSelectedAudio(); break;
                 case ClientMenuActionType.PreviewEquippedVictoryPose: PreviewEquippedVictoryPose(); break;
                 case ClientMenuActionType.PlayEquippedCharacterVoice: PlayEquippedCharacterVoice(); break;
-                case ClientMenuActionType.SelectRewardRank: SelectRewardRank(index + 1); break;
-                case ClientMenuActionType.ClaimReward: ClaimReward(); break;
                 case ClientMenuActionType.RetryHost: HostRetryRequested?.Invoke(); break;
                 case ClientMenuActionType.JoinRoomPreview: RequestJoin(); break;
                 case ClientMenuActionType.ToggleReadyPreview: ToggleReady(); break;
@@ -270,25 +261,6 @@ namespace MushroomSurvival.ClientUI
         private void ShowPage(int index)
         {
             if (pages == null || index < 0 || index >= pages.Length) return;
-            if (index != 6)
-            {
-                if (showingMatchResult)
-                {
-                    if (matchResultTitle != null)
-                        matchResultTitle.text = "경기 결과";
-                    var resultRows = matchResultRows ?? Array.Empty<Text>();
-                    for (int rowIndex = 0; rowIndex < resultRows.Length; rowIndex++)
-                    {
-                        if (resultRows[rowIndex] == null)
-                            continue;
-                        resultRows[rowIndex].gameObject.SetActive(true);
-                        resultRows[rowIndex].text = $"{rowIndex + 1}위   —";
-                    }
-                }
-                showingMatchResult = false;
-                if (rewardDetails != null)
-                    rewardDetails.gameObject.SetActive(true);
-            }
             var keepLobbyBehindWindow = index == 1 || index == 2 || index == 3 || index == 7;
             for (var i = 0; i < pages.Length; i++)
                 if (pages[i] != null)
@@ -300,21 +272,6 @@ namespace MushroomSurvival.ClientUI
                 RefreshCosmetics();
                 ResetShopScrollPosition();
             }
-            if (index == 6)
-            {
-                if (showingMatchResult)
-                {
-                    if (rewardDetails != null)
-                        rewardDetails.gameObject.SetActive(false);
-                }
-                else
-                {
-                    if (rewardDetails != null)
-                        rewardDetails.gameObject.SetActive(true);
-                    RefreshReward();
-                }
-            }
-            if (index == 5) RefreshItems();
         }
 
         // Catalog의 인덱스로 캐릭터를 선택하고 표시를 갱신합니다.
@@ -515,19 +472,6 @@ namespace MushroomSurvival.ClientUI
                 : "장착한 캐릭터 사운드가 연결되지 않았습니다.");
         }
 
-        // 보상 화면에서 미리 볼 등수를 선택합니다.
-        private void SelectRewardRank(int rank)
-        {
-            selectedRewardRank = Mathf.Clamp(rank, 1, Math.Max(1, catalog.rankRewards != null ? catalog.rankRewards.Length : 1));
-            RefreshReward();
-        }
-
-        // 보상 화면은 등수별 보상량만 미리 보여주며, 실제 지급은 경기 결과에서 처리합니다.
-        private void ClaimReward()
-        {
-            SetNotice("경기 종료 후 실제 순위에 따라 잎이 자동 지급됩니다.");
-        }
-
         // 입력한 방 코드로 참가를 요청합니다.
         private void RequestJoin()
         {
@@ -553,93 +497,6 @@ namespace MushroomSurvival.ClientUI
         private void RequestMatchStart()
         {
             MatchStartRequested?.Invoke();
-        }
-
-        public void PresentMatchResult(
-            ulong[] orderedClientIds,
-            IReadOnlyList<MushroomSurvival.LobbySlotData> slots,
-            ulong? localClientId,
-            string matchId,
-            ClientCharacterId? localCharacterOverride = null)
-        {
-            showingMatchResult = true;
-            ShowPage(6);
-
-            var ranking = orderedClientIds ?? Array.Empty<ulong>();
-            var winner = ranking.Length > 0
-                ? ResultPlayerName(ranking[0], slots, localClientId, localCharacterOverride)
-                : "승자 없음";
-
-            var localRankIndex = localClientId.HasValue ? Array.IndexOf(ranking, localClientId.Value) : -1;
-            var rewardAmount = localRankIndex >= 0 && economy != null
-                ? economy.RewardForRank(localRankIndex + 1)
-                : 0;
-            var rewardClaimed = localRankIndex >= 0 && economy != null &&
-                                !string.IsNullOrWhiteSpace(matchId) &&
-                                economy.TryClaimReward(matchId, localRankIndex + 1, out rewardAmount);
-            var balance = MushroomSurvival.PlayerWallet.Balance;
-
-            if (matchResultTitle != null)
-            {
-                var title = ranking.Length > 0 ? $"승리: {winner}" : "경기 결과";
-                if (localRankIndex >= 0)
-                {
-                    var payout = string.IsNullOrWhiteSpace(matchId)
-                        ? "경기 ID 없음"
-                        : rewardAmount <= 0
-                            ? "순위 보상 없음"
-                            : rewardClaimed
-                                ? $"이번 경기 +{rewardAmount:N0} 잎"
-                                : "이번 경기 보상 이미 지급됨";
-                    title += $"\n내 순위: {localRankIndex + 1}위 · {payout} · 보유 잎: {balance:N0}";
-                }
-                matchResultTitle.text = title;
-            }
-
-            var resultRows = matchResultRows ?? Array.Empty<Text>();
-            for (int index = 0; index < resultRows.Length; index++)
-            {
-                var row = resultRows[index];
-                if (row == null)
-                    continue;
-
-                bool hasPlacement = index < ranking.Length;
-                row.gameObject.SetActive(hasPlacement);
-                row.text = hasPlacement
-                    ? $"{index + 1}위   {ResultPlayerName(ranking[index], slots, localClientId, localCharacterOverride)}"
-                    : string.Empty;
-            }
-        }
-
-        private string ResultPlayerName(
-            ulong clientId,
-            IReadOnlyList<MushroomSurvival.LobbySlotData> slots,
-            ulong? localClientId,
-            ClientCharacterId? localCharacterOverride)
-        {
-            if (localClientId.HasValue && clientId == localClientId.Value && localCharacterOverride.HasValue)
-            {
-                var localCharacter = catalog.FindCharacter(localCharacterOverride.Value);
-                if (localCharacter != null && !string.IsNullOrWhiteSpace(localCharacter.displayName))
-                    return localCharacter.displayName;
-            }
-
-            if (slots != null)
-            {
-                for (int index = 0; index < slots.Count; index++)
-                {
-                    var slot = slots[index];
-                    if (!slot.Occupied || slot.ClientId != clientId)
-                        continue;
-
-                    var character = catalog.FindCharacter(ToMenuCharacterId(slot.CharacterId));
-                    return character != null && !string.IsNullOrWhiteSpace(character.displayName)
-                        ? character.displayName
-                        : $"플레이어 {index + 1}";
-                }
-            }
-
-            return $"플레이어 {clientId + 1}";
         }
 
         public void PresentCharacterSyncMessage(string message)
@@ -781,8 +638,6 @@ namespace MushroomSurvival.ClientUI
             RefreshCharacter();
             RefreshVictoryPoses();
             RefreshCosmetics();
-            RefreshReward();
-            RefreshItems();
         }
 
         // 현재 로컬 재화 표시를 갱신합니다.
@@ -941,28 +796,6 @@ namespace MushroomSurvival.ClientUI
                     : new Color(.82f, .12f, .16f, 1f);
             }
             if (purchaseButton != null) purchaseButton.interactable = item != null && !owned;
-        }
-
-        // 선택 등수의 로컬 미리보기 보상을 표시합니다.
-        private void RefreshReward()
-        {
-            if (rewardDetails != null)
-            {
-                var reward = economy.RewardForRank(selectedRewardRank);
-                rewardDetails.text = reward > 0 ? $"{selectedRewardRank}위 보상: {reward:N0} 잎" : "보상 정보 없음";
-            }
-        }
-
-        // Catalog의 아이템 설명을 안내 텍스트에 표시합니다.
-        private void RefreshItems()
-        {
-            for (var i = 0; i < itemRows.Length; i++)
-            {
-                var row = itemRows[i];
-                if (row == null) continue;
-                var item = catalog.items != null && i < catalog.items.Count ? catalog.items[i] : null;
-                row.text = item == null ? string.Empty : $"{item.displayName} · {item.itemType} · {item.effectDescription}";
-            }
         }
 
         // 코스메틱 ID를 이름으로 변환하며 찾지 못하면 기본값을 표시합니다.

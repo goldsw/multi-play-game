@@ -17,7 +17,6 @@ namespace MushroomSurvival.ClientUI
         public ClientCharacterId selectedCharacter = ClientCharacterId.Dog;
         public List<string> ownedCosmeticIds = new List<string>();
         public List<ClientCharacterLoadout> characterLoadouts = new List<ClientCharacterLoadout>();
-        public List<string> claimedMatchIds = new List<string>();
         [Range(0, 1)] public float masterVolume = 1f;
         [Range(0, 1)] public float musicVolume = .8f;
         [Range(0, 1)] public float effectsVolume = 1f;
@@ -101,9 +100,6 @@ namespace MushroomSurvival.ClientUI
                         case "owned":
                             if (row.Count > 1 && !string.IsNullOrEmpty(row[1])) profile.ownedCosmeticIds.Add(row[1]);
                             break;
-                        case "claimed":
-                            if (row.Count > 1 && !string.IsNullOrEmpty(row[1])) profile.claimedMatchIds.Add(row[1]);
-                            break;
                         case "loadout":
                             ReadLoadout(profile, row);
                             break;
@@ -159,7 +155,6 @@ namespace MushroomSurvival.ClientUI
             Profile.schemaVersion = 1;
             Profile.softCurrency = Mathf.Max(0, Profile.softCurrency);
             if (Profile.ownedCosmeticIds == null) Profile.ownedCosmeticIds = new List<string>();
-            if (Profile.claimedMatchIds == null) Profile.claimedMatchIds = new List<string>();
             if (Profile.characterLoadouts == null) Profile.characterLoadouts = new List<ClientCharacterLoadout>();
             Profile.masterVolume = Mathf.Clamp01(Profile.masterVolume);
             Profile.musicVolume = Mathf.Clamp01(Profile.musicVolume);
@@ -184,7 +179,6 @@ namespace MushroomSurvival.ClientUI
             AppendRow(csv, "profile", "musicVolume", Profile.musicVolume.ToString("R", CultureInfo.InvariantCulture));
             AppendRow(csv, "profile", "effectsVolume", Profile.effectsVolume.ToString("R", CultureInfo.InvariantCulture));
             AppendRow(csv, "profile", "languageIndex", Profile.languageIndex.ToString(CultureInfo.InvariantCulture));
-            foreach (var id in Profile.claimedMatchIds) AppendRow(csv, "claimed", id);
             foreach (var loadout in Profile.characterLoadouts)
                 if (loadout != null)
                     AppendRow(csv, "loadout", loadout.character.ToString(), loadout.equippedSkinId, loadout.equippedVoiceId, loadout.equippedVictoryPoseId);

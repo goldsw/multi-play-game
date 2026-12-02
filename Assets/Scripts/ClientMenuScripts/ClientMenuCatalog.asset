@@ -13,11 +13,6 @@ MonoBehaviour:
   m_Name: ClientMenuCatalog
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.ClientUI.ClientMenuCatalog
   startingCurrency: 1000
-  rankRewards:
-  - 1000
-  - 700
-  - 500
-  - 300
   characters:
   - id: 0
     displayName: "\uAC15\uC544\uC9C0"
