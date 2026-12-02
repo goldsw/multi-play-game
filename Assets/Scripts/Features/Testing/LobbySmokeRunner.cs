@@ -18,6 +18,7 @@ namespace MushroomSurvival
         private bool verifyingReturn;
         private float deadline;
         private float quitAt;
+        private SessionRulesSmokeProbe rules;
 
         public static bool TryGetRole(out bool isHost, out bool useRelay, out string joinCode)
         {
@@ -45,6 +46,11 @@ namespace MushroomSurvival
         private async void Start()
         {
             deadline = Time.realtimeSinceStartup + 90f;
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-session-rules") >= 0)
+            {
+                rules = gameObject.AddComponent<SessionRulesSmokeProbe>();
+                rules.Initialize(session, network);
+            }
             try
             {
                 if (host)
@@ -108,7 +114,7 @@ namespace MushroomSurvival
             if (session == null)
                 return;
             if (!succeeded && host && session.State.Status == SessionStatus.Lobby &&
-                session.State.PlayerCount == expectedPlayers)
+                session.State.PlayerCount == expectedPlayers && (rules == null || rules.LobbyVerified))
                 session.StartMatch();
 
             if (!succeeded && session.State.Status == SessionStatus.Playing &&
@@ -156,6 +162,11 @@ namespace MushroomSurvival
                     gameObject.AddComponent<ContactImpulseSmokeProbe>().Initialize(network);
                     verifyingReturn = true; // the probe quits with 0 itself; reaching quitAt means it never finished
                     quitAt = Time.realtimeSinceStartup + 90f;
+                }
+                if (rules != null)
+                {
+                    verifyingReturn = true; // the probe quits with 0 itself; reaching quitAt means it never finished
+                    quitAt = Time.realtimeSinceStartup + 150f;
                 }
                 if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-ingame-return") >= 0)
                 {

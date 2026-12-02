@@ -22,8 +22,7 @@ public sealed class ClientStateDebugWindow : EditorWindow
         ClientCharacterId.Dog,
         ClientCharacterId.Cat,
         ClientCharacterId.Rabbit,
-        ClientCharacterId.Duck,
-        ClientCharacterId.Squirrel
+        ClientCharacterId.Duck
     };
 
     private Vector2 scroll;

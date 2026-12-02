@@ -5,7 +5,7 @@ using UnityEngine;
 namespace MushroomSurvival.ClientUI
 {
     // 메뉴 데이터에서 사용하는 캐릭터, 코스메틱, 아이템 분류입니다.
-    public enum ClientCharacterId { Dog, Cat, Rabbit, Duck, Squirrel, Any }
+    public enum ClientCharacterId { Dog, Cat, Rabbit, Duck, Any }
     public enum ClientCosmeticKind { Skin, Voice, VictoryPose }
     public enum ClientItemKind { TrapItem, Throwable, Consumable }
 

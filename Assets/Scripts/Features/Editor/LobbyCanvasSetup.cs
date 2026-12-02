@@ -14,7 +14,7 @@ namespace MushroomSurvival.Editor
         private static readonly Color Panel = new(0.12f, 0.13f, 0.13f, 0.95f);
         private static readonly Color Label = new(0.95f, 0.96f, 0.95f);
         private static readonly Color SecondaryLabel = new(0.82f, 0.86f, 0.86f);
-        private static readonly string[] Characters = { "고양이", "오리", "강아지", "토끼", "다람쥐" };
+        private static readonly string[] Characters = { "고양이", "오리", "강아지", "토끼" };
 
         public static void Configure(Scene scene)
         {
@@ -107,7 +107,7 @@ namespace MushroomSurvival.Editor
                 new Vector2(-20, 20), new Vector2(172, 50), font, fontResources);
             var characters = new List<Button>(Characters.Length);
             var row = CreateRect(root.transform, "Character Selection", new Vector2(0.5f, 0),
-                new Vector2(0, 22), new Vector2(520, 46));
+                new Vector2(0, 22), new Vector2(415, 46));
             for (int index = 0; index < Characters.Length; index++)
             {
                 characters.Add(CreateButton(row, Characters[index], Characters[index], new Vector2(0, 0),

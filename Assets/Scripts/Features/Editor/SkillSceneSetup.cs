@@ -20,7 +20,6 @@ namespace MushroomSurvival.Editor
         private const string FishEffectPath = "Assets/Resources/test_Skills/FishSplash.asset";
         private const string DogSkillPath = "Assets/Resources/test_Skills/SK001.asset";
         private const string TaggerSkillPath = "Assets/Resources/test_Skills/SK006.asset";
-        private const string VisibilityEffectPath = "Assets/Resources/test_Skills/SquirrelInvisibility.asset";
 
         public static GameObject PrepareFish() =>
             PrepareProjectile<FishProjectile>(FishPath, FishSkillPath, new Vector3(0.23f, 0.20f, 0.55f));
@@ -124,11 +123,11 @@ namespace MushroomSurvival.Editor
                 cameraEffects = player.AddComponent<CameraEffectManager>();
             if (!player.TryGetComponent<CharacterAnimator>(out _))
                 player.AddComponent<CharacterAnimator>();
-            if (!player.TryGetComponent<CharacterVisibility>(out var visibility))
-                visibility = player.AddComponent<CharacterVisibility>();
+            if (!player.TryGetComponent<CharacterVisibility>(out _))
+                player.AddComponent<CharacterVisibility>();
 
             var runnerSkills = new[] { FishSkillPath, SkillPath, DogSkillPath,
-                "Assets/Resources/test_Skills/SK003.asset", "Assets/Resources/test_Skills/SK005.asset" };
+                "Assets/Resources/test_Skills/SK003.asset" };
             caster.Configure(runnerSkills.Select(AssetDatabase.LoadAssetAtPath<SkillDefinition>).ToArray(),
                 AssetDatabase.LoadAssetAtPath<SkillDefinition>(TaggerSkillPath));
             input.Configure(actions);
@@ -136,7 +135,6 @@ namespace MushroomSurvival.Editor
             indicator.Configure(AssetDatabase.LoadAssetAtPath<Material>(EffectMaterialPath),
                 AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Resources/test_Skills/DuckEggHit.wav"));
             cameraEffects.Configure(new[] { AssetDatabase.LoadAssetAtPath<CameraEffectDefinition>(FishEffectPath) });
-            visibility.Configure(AssetDatabase.LoadAssetAtPath<VisibilityEffectDefinition>(VisibilityEffectPath));
         }
 
         public static void ConfigureScene(Scene scene, GameObject composition)
