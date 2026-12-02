@@ -10,6 +10,8 @@ namespace MushroomSurvival
         private const double EliminationPresentationSeconds = 2d;
         private SkillCaster tagger;
         private readonly List<NetworkObject> participants = new();
+        // Outlives the player objects, so someone who left keeps a place in the ranking. Rank 0 = still in.
+        private readonly List<MatchResultEntry> roster = new();
         private readonly HashSet<ulong> contacts = new();
         private NetworkManager network;
         private SessionNetworkState sessionState;
@@ -27,10 +29,16 @@ namespace MushroomSurvival
             sessionState = state;
             matchEnded = false;
             participants.Clear();
+            roster.Clear();
+            var lobbySlots = sessionState != null && sessionState.IsSpawned ? sessionState.GetSlots() : Array.Empty<LobbySlotData>();
             foreach (ulong clientId in playerIds)
             {
-                if (manager.ConnectedClients.TryGetValue(clientId, out var client) && client.PlayerObject != null)
-                    participants.Add(client.PlayerObject);
+                if (!manager.ConnectedClients.TryGetValue(clientId, out var client) || client.PlayerObject == null)
+                    continue;
+                participants.Add(client.PlayerObject);
+                int slot = Array.FindIndex(lobbySlots, entry => entry.Occupied && entry.ClientId == clientId);
+                int characterId = slot >= 0 ? lobbySlots[slot].CharacterId : LobbySettings.DefaultCharacterId;
+                roster.Add(new MatchResultEntry(clientId, characterId, 0));
             }
             if (participants.Count > 1)
                 SetTagger(participants[UnityEngine.Random.Range(0, participants.Count)]);
@@ -73,15 +81,40 @@ namespace MushroomSurvival
             if (tagger != null && tagger.NetworkObject == player)
                 ClearTagger();
 
-            int rank = 0;
-            foreach (var participant in participants)
-            {
-                if (participant != null && participant.IsSpawned &&
-                    participant.TryGetComponent<CharacterStateMachine>(out var character) && !character.IsEliminated)
-                    rank++;
-            }
+            int rank = AlivePlayers().Count;
+            RecordRank(player.OwnerClientId, rank);
             state.SetEliminated(new EliminationResult(rank, network.ServerTime.Time + EliminationPresentationSeconds));
             GetComponent<EffectObjectManager>()?.DespawnOwned(player.OwnerClientId);
+            return true;
+        }
+
+        // Host only. A participant who disconnected is out at once and the others play on. Netcode has already
+        // despawned that player object, so this works from the client id.
+        public bool Withdraw(ulong clientId)
+        {
+            if (network == null || !network.IsServer || network.ShutdownInProgress || matchEnded)
+                return false;
+
+            int index = roster.FindIndex(entry => entry.ClientId == clientId);
+            if (index < 0)
+                return false;
+
+            bool carriedTag = !ReferenceEquals(tagger, null) &&
+                (tagger == null || !tagger.IsSpawned || tagger.OwnerClientId == clientId);
+            participants.RemoveAll(player => player == null || !player.IsSpawned || player.OwnerClientId == clientId);
+            var alive = AlivePlayers();
+            if (roster[index].Rank == 0)
+                RecordRank(clientId, alive.Count + 1);
+            if (carriedTag)
+                ClearTagger();
+            GetComponent<EffectObjectManager>()?.DespawnOwned(clientId);
+
+            if (alive.Count == 1)
+                EndMatchByExplosion();
+            else if (alive.Count == 0)
+                PublishResults();
+            else if (carriedTag)
+                SetTagger(alive[UnityEngine.Random.Range(0, alive.Count)]);
             return true;
         }
 
@@ -92,12 +125,7 @@ namespace MushroomSurvival
             if (network == null || !network.IsServer || network.ShutdownInProgress || matchEnded)
                 return false;
 
-            var alive = new List<NetworkObject>();
-            foreach (var participant in participants)
-            {
-                if (IsAlive(participant))
-                    alive.Add(participant);
-            }
+            var alive = AlivePlayers();
             if (alive.Count == 0)
                 return false;
 
@@ -113,25 +141,30 @@ namespace MushroomSurvival
             foreach (var loser in losers)
                 Eliminate(loser);
 
-            var results = new List<MatchResultEntry>();
-            var lobbySlots = sessionState != null && sessionState.IsSpawned ? sessionState.GetSlots() : Array.Empty<LobbySlotData>();
-            foreach (var participant in participants)
-            {
-                if (participant == null || !participant.TryGetComponent<CharacterStateMachine>(out var state))
-                    continue;
+            PublishResults();
+            return true;
+        }
 
-                ulong clientId = participant.OwnerClientId;
-                int slot = Array.FindIndex(lobbySlots, entry => entry.Occupied && entry.ClientId == clientId);
-                int characterId = slot >= 0 ? lobbySlots[slot].CharacterId : LobbySettings.DefaultCharacterId;
-                results.Add(new MatchResultEntry(clientId, characterId, state.IsEliminated ? state.Elimination.Rank : 1));
-            }
+        private void PublishResults()
+        {
+            var results = new List<MatchResultEntry>();
+            foreach (var entry in roster)
+                results.Add(new MatchResultEntry(entry.ClientId, entry.CharacterId, entry.Rank > 0 ? entry.Rank : 1));
             results.Sort((left, right) => left.Rank.CompareTo(right.Rank));
 
             matchEnded = true;
             ClearTagger();
             MatchEnded?.Invoke(results);
-            return true;
         }
+
+        private void RecordRank(ulong clientId, int rank)
+        {
+            int index = roster.FindIndex(entry => entry.ClientId == clientId);
+            if (index >= 0)
+                roster[index] = new MatchResultEntry(clientId, roster[index].CharacterId, rank);
+        }
+
+        private List<NetworkObject> AlivePlayers() => participants.FindAll(IsAlive);
 
         private static bool IsAlive(NetworkObject player) =>
             player != null && player.IsSpawned && player.TryGetComponent<CharacterStateMachine>(out var state) &&
