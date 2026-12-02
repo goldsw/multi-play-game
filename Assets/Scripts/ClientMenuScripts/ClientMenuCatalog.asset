@@ -45,7 +45,7 @@ MonoBehaviour:
     previewSprite: {fileID: 0}
     previewAudio: {fileID: 0}
     characterAudio: {fileID: 0}
-    animatorState: ""
+    victoryPoseIndex: -1
     materialOverrides: []
   - id: pose_default
     kind: 2
@@ -57,7 +57,7 @@ MonoBehaviour:
     previewSprite: {fileID: 0}
     previewAudio: {fileID: 0}
     characterAudio: {fileID: 0}
-    animatorState: ""
+    victoryPoseIndex: -1
     materialOverrides: []
   - id: skin_forest
     kind: 0
@@ -69,7 +69,7 @@ MonoBehaviour:
     previewSprite: {fileID: 0}
     previewAudio: {fileID: 0}
     characterAudio: {fileID: 0}
-    animatorState: ""
+    victoryPoseIndex: -1
     materialOverrides: []
     tint: {r: 0.32, g: 0.72, b: 0.36, a: 1}
   - id: skin_autumn
@@ -82,7 +82,7 @@ MonoBehaviour:
     previewSprite: {fileID: 0}
     previewAudio: {fileID: 0}
     characterAudio: {fileID: 0}
-    animatorState: ""
+    victoryPoseIndex: -1
     materialOverrides: []
     tint: {r: 0.94, g: 0.52, b: 0.18, a: 1}
   - id: voice_playful
@@ -95,7 +95,7 @@ MonoBehaviour:
     previewSprite: {fileID: 0}
     previewAudio: {fileID: 0}
     characterAudio: {fileID: 0}
-    animatorState: ""
+    victoryPoseIndex: -1
     materialOverrides: []
   - id: voice_bold
     kind: 1
@@ -107,7 +107,7 @@ MonoBehaviour:
     previewSprite: {fileID: 0}
     previewAudio: {fileID: 0}
     characterAudio: {fileID: 0}
-    animatorState: ""
+    victoryPoseIndex: -1
     materialOverrides: []
   - id: pose_victory
     kind: 2
@@ -119,7 +119,7 @@ MonoBehaviour:
     previewSprite: {fileID: 0}
     previewAudio: {fileID: 0}
     characterAudio: {fileID: 0}
-    animatorState: ""
+    victoryPoseIndex: 0
     materialOverrides: []
   - id: pose_dance
     kind: 2
@@ -131,7 +131,7 @@ MonoBehaviour:
     previewSprite: {fileID: 0}
     previewAudio: {fileID: 0}
     characterAudio: {fileID: 0}
-    animatorState: ""
+    victoryPoseIndex: 1
     materialOverrides: []
   items:
   - itemId: 001

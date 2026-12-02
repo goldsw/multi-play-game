@@ -5,111 +5,111 @@ using UnityEngine.UI;
 
 namespace MushroomSurvival.ClientUI
 {
-    // 스킨 적용 대상 Renderer와 기본 Material을 Inspector에서 연결합니다.
-    [Serializable]
-    public sealed class ClientCharacterRendererSlot
-    {
-        // 카탈로그의 Material override가 참조하는 Renderer 식별자입니다.
-        public string key;
-        // 씬에 배치된 캐릭터 모델의 Renderer입니다.
-        public Renderer target;
-        // 스킨을 바꾸기 전에 복원할 기본 Material 목록입니다.
-        public Material[] defaultMaterials = Array.Empty<Material>();
-    }
-
-    // 캐릭터 하나의 씬 모델, Animator, 음성 및 Renderer 참조를 묶습니다.
+    // 캐릭터 하나의 미리보기 모델 원본을 묶습니다.
     [Serializable]
     public sealed class ClientCharacterSceneBinding
     {
         // 이 바인딩이 표시할 캐릭터 ID입니다.
         public ClientCharacterId character;
-        [Tooltip("씬에 미리 배치한 모델 루트입니다. 이 Presenter는 활성 상태만 바꾸며 모델을 생성하지 않습니다.")]
+        [Tooltip("씬에 미리 배치한 비활성 모델입니다. 미리보기는 이 모델의 복사본을 보여 줍니다.")]
         public GameObject sceneRoot;
-        // 승리 포즈 미리보기에 사용할 Animator입니다.
-        public Animator animator;
-        // 장착 음성을 재생할 AudioSource입니다.
-        public AudioSource voiceSource;
-        // 스킨 적용 대상 Renderer 목록입니다.
-        public List<ClientCharacterRendererSlot> renderers = new List<ClientCharacterRendererSlot>();
     }
 
     /// <summary>
-    /// 씬에 미리 배치한 모델과 Inspector 참조를 사용해 캐릭터를 표시합니다.
-    /// GameObject나 런타임 Material 복사본을 만들지 않고 Material·오디오·Animator 상태를 적용합니다.
+    /// 전용 카메라와 RenderTexture로 캐릭터 한 명을 크게 보여 줍니다. 매번 원본에서 새 복사본을 만들어
+    /// 이전 스킨이나 모션의 자세가 남지 않습니다.
     /// </summary>
     public sealed class ClientCharacterPresenter : MonoBehaviour
     {
         // 씬에 미리 배치된 캐릭터 모델 참조입니다.
         [SerializeField] private List<ClientCharacterSceneBinding> sceneCharacters = new List<ClientCharacterSceneBinding>();
-        // 선택하지 않은 캐릭터 모델을 비활성화할지 결정합니다.
-        [SerializeField] private bool hideUnselectedSceneCharacters = true;
-        [Tooltip("sceneRoot의 자식으로 모델을 배치하면 Animator, AudioSource, Renderer를 자동으로 찾습니다.")]
-        [SerializeField] private bool autoResolveModelComponents = true;
-        [Tooltip("모든 캐릭터 모델의 발을 이 Presenter 오브젝트의 높이에 맞춥니다.")]
-        [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("alignFeetToDogModel")]
-        private bool alignFeetToFloor = true;
+        [Tooltip("승리 모션 클립 목록입니다. 상품의 victoryPoseIndex로 찾습니다.")]
+        [SerializeField] private VictoryPoseCatalog victoryPoses;
         [Header("Scene-authored 3D preview viewport")]
         [SerializeField] private Camera previewCamera;
         [SerializeField] private RawImage previewImage;
+        [SerializeField] private RawImage victoryPreviewImage;
         [SerializeField] private RenderTexture previewTexture;
         [SerializeField, Range(0, 31)] private int previewLayer = 8;
 
-        private ClientMenuCatalog catalog;
-        private ClientProfile profile;
-        private ClientCharacterSceneBinding activeBinding;
-        private ClientCharacterLoadout activeLoadout;
+        private GameObject shown;
+        private ClientCharacterId shownCharacter;
+        private string shownSkin;
+        private string shownPose;
 
-        // 선택 캐릭터 모델을 표시하고 장착 스킨과 음성 클립을 적용합니다.
-        public void Present(ClientMenuCatalog menuCatalog, ClientProfile currentProfile)
+        // 지금 보여 주는 모델입니다. 미리보기가 꺼져 있으면 null입니다.
+        public GameObject ShownModel => shown;
+        // 마지막으로 요청한 승리 모션의 클립이 재생되고 있는지 알려 줍니다.
+        public bool IsPosing { get; private set; }
+
+        // 캐릭터를 지정한 스킨으로 보여 주고, pose가 있으면 그 승리 모션을 재생합니다.
+        // 모션 클립이 없으면 기본 자세로 두고 false를 반환합니다.
+        public bool Show(ClientCharacterId character, ClientCosmeticDefinition skin, ClientCosmeticDefinition pose)
         {
-            catalog = menuCatalog;
-            profile = currentProfile;
-            if (catalog == null || profile == null) return;
-
-            activeBinding = null;
-            if (sceneCharacters == null) return;
             BindPreviewOutput();
-            if (autoResolveModelComponents) ResolveModelComponents();
-            AlignModelFeet();
-            foreach (var binding in sceneCharacters)
+            var skinId = skin != null ? skin.id : string.Empty;
+            var poseId = pose != null ? pose.id : string.Empty;
+            if (shown != null && shownCharacter == character && shownSkin == skinId && shownPose == poseId)
+                return IsPosing;
+
+            Hide();
+            var binding = sceneCharacters.Find(entry => entry != null && entry.character == character);
+            if (binding?.sceneRoot == null)
             {
-                if (binding == null) continue;
-                var selected = binding.character == profile.selectedCharacter;
-                if (selected) activeBinding = binding;
-                if (binding.sceneRoot != null)
-                {
-                    SetLayerRecursively(binding.sceneRoot.transform, previewLayer);
-                    if (hideUnselectedSceneCharacters) binding.sceneRoot.SetActive(selected);
-                }
+                Debug.LogWarning($"No preview model is bound to {character}.", this);
+                return false;
             }
 
-            if (activeBinding == null)
-            {
-                Debug.LogWarning("No scene character binding matches the selected character.", this);
-                return;
-            }
+            shown = Instantiate(binding.sceneRoot, transform);
+            shown.name = binding.sceneRoot.name + "_Preview";
+            shown.transform.SetPositionAndRotation(transform.position, binding.sceneRoot.transform.rotation);
+            shown.transform.localScale = binding.sceneRoot.transform.localScale;
+            SetLayerRecursively(shown.transform, previewLayer);
+            shown.SetActive(true);
+            // 모델마다 원점 위치가 다르므로 발을 같은 바닥선에 놓습니다.
+            ModelFootAlignment.StandOn(shown.transform, transform.position.y);
+            ClientSkinAppearance.Apply(shown.GetComponentsInChildren<Renderer>(true), skin);
+            if (previewCamera != null) previewCamera.enabled = true;
 
-            activeLoadout = profile.LoadoutFor(profile.selectedCharacter);
-            if (activeLoadout == null) return;
-
-            ApplyEquippedSkin();
-            SetEquippedVoiceClip();
+            shownCharacter = character;
+            shownSkin = skinId;
+            shownPose = poseId;
+            IsPosing = PlayPose(pose);
+            return IsPosing;
         }
 
-        // 경기 장면이 열리는 동안 현재 로비 캐릭터 모델을 숨기고, 복귀 시 다시 표시합니다.
-        public void SetActiveCharacterVisible(bool visible)
+        // 미리보기 모델을 지우고 전용 카메라를 끕니다.
+        public void Hide()
         {
-            if (activeBinding?.sceneRoot != null)
-                activeBinding.sceneRoot.SetActive(visible);
+            if (shown != null)
+            {
+                shown.SetActive(false);
+                Destroy(shown);
+            }
+            shown = null;
+            IsPosing = false;
+            if (previewCamera != null) previewCamera.enabled = false;
+        }
+
+        // 기본 포즈(index가 음수)는 클립 없이 그대로 둡니다.
+        private bool PlayPose(ClientCosmeticDefinition pose)
+        {
+            if (pose == null || pose.victoryPoseIndex < 0) return false;
+            if (victoryPoses == null || !victoryPoses.TryGetVictoryPose(pose.victoryPoseIndex, out var clip))
+            {
+                Debug.LogWarning($"Victory pose '{pose.id}' has no clip at index {pose.victoryPoseIndex}; showing the default pose.", this);
+                return false;
+            }
+            return shown.AddComponent<ResultMotionPlayer>().Play(clip);
         }
 
         // 씬에서 미리 만든 RawImage와 카메라를 공유 RenderTexture에 연결합니다.
         private void BindPreviewOutput()
         {
-            if (previewImage != null && previewTexture != null && previewImage.texture != previewTexture)
-                previewImage.texture = previewTexture;
-            if (previewCamera != null && previewTexture != null && previewCamera.targetTexture != previewTexture)
-                previewCamera.targetTexture = previewTexture;
+            if (previewTexture == null) return;
+            if (previewImage != null) previewImage.texture = previewTexture;
+            if (victoryPreviewImage != null) victoryPreviewImage.texture = previewTexture;
+            if (previewCamera != null) previewCamera.targetTexture = previewTexture;
         }
 
         // 모델 루트와 자식 모델을 전용 카메라 레이어에 넣습니다.
@@ -118,118 +118,6 @@ namespace MushroomSurvival.ClientUI
             root.gameObject.layer = layer;
             for (var i = 0; i < root.childCount; i++)
                 SetLayerRecursively(root.GetChild(i), layer);
-        }
-
-        // 미리 배치한 모델 루트의 컴포넌트를 찾아 Inspector 바인딩을 보완합니다.
-        private void ResolveModelComponents()
-        {
-            foreach (var binding in sceneCharacters)
-            {
-                if (binding == null || binding.sceneRoot == null) continue;
-                if (binding.animator == null)
-                    binding.animator = binding.sceneRoot.GetComponentInChildren<Animator>(true);
-                if (binding.voiceSource == null)
-                    binding.voiceSource = binding.sceneRoot.GetComponentInChildren<AudioSource>(true);
-                if (binding.renderers == null)
-                    binding.renderers = new List<ClientCharacterRendererSlot>();
-                if (binding.renderers.Count > 0) continue;
-
-                var modelRenderers = binding.sceneRoot.GetComponentsInChildren<Renderer>(true);
-                for (var i = 0; i < modelRenderers.Length; i++)
-                {
-                    var target = modelRenderers[i];
-                    if (target == null) continue;
-                    binding.renderers.Add(new ClientCharacterRendererSlot
-                    {
-                        key = $"{target.name}_{i}",
-                        target = target,
-                        defaultMaterials = target.sharedMaterials
-                    });
-                }
-            }
-        }
-
-        // 모델마다 원점 위치가 다르므로 메시 범위의 가장 낮은 점을 같은 바닥선에 놓습니다.
-        private void AlignModelFeet()
-        {
-            if (!alignFeetToFloor || sceneCharacters == null) return;
-            foreach (var binding in sceneCharacters)
-                if (binding != null && binding.sceneRoot != null)
-                    MushroomSurvival.ModelFootAlignment.StandOn(binding.sceneRoot.transform, transform.position.y);
-        }
-
-        // 장착한 승리 포즈의 Animator 상태를 재생합니다.
-        public bool PreviewVictoryPose()
-        {
-            if (activeBinding == null || activeBinding.animator == null || catalog == null || profile == null) return false;
-            var pose = FindEquipped(ClientCosmeticKind.VictoryPose);
-            if (pose == null || string.IsNullOrWhiteSpace(pose.animatorState)) return false;
-
-            var stateHash = Animator.StringToHash(pose.animatorState);
-            if (!activeBinding.animator.HasState(0, stateHash))
-            {
-                Debug.LogWarning($"Animator state '{pose.animatorState}' is missing for {activeBinding.character}.", activeBinding.animator);
-                return false;
-            }
-
-            activeBinding.animator.CrossFadeInFixedTime(stateHash, .12f);
-            return true;
-        }
-
-        // 장착한 캐릭터 음성을 한 번 재생합니다.
-        public bool PlayEquippedVoice()
-        {
-            if (activeBinding == null || activeBinding.voiceSource == null) return false;
-            var voice = FindEquipped(ClientCosmeticKind.Voice);
-            if (voice == null || voice.characterAudio == null) return false;
-            activeBinding.voiceSource.PlayOneShot(voice.characterAudio);
-            return true;
-        }
-
-        // 기본 Material을 복원한 뒤 현재 스킨의 Material override를 적용합니다.
-        private void ApplyEquippedSkin()
-        {
-            var skin = FindEquipped(ClientCosmeticKind.Skin);
-            if (activeBinding.renderers == null) return;
-            foreach (var slot in activeBinding.renderers)
-            {
-                if (slot == null || slot.target == null) continue;
-                if (slot.defaultMaterials != null && slot.defaultMaterials.Length > 0)
-                    slot.target.sharedMaterials = slot.defaultMaterials;
-                if (skin == null || skin.materialOverrides == null) continue;
-                foreach (var materialOverride in skin.materialOverrides)
-                {
-                    if (materialOverride == null || materialOverride.rendererKey != slot.key || materialOverride.materials == null || materialOverride.materials.Length == 0) continue;
-                    slot.target.sharedMaterials = materialOverride.materials;
-                    break;
-                }
-            }
-        }
-
-        // 현재 캐릭터 AudioSource에 장착 음성 클립을 지정합니다.
-        private void SetEquippedVoiceClip()
-        {
-            if (activeBinding == null || activeBinding.voiceSource == null) return;
-            var voice = FindEquipped(ClientCosmeticKind.Voice);
-            activeBinding.voiceSource.clip = voice != null ? voice.characterAudio : null;
-        }
-
-        // 현재 캐릭터가 장착한 항목 중 종류와 캐릭터 조건이 맞는 데이터를 찾습니다.
-        private ClientCosmeticDefinition FindEquipped(ClientCosmeticKind kind)
-        {
-            string id;
-            switch (kind)
-            {
-                case ClientCosmeticKind.Skin: id = activeLoadout.equippedSkinId; break;
-                case ClientCosmeticKind.Voice: id = activeLoadout.equippedVoiceId; break;
-                case ClientCosmeticKind.VictoryPose: id = activeLoadout.equippedVictoryPoseId; break;
-                default: return null;
-            }
-
-            var cosmetic = catalog.FindCosmetic(id);
-            if (cosmetic == null || (cosmetic.character != profile.selectedCharacter && cosmetic.character != ClientCharacterId.Any))
-                return null;
-            return cosmetic.kind == kind ? cosmetic : null;
         }
     }
 }

@@ -46,6 +46,7 @@ namespace MushroomSurvival.ClientUI.Editor
             SetupSelectionRows(lobby, serialized);
             RemoveMatchPages(lobby, serialized);
             SetupShop(lobby, serialized);
+            SetupPreview(lobby, serialized);
             serialized.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(menu);
         }
@@ -282,6 +283,152 @@ namespace MushroomSurvival.ClientUI.Editor
             Place(notice.rectTransform, 0f, -490f, 700f, 40f);
             Style(notice, 22, TextAnchor.MiddleCenter, Ink);
             Set(menu, "equipButton", Find(lobby, "Button_Equip").GetComponent<Button>());
+        }
+
+        private const int PreviewLayer = 8;
+        private const string PreviewTexturePath = "Assets/ClientUI/RenderTextures/CharacterPreviewTexture.renderTexture";
+        private const string PoseCatalogPath = "Assets/Data/Result/VictoryPoseCatalog.asset";
+        private const string PlaceholderMaterialPath = "Assets/Resources/Models/Characters/CubePlayer.mat";
+        private static readonly Vector3 PreviewStage = new(0f, -50f, 0f);
+
+        // One preview stage far below the lobby: a camera that only sees the preview layer, the model templates and
+        // the presenter that shows one of them. Characters without art yet use a cube.
+        private static void SetupPreview(Scene lobby, SerializedObject menu)
+        {
+            var stage = Find(lobby, "LocalCharacterPreviewRoots");
+            stage.SetActive(true);
+            stage.transform.position = PreviewStage;
+            var presenter = stage.GetComponent<ClientCharacterPresenter>();
+            if (presenter == null) presenter = stage.AddComponent<ClientCharacterPresenter>();
+
+            var cameraObject = Find(lobby, "LobbyCharacterCamera");
+            cameraObject.SetActive(true);
+            cameraObject.transform.SetPositionAndRotation(PreviewStage + new Vector3(0f, 0.8f, 4f),
+                Quaternion.Euler(0f, 180f, 0f));
+            var camera = cameraObject.GetComponent<Camera>();
+            camera.cullingMask = 1 << PreviewLayer;
+            camera.enabled = false;
+            var mainCamera = Find(lobby, "LobbyPresentation").GetComponentInChildren<Camera>(true);
+            mainCamera.cullingMask &= ~(1 << PreviewLayer);
+            EditorUtility.SetDirty(camera);
+            EditorUtility.SetDirty(mainCamera);
+            Remove(lobby, "LobbyCharacterModelView");
+
+            var serialized = new SerializedObject(presenter);
+            var bindings = serialized.FindProperty("sceneCharacters");
+            var characters = new[]
+                { ClientCharacterId.Dog, ClientCharacterId.Cat, ClientCharacterId.Rabbit, ClientCharacterId.Duck };
+            bindings.arraySize = characters.Length;
+            for (int index = 0; index < characters.Length; index++)
+            {
+                var root = Find(lobby, "ModelRoot_" + characters[index]);
+                root.SetActive(true);
+                root.transform.localPosition = Vector3.zero;
+                var model = root.transform.childCount > 0
+                    ? root.transform.GetChild(0).gameObject
+                    : Placeholder(root.transform);
+                model.SetActive(false);
+                var binding = bindings.GetArrayElementAtIndex(index);
+                binding.FindPropertyRelative("character").enumValueIndex = (int)characters[index];
+                binding.FindPropertyRelative("sceneRoot").objectReferenceValue = model;
+            }
+
+            var shop = Find(lobby, "Page_2_Shop").transform;
+            var backdrop = Panel(shop, "ShopBackdrop", 0f, 0f, 0f, 0f, new Color(0.62f, 0.7f, 0.72f, 1f));
+            Stretch((RectTransform)backdrop.transform);
+            backdrop.transform.SetAsFirstSibling();
+            var shopView = Preview(shop, "ShopPreview", -225f, -40f, 540f, 810f);
+            var shopTitle = Label(shop, "ShopPreviewTitle", -225f, 445f, 760f, 110f, 28, TextAnchor.MiddleCenter, Ink);
+
+            var tabs = menu.FindProperty("shopTabButtons");
+            tabs.arraySize = 3;
+            tabs.GetArrayElementAtIndex(0).objectReferenceValue = Tab(lobby, shop, "Button_SkinAndSound",
+                "캐릭터 스킨", 330f);
+            tabs.GetArrayElementAtIndex(1).objectReferenceValue = null;
+            tabs.GetArrayElementAtIndex(2).objectReferenceValue = Tab(lobby, shop, "Button_VictoryMotion",
+                "승리 모션", 244f);
+            var chat = TextButton(shop, "Button_ShopMessage", "채팅", -770f, -385f, 270f, 70f,
+                ClientMenuActionType.OpenPage, 7);
+            var leave = TextButton(shop, "Button_ShopLeave", "방 나가기", -770f, -475f, 270f, 70f,
+                ClientMenuActionType.LeaveRoomPreview, 0);
+            chat.SetActive(false);
+            leave.SetActive(false);
+
+            serialized.FindProperty("victoryPoses").objectReferenceValue =
+                AssetDatabase.LoadAssetAtPath<MushroomSurvival.VictoryPoseCatalog>(PoseCatalogPath);
+            serialized.FindProperty("previewCamera").objectReferenceValue = camera;
+            serialized.FindProperty("previewImage").objectReferenceValue = shopView;
+            serialized.FindProperty("previewTexture").objectReferenceValue =
+                AssetDatabase.LoadAssetAtPath<RenderTexture>(PreviewTexturePath);
+            serialized.FindProperty("previewLayer").intValue = PreviewLayer;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(presenter);
+
+            Set(menu, "characterPresenter", presenter);
+            Set(menu, "shopPreviewTitle", shopTitle);
+            Set(menu, "shopChatButtonRoot", chat);
+            Set(menu, "shopLeaveButtonRoot", leave);
+        }
+
+        private static GameObject Placeholder(Transform root)
+        {
+            var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            cube.name = "Placeholder";
+            Object.DestroyImmediate(cube.GetComponent<Collider>());
+            cube.layer = PreviewLayer;
+            cube.transform.SetParent(root, false);
+            cube.transform.localRotation = Quaternion.Euler(0f, 30f, 0f);
+            cube.transform.localScale = Vector3.one * 0.8f;
+            cube.GetComponent<Renderer>().sharedMaterial =
+                AssetDatabase.LoadAssetAtPath<Material>(PlaceholderMaterialPath);
+            return cube;
+        }
+
+        private static RawImage Preview(Transform parent, string name, float x, float y, float width, float height)
+        {
+            Panel(parent, name + "Frame", x, y, width + 20f, height + 20f, new Color(0.2f, 0.24f, 0.27f, 1f));
+            var view = Child(parent, name, typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage))
+                .GetComponent<RawImage>();
+            Place(view.rectTransform, x, y, width, height);
+            view.texture = AssetDatabase.LoadAssetAtPath<RenderTexture>(PreviewTexturePath);
+            view.raycastTarget = false;
+            return view;
+        }
+
+        private static Button Tab(Scene lobby, Transform page, string name, string text, float y)
+        {
+            var tab = (RectTransform)Find(lobby, name).transform;
+            tab.SetParent(page, false);
+            tab.SetAsLastSibling();
+            Place(tab, -770f, y, 270f, 72f);
+            var label = tab.GetComponentInChildren<Text>(true);
+            label.text = text;
+            Place(label.rectTransform, 0f, 0f, 260f, 60f);
+            Style(label, 28, TextAnchor.MiddleCenter, Color.white);
+            return tab.GetComponent<Button>();
+        }
+
+        private static GameObject TextButton(Transform parent, string name, string text, float x, float y,
+            float width, float height, ClientMenuActionType type, int index)
+        {
+            var root = Child(parent, name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+            Place((RectTransform)root.transform, x, y, width, height);
+            root.GetComponent<Image>().color = new Color(0.13f, 0.13f, 0.11f, 1f);
+            root.GetComponent<Button>().targetGraphic = root.GetComponent<Image>();
+            var action = root.GetComponent<ClientMenuAction>();
+            if (action == null) action = root.AddComponent<ClientMenuAction>();
+            action.action = type;
+            action.index = index;
+            Label(root.transform, "Label", 0f, 0f, width - 10f, height - 8f, 28, TextAnchor.MiddleCenter, Color.white)
+                .text = text;
+            return root;
+        }
+
+        private static void Stretch(RectTransform rect)
+        {
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
         }
 
         internal static GameObject Find(Scene scene, string name)

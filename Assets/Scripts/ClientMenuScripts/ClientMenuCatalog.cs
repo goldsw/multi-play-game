@@ -48,12 +48,12 @@ namespace MushroomSurvival.ClientUI
         // 구매 가격과 목록 아이콘입니다.
         [Min(0)] public int price;
         public Sprite icon;
-        // 상세 화면에 표시할 이미지, 오디오, Animator 상태입니다.
+        // 상세 화면에 표시할 이미지와 오디오입니다.
         public Sprite previewSprite;
         public AudioClip previewAudio;
         public AudioClip characterAudio;
-        [Tooltip("클라이언트 승리 포즈 미리보기에 사용할 Animator 상태 이름입니다.")]
-        public string animatorState;
+        [Tooltip("승리 모션 상품이 쓰는 VictoryPoseCatalog의 클립 번호입니다. 음수면 클립 없는 기본 자세입니다.")]
+        public int victoryPoseIndex = -1;
         // 스킨 적용 시 Renderer 키별로 덮어쓸 Material 목록입니다.
         public ClientRendererMaterialOverride[] materialOverrides = Array.Empty<ClientRendererMaterialOverride>();
         [Tooltip("Material 에셋이 아직 없는 스킨을 구분하는 임시 색입니다. 알파가 0이면 원래 색입니다.")]
