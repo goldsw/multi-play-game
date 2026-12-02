@@ -6,6 +6,7 @@ using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 
 namespace MushroomSurvival.Editor
@@ -139,7 +140,10 @@ namespace MushroomSurvival.Editor
             var existing = AssetDatabase.LoadAssetAtPath<GameObject>(BoxPrefabPath);
             if (existing != null && existing.TryGetComponent<ItemBox>(out _) &&
                 existing.TryGetComponent<Animator>(out var boxAnimator) && boxAnimator.runtimeAnimatorController != null)
+            {
+                UpgradeGachaPanel(catalog);
                 return;
+            }
 
             var controller = PrepareBoxAnimation();
             var root = new GameObject("ItemBox", typeof(NetworkObject));
@@ -164,17 +168,7 @@ namespace MushroomSurvival.Editor
             anchor.SetParent(root.transform, false);
             anchor.localPosition = new Vector3(0f, 1.8f, 0f);
             anchor.gameObject.SetActive(false);
-            var panelObject = new GameObject("Panel");
-            panelObject.transform.SetParent(anchor, false);
-            panelObject.transform.localRotation = Quaternion.Euler(58f, 0f, 0f); // faces the angled game camera
-            panelObject.transform.localScale = Vector3.one * 2f;
-            var icon = panelObject.AddComponent<SpriteRenderer>();
-            icon.enabled = false;
-            panelObject.AddComponent<ItemGachaPanelPlaceholder>();
-            var panel = new SerializedObject(panelObject.GetComponent<ItemGachaPanelPlaceholder>());
-            panel.FindProperty("catalog").objectReferenceValue = catalog;
-            panel.FindProperty("icon").objectReferenceValue = icon;
-            panel.ApplyModifiedPropertiesWithoutUndo();
+            BuildReelPanel(anchor, catalog);
 
             var properties = new SerializedObject(box);
             properties.FindProperty("catalog").objectReferenceValue = catalog;
@@ -184,6 +178,73 @@ namespace MushroomSurvival.Editor
 
             PrefabUtility.SaveAsPrefabAsset(root, BoxPrefabPath);
             Object.DestroyImmediate(root);
+        }
+
+        // Touches only the GachaPanelAnchor subtree so collider/physics edits on the prefab root are left alone.
+        private static void UpgradeGachaPanel(ItemCatalog catalog)
+        {
+            var contents = PrefabUtility.LoadPrefabContents(BoxPrefabPath);
+            try
+            {
+                var anchor = contents.transform.Find("GachaPanelAnchor");
+                if (anchor == null || anchor.GetComponentInChildren<ItemGachaReelPanel>(true) != null)
+                    return;
+
+                for (int index = anchor.childCount - 1; index >= 0; index--)
+                    Object.DestroyImmediate(anchor.GetChild(index).gameObject);
+                BuildReelPanel(anchor, catalog);
+                PrefabUtility.SaveAsPrefabAsset(contents, BoxPrefabPath);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(contents);
+            }
+        }
+
+        // World Space canvas: Backdrop > Viewport (RectMask2D) > Frame + Cell template (cells are pooled at runtime).
+        private static void BuildReelPanel(Transform anchor, ItemCatalog catalog)
+        {
+            var panelObject = new GameObject("Panel", typeof(RectTransform), typeof(Canvas));
+            panelObject.transform.SetParent(anchor, false);
+            panelObject.transform.localScale = Vector3.one * 0.006f; // 1 canvas pixel = 6 mm: 5 cells ~ 3.4 m
+            var canvas = panelObject.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            canvas.sortingOrder = 10;
+            ((RectTransform)panelObject.transform).sizeDelta = new Vector2(580f, 130f);
+
+            var backdrop = CreateImage("Backdrop", panelObject.transform, new Color(0.08f, 0.1f, 0.14f, 0.85f));
+            backdrop.rectTransform.sizeDelta = new Vector2(580f, 130f);
+            var viewport = CreateImage("Viewport", backdrop.transform, new Color(1f, 1f, 1f, 0f));
+            viewport.gameObject.AddComponent<RectMask2D>();
+            var frame = CreateImage("Frame", viewport.transform, Color.white);
+
+            var cell = CreateImage("Cell", viewport.transform, new Color(0.96f, 0.96f, 0.92f, 1f));
+            var icon = CreateImage("Icon", cell.transform, Color.white);
+            icon.preserveAspect = true;
+            var iconRect = icon.rectTransform;
+            iconRect.anchorMin = Vector2.zero;
+            iconRect.anchorMax = Vector2.one;
+            iconRect.offsetMin = new Vector2(8f, 8f);
+            iconRect.offsetMax = new Vector2(-8f, -8f);
+            cell.gameObject.SetActive(false);
+
+            var reel = panelObject.AddComponent<ItemGachaReelPanel>();
+            var properties = new SerializedObject(reel);
+            properties.FindProperty("catalog").objectReferenceValue = catalog;
+            properties.FindProperty("viewport").objectReferenceValue = viewport.rectTransform;
+            properties.FindProperty("cellTemplate").objectReferenceValue = cell.rectTransform;
+            properties.FindProperty("frame").objectReferenceValue = frame;
+            properties.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static Image CreateImage(string name, Transform parent, Color color)
+        {
+            var created = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            created.transform.SetParent(parent, false);
+            var image = created.GetComponent<Image>();
+            image.color = color;
+            image.raycastTarget = false;
+            return image;
         }
 
         // Temporary lid-flip clips. The open clip carries the Animation Event that starts the gacha.
@@ -196,10 +257,10 @@ namespace MushroomSurvival.Editor
                 return existing;
 
             var closed = CreateClip("ItemBox_Closed", 0.1f, 0f, 0f, 0f);
-            var open = CreateClip("ItemBox_Open", 0.8f, 0f, -110f, 0.5f);
+            var open = CreateClip("ItemBox_Open", ItemBoxTiming.OpenAnimationSeconds, 0f, -110f, ItemBoxTiming.OpenEventSeconds);
             AnimationUtility.SetAnimationEvents(open, new[]
             {
-                new AnimationEvent { time = 0.5f, functionName = nameof(ItemBox.OnOpenAnimationEvent) }
+                new AnimationEvent { time = ItemBoxTiming.OpenEventSeconds, functionName = nameof(ItemBox.OnOpenAnimationEvent) }
             });
 
             var controller = AnimatorController.CreateAnimatorControllerAtPath(controllerPath);
