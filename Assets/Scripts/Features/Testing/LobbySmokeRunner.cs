@@ -134,6 +134,11 @@ namespace MushroomSurvival
                     quitAt = Time.realtimeSinceStartup + 30f;
                     _ = VerifyResultAsync();
                 }
+                if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-reel-shot") >= 0)
+                {
+                    gameObject.AddComponent<ReelShotProbe>().Initialize(network);
+                    quitAt = Time.realtimeSinceStartup + 90f;
+                }
                 if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-placed-box") >= 0)
                 {
                     gameObject.AddComponent<PlacedBoxSmokeProbe>().Initialize(network);
