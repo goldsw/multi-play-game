@@ -18,8 +18,8 @@ namespace MushroomSurvival
         [SerializeField] private Animator animator;
         [SerializeField] private Transform panelAnchor;
         [SerializeField, Min(0.1f)] private float closedSeconds = 10f;
-        [SerializeField, Min(0f)] private float openAnimationSeconds = 0.8f;
-        [SerializeField, Min(0f)] private float rollSeconds = 3f;
+        [SerializeField, Min(0f)] private float openAnimationSeconds = ItemBoxTiming.OpenAnimationSeconds;
+        [SerializeField, Min(0f)] private float rollSeconds = ItemBoxTiming.RollSeconds;
 
         // Declared result → openAt → state: a client reading state changes already holds the matching result.
         private readonly NetworkVariable<ItemKind> result = new(ItemKind.None);
