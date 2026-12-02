@@ -8,25 +8,19 @@ namespace MushroomSurvival
         [SerializeField] private NetworkManager networkManager;
         [SerializeField] private SessionNetworkState networkState;
         [SerializeField] private SessionManager sessionManager;
-        [SerializeField] private LobbyPresenter presenter;
-        [SerializeField] private LobbyView view;
-        [SerializeField] private LobbyPreviewView preview;
+        [SerializeField] private LobbySceneController sceneController;
         [SerializeField] private bool openRoomOnStart = true;
-
-        public void ConfigurePreview(LobbyPreviewView lobbyPreview) => preview = lobbyPreview;
 
         public void Configure(
             NetworkManager network,
             SessionNetworkState state,
             SessionManager manager,
-            LobbyPresenter lobbyPresenter,
-            LobbyView lobbyView)
+            LobbySceneController lobbyController)
         {
             networkManager = network;
             networkState = state;
             sessionManager = manager;
-            presenter = lobbyPresenter;
-            view = lobbyView;
+            sceneController = lobbyController;
         }
 
         private void Awake()
@@ -50,9 +44,7 @@ namespace MushroomSurvival
                 throw new System.InvalidOperationException("SessionNetworkState needs a MatchResultStore. Run Tools/Mushroom Survival/Create Multiplayer Lobby.");
             sessionManager.Initialize(networkManager, networkState, new InGameSceneLoader(networkManager),
                 new ResultSceneLoader(networkManager), resultStore, connector, slots);
-            presenter.Initialize(sessionManager, view, preview);
-            view.ConfigureCharacterSelection(networkState);
-            gameObject.AddComponent<InGameCooldownHud>().Configure(networkManager, networkState);
+            sceneController.Initialize(sessionManager, networkState);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             gameObject.AddComponent<Test_endMatch>().Configure(networkManager);
             if (smokeTest)

@@ -18,6 +18,19 @@ namespace MushroomSurvival.Editor
         private const string CubeMaterialPath = "Assets/Resources/Models/Characters/CubePlayer.mat";
         private const string ArenaMaterialPath = "Assets/Resources/Models/Maps/Arena.mat";
 
+        private static readonly Color AmbientLight = new(0.65f, 0.65f, 0.65f);
+
+        // The match scenes become the active scene while they are shown, so they carry the lobby lighting.
+        internal static void ApplyAmbientLight(Scene scene)
+        {
+            var previous = SceneManager.GetActiveScene();
+            SceneManager.SetActiveScene(scene);
+            RenderSettings.ambientLight = AmbientLight;
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (previous.IsValid() && previous.isLoaded)
+                SceneManager.SetActiveScene(previous);
+        }
+
         [MenuItem("Tools/Mushroom Survival/Create Multiplayer Lobby")]
         public static void CreateScene()
         {
@@ -62,6 +75,7 @@ namespace MushroomSurvival.Editor
                 ConfigureLobbyPreview(loadedScene);
                 LobbyCanvasSetup.Configure(loadedScene);
                 InGameSceneSetup.Configure(loadedScene, cachedPrefab.GetComponent<NetworkObject>());
+                SceneControllerSetup.ConfigureLobby(loadedScene);
                 var existingState = loadedScene.GetRootGameObjects()
                     .SelectMany(root => root.GetComponentsInChildren<SessionNetworkState>()).Single();
                 if (!existingState.TryGetComponent<MatchResultStore>(out _))
@@ -122,7 +136,7 @@ namespace MushroomSurvival.Editor
             var lightObject = new GameObject("Directional Light");
             lightObject.AddComponent<Light>().type = LightType.Directional;
             lightObject.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
-            RenderSettings.ambientLight = new Color(0.65f, 0.65f, 0.65f);
+            RenderSettings.ambientLight = AmbientLight;
 
             var networkObject = new GameObject("NetworkManager");
             var network = networkObject.AddComponent<NetworkManager>();
@@ -143,7 +157,6 @@ namespace MushroomSurvival.Editor
             var manager = roots.AddComponent<SessionManager>();
             var spawner = roots.AddComponent<NetworkPlayerSpawner>();
             var view = roots.AddComponent<LobbyView>();
-            var presenter = roots.AddComponent<LobbyPresenter>();
             var positions = new[]
             {
                 new Vector3(-3f, 0.6f, -2f),
@@ -159,11 +172,12 @@ namespace MushroomSurvival.Editor
                 return point;
             }).ToArray();
             spawner.Configure(playerPrefab.GetComponent<NetworkObject>(), points);
-            roots.AddComponent<LobbyBootstrap>().Configure(network, state, manager, presenter, view);
+            roots.AddComponent<LobbyBootstrap>();
             ConfigureLobbyPreview(scene);
             LobbyCanvasSetup.Configure(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
             InGameSceneSetup.Configure(scene, playerPrefab.GetComponent<NetworkObject>());
+            SceneControllerSetup.ConfigureLobby(scene);
             ResultSceneSetup.Configure();
 
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -253,7 +267,6 @@ namespace MushroomSurvival.Editor
                 cubes[index] = cube;
             }
             preview.Configure(cubes);
-            bootstrap.ConfigurePreview(preview);
         }
 
         private static Material GetMaterial(string path, Color color)

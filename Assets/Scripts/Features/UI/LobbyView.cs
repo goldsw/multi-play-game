@@ -27,7 +27,6 @@ namespace MushroomSurvival
         private SessionNetworkState networkState;
         private Text roomLabel;
         private Font koreanFont;
-        private SkillCaster localCaster;
         private bool lastLobbyWasHost = true;
 
         public void ConfigureCanvas(Canvas lobbyCanvas, Text statusHeading, Text count, Text sessionMessage,
@@ -81,13 +80,8 @@ namespace MushroomSurvival
         public void Show(SessionData sessionState)
         {
             state = sessionState;
-            // The result scene has its own presentation; the lobby UI returns with the Lobby state.
-            if (canvas != null)
-                canvas.enabled = state.Status != SessionStatus.Result;
             if (state.Status == SessionStatus.Lobby)
                 lastLobbyWasHost = state.LocalIsHost;
-            if (state.Status != SessionStatus.Playing)
-                localCaster = null;
             if (state.Status != SessionStatus.Lobby || !state.LocalIsHost)
                 joinPopup.SetActive(false);
             if (roomLabel != null)
@@ -101,7 +95,6 @@ namespace MushroomSurvival
                 SessionStatus.Lobby when !string.IsNullOrEmpty(state.JoinCode) => "방 코드  " + state.JoinCode,
                 SessionStatus.LoadingInGame => "경기장 로딩 중",
                 SessionStatus.Starting => "플레이어 준비 중",
-                SessionStatus.Playing => MatchHeading(),
                 _ => state.Status.ToString()
             };
             playerCount.text = $"인원  {state.PlayerCount} / {LobbySettings.PlayerCount}";
@@ -165,29 +158,6 @@ namespace MushroomSurvival
 
             CloseJoinPopup();
             JoinRequested?.Invoke(code);
-        }
-
-        private void LateUpdate()
-        {
-            if (state?.Status != SessionStatus.Playing)
-                return;
-
-            string current = MatchHeading();
-            if (heading.text != current)
-                heading.text = current;
-        }
-
-        private string MatchHeading()
-        {
-            if (localCaster == null && networkState != null && networkState.IsSpawned)
-            {
-                var player = networkState.NetworkManager.LocalClient?.PlayerObject;
-                if (player != null)
-                    localCaster = player.GetComponent<SkillCaster>();
-            }
-            if (localCaster == null)
-                return "경기 중";
-            return localCaster.IsTagger ? "경기 중 · 술래" : "경기 중 · 도망자";
         }
 
         private void OnDestroy()

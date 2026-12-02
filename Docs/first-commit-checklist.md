@@ -16,7 +16,7 @@
 ## 구조
 
 - **Data** — `SessionData`는 화면에 전달할 읽기 전용 상태, `SessionStatus`는 접속 단계, `LobbySettings`는 공통 인원 설정임.
-- **Managers** — `SessionManager`가 접속·시작·종료 순서를 조율하고, `LobbyPresenter`가 화면 이벤트와 매니저를 연결함.
+- **Managers** — `SessionManager`가 접속·시작·종료 순서를 조율함. 화면 이벤트와 매니저는 씬 컨트롤러(`LobbySceneController`)가 연결함.
 - **Networking 기능** — Relay 연결, 인원 제한·시작 후 입장 차단, 로비 상태 복제, 큐브 스폰, 소유자의 스폰 확인, 소유자 권한 Transform을 각각 분리함.
 - **UI 기능** — `LobbyView`는 상태 표시와 버튼 이벤트를 담당함.
 - **패턴** — `ISessionConnector` 전략으로 실제 Relay와 개발용 로컬 연결을 교체함. 이벤트 기반 Observer와 생성 지점의 의존성 주입으로 연결함.

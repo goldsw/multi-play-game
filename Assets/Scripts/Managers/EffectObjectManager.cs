@@ -20,13 +20,15 @@ namespace MushroomSurvival
         public bool TrySpawn(SkillDefinition skill, NetworkObject caster, Collider player, Vector3 direction)
         {
             ulong casterId = caster.OwnerClientId;
-            if (player == null || skill.Effect == null || skill.SkillRange <= 0f ||
+            // A new NetworkObject must be born in its match scene: moving it afterwards makes NGO replicate a scene
+            // migration that fails on a client which has already despawned it.
+            if (gameObject.scene != SceneManager.GetActiveScene() ||
+                player == null || skill.Effect == null || skill.SkillRange <= 0f ||
                 (skill.ObjectLimit > 0 && CountFor(casterId, skill.SkillId) >= skill.ObjectLimit) ||
                 !skill.SpawnPrefab.TryGetSpawnPose(skill, player, floor, direction, out var position, out var rotation))
                 return false;
 
             var instance = Instantiate(skill.SpawnPrefab, position, rotation);
-            SceneManager.MoveGameObjectToScene(instance.gameObject, gameObject.scene);
             instance.Initialize(this, skill, caster);
             active.Add(instance);
             try

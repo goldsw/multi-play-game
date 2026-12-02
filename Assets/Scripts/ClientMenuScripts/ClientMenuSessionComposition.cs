@@ -14,14 +14,12 @@ namespace MushroomSurvival.ClientUI
         [SerializeField] private NetworkManager networkManager;
         [SerializeField] private SessionNetworkState networkState;
         [SerializeField] private SessionManager sessionManager;
-        [SerializeField] private LobbyPresenter presenter;
-        [SerializeField] private LobbyView view;
-        [SerializeField] private LobbyPreviewView preview;
+        [SerializeField] private LobbySceneController sceneController;
 
         private void Awake()
         {
             if (networkManager == null || networkState == null || sessionManager == null ||
-                presenter == null || view == null || preview == null)
+                sceneController == null)
             {
                 Debug.LogError("ClientMenuSessionComposition needs the existing lobby services assigned in the Inspector.", this);
                 enabled = false;
@@ -52,8 +50,7 @@ namespace MushroomSurvival.ClientUI
                 new RelaySessionConnector(),
                 slots);
 
-            presenter.Initialize(sessionManager, view, preview);
-            view.ConfigureCharacterSelection(networkState);
+            sceneController.Initialize(sessionManager, networkState);
         }
     }
 }

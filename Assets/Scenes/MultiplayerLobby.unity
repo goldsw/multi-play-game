@@ -1562,9 +1562,9 @@ GameObject:
   - component: {fileID: 153075898}
   - component: {fileID: 153075897}
   - component: {fileID: 153075895}
-  - component: {fileID: 153075894}
   - component: {fileID: 153075893}
   - component: {fileID: 153075899}
+  - component: {fileID: 153075900}
   m_Layer: 0
   m_Name: LobbyComposition
   m_TagString: Untagged
@@ -1587,22 +1587,8 @@ MonoBehaviour:
   networkManager: {fileID: 190023704}
   networkState: {fileID: 223195204}
   sessionManager: {fileID: 153075897}
-  presenter: {fileID: 153075894}
-  view: {fileID: 153075895}
-  preview: {fileID: 153075899}
+  sceneController: {fileID: 153075900}
   openRoomOnStart: 0
---- !u!114 &153075894
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 153075892}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: cf582abac3955fa4cb834122e1f22e4d, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.LobbyPresenter
 --- !u!114 &153075895
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1680,7 +1666,6 @@ MonoBehaviour:
   - {fileID: 1197781730}
   - {fileID: 2070159970}
   - {fileID: 234879181}
-  lobbyPresentation: {fileID: 787083878}
   characterModelPrefabs:
   - {fileID: 0}
   - {fileID: 0}
@@ -1688,6 +1673,23 @@ MonoBehaviour:
   - {fileID: 0}
   modelLocalPosition: {x: 0, y: -0.55, z: 0}
   modelLocalScale: {x: 1, y: 1, z: 1}
+--- !u!114 &153075900
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 153075892}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 90f1465328c8b3643b1664f85f0449a0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.LobbySceneController
+  view: {fileID: 153075895}
+  preview: {fileID: 153075899}
+  presentation: {fileID: 787083878}
+  lobbyCanvas: {fileID: 1660833937}
+  menu: {fileID: 1165649543}
 --- !u!1 &153306729
 GameObject:
   m_ObjectHideFlags: 0

@@ -1,7 +1,6 @@
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 namespace MushroomSurvival
@@ -79,7 +78,7 @@ namespace MushroomSurvival
         private void CreateOverlay()
         {
             overlay = new GameObject("Spectator Canvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
-            SceneManager.MoveGameObjectToScene(overlay, gameObject.scene);
+            overlay.transform.SetParent(transform, false);
             overlay.SetActive(false);
             var canvas = overlay.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;

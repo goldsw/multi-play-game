@@ -46,7 +46,7 @@ namespace MushroomSurvival.ClientUI
         [Header("Data and empty page groups")]
         [SerializeField] private ClientMenuCatalog catalog;
         [SerializeField] private ClientCharacterPresenter characterPresenter;
-        [Tooltip("The scene-authored lobby Canvas root to hide while the match scene is active.")]
+        [Tooltip("The scene-authored lobby Canvas root to hide while another scene is active.")]
         [SerializeField] private GameObject menuCanvasRoot;
         [Tooltip("Button actions activate the selected group and deactivate every other group.")]
         [SerializeField] private GameObject[] pages = new GameObject[8];
@@ -507,7 +507,6 @@ namespace MushroomSurvival.ClientUI
             ClientCharacterId? localCharacterOverride = null)
         {
             showingMatchResult = true;
-            SetLobbyUiVisible(true);
             ShowPage(6);
 
             var ranking = orderedClientIds ?? Array.Empty<ulong>();
@@ -611,10 +610,6 @@ namespace MushroomSurvival.ClientUI
             var matchSceneActive = state.Status == MushroomSurvival.SessionStatus.LoadingInGame ||
                                    state.Status == MushroomSurvival.SessionStatus.Starting ||
                                    state.Status == MushroomSurvival.SessionStatus.Playing;
-            if (characterPresenter != null)
-                characterPresenter.SetActiveCharacterVisible(!matchSceneActive);
-            SetLobbyUiVisible(!matchSceneActive);
-
             var joinCode = string.IsNullOrWhiteSpace(state.JoinCode) ? string.Empty : state.JoinCode;
             if (roomCodeLabel != null)
             {
@@ -686,8 +681,12 @@ namespace MushroomSurvival.ClientUI
                 ShowRoomEntryAfterLeave();
         }
 
+        // LobbySceneController decides when the lobby menu is on screen.
         public void SetLobbyUiVisible(bool visible)
         {
+            if (characterPresenter != null)
+                characterPresenter.SetActiveCharacterVisible(visible);
+
             if (menuCanvasRoot == null && pages != null && pages.Length > 0 && pages[0] != null)
                 menuCanvasRoot = pages[0].transform.parent != null ? pages[0].transform.parent.gameObject : null;
 

@@ -107,6 +107,7 @@ namespace MushroomSurvival.ClientUI.Editor
                 }
 
                 EnsureSettingsQuitButton(lobby);
+                MushroomSurvival.Editor.SceneControllerSetup.ConfigureLobby(lobby);
 
                 var legacyView = FindInScene<MushroomSurvival.LobbyView>(lobby);
                 if (legacyView != null && legacyView.enabled)
@@ -124,7 +125,7 @@ namespace MushroomSurvival.ClientUI.Editor
                 if (source.isLoaded) EditorSceneManager.CloseScene(source, true);
                 EditorUtility.DisplayDialog(
                     "Client UI Integration",
-                    "The TestScene menu UI is now in MultiplayerLobby and connected to SessionManager. The legacy LobbyView component is disabled; the LobbyComposition, NetworkManager, and SessionNetworkState scripts were not changed.",
+                    "The TestScene menu UI is now in MultiplayerLobby, connected to SessionManager and shown or hidden by LobbySceneController. The legacy LobbyView component is disabled.",
                     "OK");
             }
             catch (System.Exception exception)
@@ -306,22 +307,14 @@ namespace MushroomSurvival.ClientUI.Editor
 
         private static void ConfigureSessionComposition(Scene lobby)
         {
-            var networkManager = FindInScene<Unity.Netcode.NetworkManager>(lobby);
-            var networkState = FindInScene<MushroomSurvival.SessionNetworkState>(lobby);
-            var sessionManager = FindInScene<MushroomSurvival.SessionManager>(lobby);
-            var presenter = FindInScene<MushroomSurvival.LobbyPresenter>(lobby);
-            var view = FindInScene<MushroomSurvival.LobbyView>(lobby);
-            var preview = FindInScene<MushroomSurvival.LobbyPreviewView>(lobby);
-            if (networkManager == null || networkState == null || sessionManager == null || presenter == null || view == null || preview == null)
-                throw new System.InvalidOperationException("An existing lobby service reference is missing from MultiplayerLobby.");
+            // Adds the lobby scene controller if needed and points the bootstrap at the existing services.
+            MushroomSurvival.Editor.SceneControllerSetup.ConfigureLobby(lobby);
 
             var bootstrap = FindInScene<MushroomSurvival.LobbyBootstrap>(lobby);
             if (bootstrap == null)
                 throw new System.InvalidOperationException("LobbyBootstrap was not found in MultiplayerLobby.");
 
             Undo.RecordObject(bootstrap, "Configure Lobby Bootstrap");
-            bootstrap.Configure(networkManager, networkState, sessionManager, presenter, view);
-            bootstrap.ConfigurePreview(preview);
             bootstrap.enabled = true;
 
             var serializedBootstrap = new SerializedObject(bootstrap);

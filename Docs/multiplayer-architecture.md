@@ -79,7 +79,12 @@ Assets/
 - `MultiplayerLobby` 씬에 세션, 슬롯 상태, 로비 화면을 유지함. 경기장·벽·카메라·스포너·스폰 지점은 `InGame` 씬에 배치함.
 - 호스트가 시작 참가자를 고정하고 `LoadingInGame`을 공유함. `InGameSceneLoader`가 NGO Additive 로드를 요청함.
 - 시작 참가자 전원의 로드 완료를 확인한 다음 `Starting`으로 전환함. `NetworkPlayerSpawner`가 경기 씬의 지점 중 중복 없이 무작위 배정하고, 모든 소유자의 스폰 확인 후 `Playing`으로 전환함.
-- 경기 씬이 열릴 때 로비 카메라와 로비 배경을 숨김. 방을 떠날 때는 연결을 종료하고 경기 씬을 언로드한 뒤 로비를 다시 표시함.
+- 씬마다 컨트롤러 하나가 자기 씬의 UI 를 소유함. `LobbySceneController`(상주 로비), `InGameSceneController`, `ResultSceneController`. 씬이 언로드되면 UI 도 함께 사라짐.
+- `InGame`·`Result` 는 로드되면 각 피어에서 활성 씬이 되고(`ActiveSceneController`), 위에 올라온 씬이 모두 없어지면 로비가 다시 활성 씬이 됨.
+- 다른 씬이 활성일 때 로비 Canvas·카메라·배경을 숨기는 곳은 `LobbySceneController` 한 곳임. 새 씬을 추가해도 로비 쪽 코드는 바꾸지 않음.
+- NetworkObject 는 경기 씬이 활성일 때 바로 생성함. 생성 뒤 `MoveGameObjectToScene` 으로 옮기면 NGO 가 씬 이동을 복제하고, 이미 Despawn 한 클라이언트에서 예외가 남.
+- 활성 씬의 RenderSettings 가 적용되므로 `InGame`·`Result` 의 조명 설정은 로비와 같게 유지함.
+- `SessionManager` 는 `IMatchSceneLoader`·`IResultSceneLoader`·`IMatchArena`(Managers)만 알고, 구현은 Features 에 둠. 세션 계층은 UI 를 참조하지 않음.
 
 ## 목표 런타임 흐름
 
