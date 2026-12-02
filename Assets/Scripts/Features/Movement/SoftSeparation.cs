@@ -20,6 +20,8 @@ namespace MushroomSurvival
         public SoftSeparationSettings Settings => settings;
         /// <summary>Planar (x, z) velocity currently granted by the separation.</summary>
         public Vector2 Velocity { get; private set; }
+        /// <summary>The value of <see cref="Velocity"/> before this step; it is what the body velocity already contains.</summary>
+        public Vector2 PreviousVelocity { get; private set; }
 
         public void Configure(SoftSeparationSettings value) => settings = value;
 
@@ -29,18 +31,19 @@ namespace MushroomSurvival
             circle = GetComponent<SeparationCircle>();
         }
 
-        public override void OnNetworkDespawn() => Velocity = Vector2.zero;
-        public override void OnLostOwnership() => Velocity = Vector2.zero;
+        public override void OnNetworkDespawn() => Velocity = PreviousVelocity = Vector2.zero;
+        public override void OnLostOwnership() => Velocity = PreviousVelocity = Vector2.zero;
 
         private void FixedUpdate()
         {
             if (settings == null || !IsSpawned || !IsOwner || body.isKinematic || !circle.IsActive)
             {
-                Velocity = Vector2.zero;
+                Velocity = PreviousVelocity = Vector2.zero;
                 return;
             }
 
             float dt = Time.fixedDeltaTime;
+            PreviousVelocity = Velocity;
             var bodyVelocity = new Vector2(body.linearVelocity.x, body.linearVelocity.z);
             var force = Vector2.zero;
             var damp = Vector2.zero;
@@ -60,13 +63,12 @@ namespace MushroomSurvival
                 var direction = SeparationKernel.Direction(fromOther, myId, other.StableId, bodyVelocity);
                 force += direction * SeparationKernel.Force(settings, distance, radius);
 
-                // Relative speed along the normal, weighted like the kernel: brakes the push so it settles.
+                // Relative speed along the normal: brakes the push inside the circle so it settles at R.
                 float separating = Vector2.Dot(bodyVelocity - other.Velocity, direction);
                 float along = Vector2.Dot(Velocity, direction);
                 if (separating > 0f && along > 0f)
                 {
-                    float weight = (radius - distance) / radius;
-                    damp -= direction * Mathf.Min(settings.Damping * weight * separating, along / dt);
+                    damp -= direction * Mathf.Min(settings.Damping * separating, along / dt);
                 }
             }
 

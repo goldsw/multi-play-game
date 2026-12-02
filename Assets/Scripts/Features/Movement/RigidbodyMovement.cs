@@ -95,6 +95,7 @@ namespace MushroomSurvival
             // The separation push is its own velocity: it is kept out of the input-driven part below, so the walking
             // acceleration does not brake a push that is separating overlapping bodies.
             var pushed = separation != null ? separation.Velocity : Vector2.zero;
+            var alreadyPushed = separation != null ? separation.PreviousVelocity : Vector2.zero;
             if (effectState.Stunned || character?.IsEliminated == true ||
                 (!effectState.HasForcedMovement && character?.StopsMovement == true))
             {
@@ -111,7 +112,7 @@ namespace MushroomSurvival
                 desiredVelocity = input * (MovementSettings.Speed * effectState.SpeedMultiplier);
             }
 
-            var ownVelocity = Vector2.MoveTowards(new Vector2(velocity.x, velocity.z) - pushed, desiredVelocity,
+            var ownVelocity = Vector2.MoveTowards(new Vector2(velocity.x, velocity.z) - alreadyPushed, desiredVelocity,
                 MovementSettings.Acceleration * Time.fixedDeltaTime);
             var planarVelocity = ownVelocity + pushed;
             var targetVelocity = blocker.LimitHorizontalVelocity(

@@ -10,15 +10,15 @@ namespace MushroomSurvival
     public sealed class SoftSeparationSettings : ScriptableObject
     {
         [Tooltip("Force per unit of -dW/dd, W(d) = (R - d)^2. Force = strength * 2 * (R - d) for d < R.")]
-        [SerializeField, Min(0f)] private float strength = 30f;
+        [SerializeField, Min(0f)] private float strength = 100f;
         [Tooltip("Upper bound of the summed separation force on one body, in newtons.")]
-        [SerializeField, Min(0f)] private float maxForce = 40f;
-        [Tooltip("Kills the closing/opening speed along the contact normal, weighted by (R - d) / R.")]
-        [SerializeField, Min(0f)] private float damping = 8f;
+        [SerializeField, Min(0f)] private float maxForce = 120f;
+        [Tooltip("Brakes the relative speed along the contact normal while inside a circle, so the push settles at R without overshoot.")]
+        [SerializeField, Min(0f)] private float damping = 25f;
         [Tooltip("Exponential decay (1/s) of the separation velocity, so a body that left every circle comes to rest.")]
-        [SerializeField, Min(0f)] private float drag = 2f;
+        [SerializeField, Min(0f)] private float drag = 8f;
         [Tooltip("Cap of the separation speed, so a body pinned against a wall does not wind up.")]
-        [SerializeField, Min(0f)] private float maxSpeed = 6f;
+        [SerializeField, Min(0f)] private float maxSpeed = 5f;
         [Tooltip("Host safety net: players only count as overlapping when their circle squares, scaled by this, overlap.")]
         [SerializeField, Range(0.05f, 1f)] private float safetyDepth = 0.5f;
 
