@@ -45,6 +45,7 @@ namespace MushroomSurvival.ClientUI.Editor
             SetupLineup(lobby);
             SetupSelectionRows(lobby, serialized);
             RemoveMatchPages(lobby, serialized);
+            SetupShop(lobby, serialized);
             serialized.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(menu);
         }
@@ -240,6 +241,47 @@ namespace MushroomSurvival.ClientUI.Editor
             Remove(lobby, "Page_5_Gameplay");
             Remove(lobby, "Page_6_Result");
             Remove(lobby, "Button_PreviewGameplay");
+        }
+
+        // The shop's right panel: coins, six item cards, the selected item's details and the buy and equip buttons.
+        private static void SetupShop(Scene lobby, SerializedObject menu)
+        {
+            var panel = Find(lobby, "ShopPanel").transform;
+            var coins = Label(panel, "Text_ShopCurrency", 225f, 460f, 270f, 50f, 28, TextAnchor.MiddleRight, Ink);
+            Set(menu, "shopCurrencyLabel", coins);
+
+            // Cards five and six had no references, so the catalog items behind them never appeared.
+            var slots = menu.FindProperty("cosmeticSlots");
+            for (int index = 0; index < slots.arraySize; index++)
+            {
+                var card = Find(lobby, "Icon_Shop_" + (11 + index)).transform;
+                var icon = (RectTransform)card.Find("ItemIcon");
+                Place(icon, 0f, 40f, 100f, 70f);
+                var label = card.GetComponentsInChildren<Text>(true).First(text => text.name != "ShopItemStatusLabel");
+                Place(label.rectTransform, 0f, -22f, 220f, 38f);
+                Style(label, 23, TextAnchor.MiddleCenter, Color.white);
+                var state = card.Find("ShopItemStatusLabel").GetComponent<Text>();
+                Style(state, 22, TextAnchor.MiddleCenter, Color.white);
+                SetSlot(slots.GetArrayElementAtIndex(index), new ClientMenuCosmeticSlot
+                {
+                    root = card.gameObject, button = card.GetComponent<Button>(), label = label,
+                    icon = icon.GetComponent<Image>(), statusLabel = state
+                });
+            }
+
+            var details = Find(lobby, "Label_SelectAProduct").GetComponent<Text>();
+            details.gameObject.SetActive(true);
+            Place(details.rectTransform, 0f, -300f, 700f, 110f);
+            Style(details, 24, TextAnchor.MiddleCenter, Ink);
+            var purchase = (RectTransform)Find(lobby, "Button_Purchase").transform;
+            Place(purchase, -135f, -410f, 250f, 72f);
+            Style(Find(lobby, "Label_Purchase").GetComponent<Text>(), 25, TextAnchor.MiddleCenter, Color.white);
+            Place((RectTransform)Find(lobby, "Button_Equip").transform, 135f, -410f, 250f, 72f);
+            Style(Find(lobby, "Label_Equip").GetComponent<Text>(), 25, TextAnchor.MiddleCenter, Color.white);
+            var notice = (Text)menu.FindProperty("noticeLabel").objectReferenceValue;
+            Place(notice.rectTransform, 0f, -490f, 700f, 40f);
+            Style(notice, 22, TextAnchor.MiddleCenter, Ink);
+            Set(menu, "equipButton", Find(lobby, "Button_Equip").GetComponent<Button>());
         }
 
         internal static GameObject Find(Scene scene, string name)

@@ -63,6 +63,8 @@ namespace MushroomSurvival.ClientUI
         [Tooltip("상점 구매 버튼에 붙은 기존 Text를 런타임에 갱신합니다.")]
         [SerializeField] private Button purchaseButton;
         [SerializeField] private Text purchaseButtonLabel;
+        [SerializeField] private Button equipButton;
+        [SerializeField] private Text shopCurrencyLabel;
         [Tooltip("Inspector에 지정하지 않으면 상점 페이지 안의 기존 ScrollRect를 찾아 사용합니다.")]
         [SerializeField] private ScrollRect shopScrollRect;
 
@@ -108,8 +110,8 @@ namespace MushroomSurvival.ClientUI
         private readonly List<string> recentMessages = new List<string>();
         private ClientProfileStore profiles;
         private ClientEconomyService economy;
-        // -1 shows every catalog item. Shop category buttons keep their selected filter active.
-        private int shopCategoryFilter = -1;
+        // 상점은 캐릭터 스킨 탭으로 열리며, 탭 버튼이 고른 분류를 유지합니다.
+        private int shopCategoryFilter = (int)ClientCosmeticKind.Skin;
         private ClientCosmeticDefinition selectedCosmetic;
         private readonly HashSet<ClientCharacterId> takenCharacters = new HashSet<ClientCharacterId>();
         private bool locallyReady;
@@ -191,6 +193,7 @@ namespace MushroomSurvival.ClientUI
                     purchaseButton = button;
                     if (purchaseButtonLabel == null) purchaseButtonLabel = button.GetComponentInChildren<Text>(true);
                 }
+                if (action.action == ClientMenuActionType.EquipSelected) equipButton = button;
                 var capturedAction = action;
                 UnityAction callback = () => Dispatch(capturedAction.action, capturedAction.index);
                 button.onClick.AddListener(callback);
@@ -420,7 +423,8 @@ namespace MushroomSurvival.ClientUI
         {
             if (slotIndex < 0 || slotIndex >= visibleCosmetics.Count) return;
             selectedCosmetic = visibleCosmetics[slotIndex];
-            RefreshSelectedCosmetic();
+            SetNotice(string.Empty);
+            RefreshCosmetics();
         }
 
         // 선택한 상품을 로컬 재화로 구매합니다.
@@ -428,8 +432,8 @@ namespace MushroomSurvival.ClientUI
         {
             if (selectedCosmetic == null) { SetNotice("상품을 먼저 선택하세요."); return; }
             economy.TryPurchase(selectedCosmetic.id, out var message);
-            SetNotice(message);
             RefreshCosmetics();
+            SetNotice(message);
         }
 
         // 선택한 보유 상품을 현재 캐릭터에 장착합니다.
@@ -437,9 +441,9 @@ namespace MushroomSurvival.ClientUI
         {
             if (selectedCosmetic == null) { SetNotice("상품을 먼저 선택하세요."); return; }
             economy.TryEquip(selectedCosmetic.id, out var message);
-            SetNotice(message);
-            RefreshCosmetics();
             RefreshCharacter();
+            RefreshCosmetics();
+            SetNotice(message);
         }
 
         // 선택 상품에 연결된 오디오 미리보기를 재생합니다.
@@ -643,7 +647,9 @@ namespace MushroomSurvival.ClientUI
         // 현재 로컬 재화 표시를 갱신합니다.
         private void RefreshCurrency()
         {
-            if (currencyLabel != null) currencyLabel.text = $"{MushroomSurvival.PlayerWallet.Balance:N0} 잎";
+            var balance = $"{MushroomSurvival.PlayerWallet.Balance:N0} 잎";
+            if (currencyLabel != null) currencyLabel.text = balance;
+            if (shopCurrencyLabel != null) shopCurrencyLabel.text = "보유 " + balance;
         }
 
         // 선택 캐릭터 정보와 슬롯, 초상화 및 모델 미리보기를 갱신합니다.
@@ -747,14 +753,17 @@ namespace MushroomSurvival.ClientUI
                 if (slot.statusLabel != null)
                 {
                     var owned = economy != null && economy.Owns(item.id);
-                    slot.statusLabel.text = owned ? "보유중" : "구매";
-                    slot.statusLabel.color = owned
-                        ? new Color(.55f, .55f, .55f, 1f)
-                        : new Color(.82f, .12f, .16f, 1f);
+                    slot.statusLabel.text = owned ? "보유중" : $"{item.price:N0} 잎";
+                    slot.statusLabel.color = owned ? new Color(.72f, .95f, .7f, 1f)
+                        : CanAfford(item) ? new Color(1f, .88f, .4f, 1f) : new Color(1f, .62f, .6f, 1f);
                 }
             }
             if (selectedCosmetic != null && !visibleCosmetics.Contains(selectedCosmetic)) selectedCosmetic = null;
             RefreshSelectedCosmetic();
+            for (var i = 0; i < cosmeticSlots.Length && i < visibleCosmetics.Count; i++)
+                if (cosmeticSlots[i]?.button != null && cosmeticSlots[i].button.image != null)
+                    cosmeticSlots[i].button.image.color = visibleCosmetics[i] == selectedCosmetic
+                        ? new Color(.2f, .36f, .52f, 1f) : new Color(.38f, .38f, .38f, 1f);
         }
 
         // UI의 Skin&Sound 분류는 스킨과 음성을 함께 보여주고, Victory Motion은 포즈만 보여줍니다.
@@ -773,12 +782,28 @@ namespace MushroomSurvival.ClientUI
             {
                 if (shopDetails != null) shopDetails.text = catalog.cosmetics == null || catalog.cosmetics.Count == 0 ? "등록된 상품이 없습니다." : "상품을 선택하세요.";
                 RefreshPurchaseButton(null);
+                RefreshEquipButton(null);
                 return;
             }
             var state = economy.Owns(selectedCosmetic.id) ? "보유 중" : $"가격: {selectedCosmetic.price:N0} 잎";
             if (shopDetails != null) shopDetails.text = $"{selectedCosmetic.displayName}\n{selectedCosmetic.description}\n{state}";
             if (cosmeticPreviewImage != null && selectedCosmetic.previewSprite != null) cosmeticPreviewImage.sprite = selectedCosmetic.previewSprite;
             RefreshPurchaseButton(selectedCosmetic);
+            RefreshEquipButton(selectedCosmetic);
+        }
+
+        private static bool CanAfford(ClientCosmeticDefinition item) => MushroomSurvival.PlayerWallet.Balance >= item.price;
+
+        // 보유한 상품만 장착할 수 있고, 이미 장착한 상품은 다시 누를 필요가 없습니다.
+        private void RefreshEquipButton(ClientCosmeticDefinition item)
+        {
+            if (equipButton == null) return;
+            var loadout = profiles?.Profile.LoadoutFor(profiles.Profile.selectedCharacter);
+            var equipped = item != null && loadout != null && (item.id == loadout.equippedSkinId ||
+                item.id == loadout.equippedVoiceId || item.id == loadout.equippedVictoryPoseId);
+            equipButton.interactable = item != null && economy.Owns(item.id) && !equipped;
+            var label = equipButton.GetComponentInChildren<Text>(true);
+            if (label != null) label.text = equipped ? "장착 중" : "장착";
         }
 
         // 선택 상품의 가격 또는 보유 상태를 구매 버튼 텍스트에 표시합니다.
@@ -788,14 +813,14 @@ namespace MushroomSurvival.ClientUI
             if (purchaseButton != null && !purchaseButton.gameObject.activeSelf)
                 purchaseButton.gameObject.SetActive(true);
             var owned = item != null && economy != null && economy.Owns(item.id);
+            var canBuy = item != null && !owned && CanAfford(item);
             if (purchaseButtonLabel != null)
             {
-                purchaseButtonLabel.text = item == null ? "상품 선택" : owned ? "보유중" : $"{item.price:N0} 잎";
-                purchaseButtonLabel.color = item == null || owned
-                    ? new Color(.55f, .55f, .55f, 1f)
-                    : new Color(.82f, .12f, .16f, 1f);
+                purchaseButtonLabel.text = item == null ? "상품 선택" : owned ? "보유중"
+                    : canBuy ? $"{item.price:N0} 잎 구매" : "코인 부족";
+                purchaseButtonLabel.color = canBuy ? Color.white : new Color(.25f, .25f, .25f, 1f);
             }
-            if (purchaseButton != null) purchaseButton.interactable = item != null && !owned;
+            if (purchaseButton != null) purchaseButton.interactable = canBuy;
         }
 
         // 코스메틱 ID를 이름으로 변환하며 찾지 못하면 기본값을 표시합니다.
