@@ -118,7 +118,8 @@ namespace MushroomSurvival.ClientUI.Editor
             for (int index = 0; index < MushroomSurvival.LobbySettings.PlayerCount; index++)
             {
                 var slot = preview.transform.Find("Lobby Slot " + index);
-                slot.localPosition = new Vector3(-2.7f + index * 1.8f, slot.localPosition.y, slot.localPosition.z);
+                // One row at one depth, on the floor: perspective cannot shift one character's feet against another's.
+                slot.localPosition = new Vector3(-2.7f + index * 1.8f, 0.5f, 0f);
                 EditorUtility.SetDirty(slot);
             }
 

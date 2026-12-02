@@ -28,6 +28,8 @@ namespace MushroomSurvival
         [SerializeField] private GameObject[] characterModelPrefabs = Array.Empty<GameObject>();
         [SerializeField] private Vector3 modelLocalPosition = new Vector3(0f, -0.55f, 0f);
         [SerializeField] private Vector3 modelLocalScale = Vector3.one;
+        [Tooltip("World height every character and placeholder stands on.")]
+        [SerializeField] private float floorHeight;
         [Header("Marks above the characters")]
         [SerializeField] private Camera viewCamera;
         [SerializeField] private LobbySlotTag[] tags = Array.Empty<LobbySlotTag>();
@@ -63,6 +65,7 @@ namespace MushroomSurvival
 
                 bool occupied = showLobbySlots && index < slots.Count && slots[index].Occupied;
                 slotObject.SetActive(occupied);
+                StandPlaceholderOnFloor(slotObject);
 
                 int characterId = occupied ? slots[index].CharacterId : -1;
                 GameObject selectedModel = null;
@@ -126,6 +129,19 @@ namespace MushroomSurvival
             tags[index].root.position = new Vector3(screen.x, screen.y, 0f);
         }
 
+        // The slot's own mesh only: models hanging under the slot are aligned by themselves.
+        private void StandPlaceholderOnFloor(GameObject slotObject)
+        {
+            var filter = slotObject.GetComponent<MeshFilter>();
+            if (filter == null || filter.sharedMesh == null)
+                return;
+            var slot = slotObject.transform;
+            var bottom = slot.TransformPoint(filter.sharedMesh.bounds.min).y;
+            var position = slot.position;
+            position.y += floorHeight - bottom;
+            slot.position = position;
+        }
+
         private bool IsModelConfigured(int characterId) =>
             characterModelPrefabs != null && characterId >= 0 && characterId < characterModelPrefabs.Length &&
             characterModelPrefabs[characterId] != null;
@@ -144,6 +160,8 @@ namespace MushroomSurvival
             model.transform.localScale = modelLocalScale;
             SetLayerRecursively(model.transform, slotAnchor.gameObject.layer);
             FaceMainCamera(model.transform);
+            // Pivots differ between models; their feet must not.
+            ModelFootAlignment.StandOn(model.transform, floorHeight);
             model.SetActive(false);
             slotModels[slotIndex, characterId] = model;
             return model;

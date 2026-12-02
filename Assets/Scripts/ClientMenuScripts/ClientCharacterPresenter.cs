@@ -45,8 +45,9 @@ namespace MushroomSurvival.ClientUI
         [SerializeField] private bool hideUnselectedSceneCharacters = true;
         [Tooltip("sceneRoot의 자식으로 모델을 배치하면 Animator, AudioSource, Renderer를 자동으로 찾습니다.")]
         [SerializeField] private bool autoResolveModelComponents = true;
-        [Tooltip("강아지 모델의 발 위치를 기준으로 다른 캐릭터 모델의 바닥 높이를 맞춥니다.")]
-        [SerializeField] private bool alignFeetToDogModel = true;
+        [Tooltip("모든 캐릭터 모델의 발을 이 Presenter 오브젝트의 높이에 맞춥니다.")]
+        [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("alignFeetToDogModel")]
+        private bool alignFeetToFloor = true;
         [Header("Scene-authored 3D preview viewport")]
         [SerializeField] private Camera previewCamera;
         [SerializeField] private RawImage previewImage;
@@ -69,7 +70,7 @@ namespace MushroomSurvival.ClientUI
             if (sceneCharacters == null) return;
             BindPreviewOutput();
             if (autoResolveModelComponents) ResolveModelComponents();
-            AlignModelFeetToDog();
+            AlignModelFeet();
             foreach (var binding in sceneCharacters)
             {
                 if (binding == null) continue;
@@ -148,59 +149,13 @@ namespace MushroomSurvival.ClientUI
             }
         }
 
-        // 현재 강아지 모델의 발 높이를 기준으로 나머지 모델 루트의 Y 위치를 맞춥니다.
-        private void AlignModelFeetToDog()
+        // 모델마다 원점 위치가 다르므로 메시 범위의 가장 낮은 점을 같은 바닥선에 놓습니다.
+        private void AlignModelFeet()
         {
-            if (!alignFeetToDogModel || sceneCharacters == null) return;
-
-            ClientCharacterSceneBinding dog = null;
+            if (!alignFeetToFloor || sceneCharacters == null) return;
             foreach (var binding in sceneCharacters)
-            {
-                if (binding != null && binding.character == ClientCharacterId.Dog && binding.sceneRoot != null)
-                {
-                    dog = binding;
-                    break;
-                }
-            }
-
-            if (dog == null || !TryGetRendererBounds(dog.sceneRoot, out var dogBounds)) return;
-            var groundY = dogBounds.min.y;
-
-            foreach (var binding in sceneCharacters)
-            {
-                if (binding == null || binding == dog || binding.sceneRoot == null ||
-                    !TryGetRendererBounds(binding.sceneRoot, out var modelBounds)) continue;
-
-                var adjustment = groundY - modelBounds.min.y;
-                if (Mathf.Abs(adjustment) <= 0.001f) continue;
-                var position = binding.sceneRoot.transform.position;
-                position.y += adjustment;
-                binding.sceneRoot.transform.position = position;
-            }
-        }
-
-        private static bool TryGetRendererBounds(GameObject root, out Bounds bounds)
-        {
-            bounds = default;
-            if (root == null) return false;
-
-            var renderers = root.GetComponentsInChildren<Renderer>(true);
-            var foundRenderer = false;
-            foreach (var modelRenderer in renderers)
-            {
-                if (modelRenderer == null) continue;
-                if (!foundRenderer)
-                {
-                    bounds = modelRenderer.bounds;
-                    foundRenderer = true;
-                }
-                else
-                {
-                    bounds.Encapsulate(modelRenderer.bounds);
-                }
-            }
-
-            return foundRenderer;
+                if (binding != null && binding.sceneRoot != null)
+                    MushroomSurvival.ModelFootAlignment.StandOn(binding.sceneRoot.transform, transform.position.y);
         }
 
         // 장착한 승리 포즈의 Animator 상태를 재생합니다.
