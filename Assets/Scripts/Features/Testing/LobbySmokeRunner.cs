@@ -39,6 +39,8 @@ namespace MushroomSurvival
             network = networkManager;
             host = isHost;
             this.joinCode = joinCode;
+            // Several test players share one desktop; the unfocused ones must keep running.
+            Application.runInBackground = true;
             expectedPlayers = Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-solo") >= 0
                 ? 1 : LobbySettings.PlayerCount;
         }
@@ -136,9 +138,11 @@ namespace MushroomSurvival
                 if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-end-match") >= 0)
                 {
                     gameObject.AddComponent<WinnerFocusSmokeProbe>().Initialize(network);
+                    var presentation = gameObject.AddComponent<ResultPresentationSmokeProbe>();
+                    presentation.Initialize(network);
                     verifyingReturn = true;
-                    quitAt = Time.realtimeSinceStartup + 30f;
-                    _ = VerifyResultAsync();
+                    quitAt = Time.realtimeSinceStartup + 45f;
+                    _ = VerifyResultAsync(presentation.Completion);
                 }
                 if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-reel-shot") >= 0)
                 {
@@ -189,7 +193,7 @@ namespace MushroomSurvival
             }
         }
 
-        private async Task VerifyResultAsync()
+        private async Task VerifyResultAsync(Task presentation)
         {
             try
             {
@@ -211,6 +215,7 @@ namespace MushroomSurvival
                             "entries=" + string.Join(",", System.Linq.Enumerable.Select(store.Entries,
                                 entry => $"{entry.ClientId}/{entry.CharacterId}/{entry.Rank}")));
                         await Task.Delay(1000); // let WinnerFocusSmokeProbe report first
+                        await presentation; // camera intro, rank labels and coin payout
                         if (network.IsServer)
                             await Task.Delay(6000); // keep the host up until clients have verified too
                         Application.Quit(0);
