@@ -734,7 +734,8 @@ namespace MushroomSurvival.ClientUI
                 if (slot.statusLabel != null)
                     slot.statusLabel.text = equipped ? "사용 중" : owned ? "보유중" : $"잠김 · {pose.price:N0} 잎";
                 if (slot.button != null && slot.button.image != null)
-                    slot.button.image.color = equipped ? new Color(.72f, .93f, .7f, 1f)
+                    slot.button.image.color = pose == previewPose && !equipped ? new Color(.62f, .76f, .95f, 1f)
+                        : equipped ? new Color(.72f, .93f, .7f, 1f)
                         : owned ? new Color(.97f, .97f, .95f, 1f) : new Color(.55f, .55f, .56f, 1f);
             }
         }
@@ -797,7 +798,11 @@ namespace MushroomSurvival.ClientUI
                 if (!hasItem) continue;
                 var item = visibleCosmetics[i];
                 if (slot.label != null) slot.label.text = item.displayName;
-                if (slot.icon != null && item.icon != null) slot.icon.sprite = item.icon;
+                if (slot.icon != null)
+                {
+                    if (item.icon != null) slot.icon.sprite = item.icon;
+                    slot.icon.color = item.icon != null ? Color.white : SwatchColor(item, true);
+                }
                 if (slot.statusLabel != null)
                 {
                     var owned = economy != null && economy.Owns(item.id);

@@ -61,7 +61,9 @@ namespace MushroomSurvival.ClientUI.Editor
             var coins = Find(lobby, "Text_Currency").GetComponent<Text>();
             Place(coins.rectTransform, -790f, 481f, 240f, 54f);
             Style(coins, 30, TextAnchor.MiddleCenter, Ink);
-            coinPanel.transform.SetSiblingIndex(coins.transform.GetSiblingIndex());
+            // The label is drawn over its panel, however often this runs.
+            coinPanel.transform.SetAsLastSibling();
+            coins.transform.SetAsLastSibling();
 
             var info = Panel(page, "RoomInfoPanel", 700f, 382f, 360f, 106f, Paper);
             var code = Find(lobby, "Text_RoomNumber").GetComponent<Text>();
@@ -304,9 +306,11 @@ namespace MushroomSurvival.ClientUI.Editor
 
             var cameraObject = Find(lobby, "LobbyCharacterCamera");
             cameraObject.SetActive(true);
-            cameraObject.transform.SetPositionAndRotation(PreviewStage + new Vector3(0f, 0.8f, 4f),
+            cameraObject.transform.SetPositionAndRotation(PreviewStage + new Vector3(0f, 0.95f, 4f),
                 Quaternion.Euler(0f, 180f, 0f));
             var camera = cameraObject.GetComponent<Camera>();
+            // Wide enough for a model with its arms stretched out.
+            camera.orthographicSize = 1.15f;
             camera.cullingMask = 1 << PreviewLayer;
             camera.enabled = false;
             var mainCamera = Find(lobby, "LobbyPresentation").GetComponentInChildren<Camera>(true);
@@ -447,7 +451,6 @@ namespace MushroomSurvival.ClientUI.Editor
         {
             var tab = (RectTransform)Find(lobby, name).transform;
             tab.SetParent(page, false);
-            tab.SetAsLastSibling();
             Place(tab, -770f, y, 270f, 72f);
             var label = tab.GetComponentInChildren<Text>(true);
             label.text = text;

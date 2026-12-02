@@ -3583,7 +3583,7 @@ MonoBehaviour:
     m_FontStyle: 0
     m_BestFit: 0
     m_MinSize: 10
-    m_MaxSize: 40
+    m_MaxSize: 44
     m_Alignment: 4
     m_AlignByGeometry: 0
     m_RichText: 1
@@ -5543,7 +5543,7 @@ Camera:
   far clip plane: 100
   field of view: 60
   orthographic: 1
-  orthographic size: 0.95
+  orthographic size: 1.15
   m_Depth: 0
   m_CullingMask:
     serializedVersion: 2
@@ -5568,7 +5568,7 @@ Transform:
   m_GameObject: {fileID: 426544688}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 1, z: 0, w: -0.00000004371139}
-  m_LocalPosition: {x: 0, y: -49.2, z: 4}
+  m_LocalPosition: {x: 0, y: -49.05, z: 4}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -18910,8 +18910,6 @@ RectTransform:
   - {fileID: 412310225}
   - {fileID: 241854538}
   - {fileID: 90458407}
-  - {fileID: 552853884}
-  - {fileID: 1842271603}
   - {fileID: 979535086}
   - {fileID: 399683616}
   - {fileID: 1307336656}
@@ -18931,6 +18929,8 @@ RectTransform:
   - {fileID: 979702779}
   - {fileID: 1614552855}
   - {fileID: 807821846}
+  - {fileID: 552853884}
+  - {fileID: 1842271603}
   m_Father: {fileID: 114943583}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}

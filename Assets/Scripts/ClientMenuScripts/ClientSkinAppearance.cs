@@ -31,6 +31,12 @@ namespace MushroomSurvival.ClientUI
                     continue;
                 }
                 block.Clear();
+                // tint만 있는 임시 스킨은 원래 텍스처가 어두워도 색이 보이도록 흰 바탕에 칠합니다.
+                if (skin.materialOverrides == null || skin.materialOverrides.Length == 0)
+                {
+                    block.SetTexture("_BaseMap", Texture2D.whiteTexture);
+                    block.SetTexture("_MainTex", Texture2D.whiteTexture);
+                }
                 block.SetColor("_BaseColor", skin.tint);
                 block.SetColor("_Color", skin.tint);
                 target.SetPropertyBlock(block);
