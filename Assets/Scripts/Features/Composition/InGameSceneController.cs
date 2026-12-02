@@ -1,0 +1,95 @@
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace MushroomSurvival
+{
+    // Owns the match scene UI: the status panel, the leave button and the cooldown HUD.
+    [DisallowMultipleComponent]
+    public sealed class InGameSceneController : ActiveSceneController
+    {
+        [SerializeField] private GameObject canvas;
+        [SerializeField] private Text heading;
+        [SerializeField] private Text playerCount;
+        [SerializeField] private Button leaveButton;
+
+        private SessionNetworkState state;
+        private SkillCaster localCaster;
+
+        public void Configure(GameObject statusCanvas, Text statusHeading, Text count, Button leave)
+        {
+            canvas = statusCanvas;
+            heading = statusHeading;
+            playerCount = count;
+            leaveButton = leave;
+        }
+
+        private void Start()
+        {
+            var network = NetworkManager.Singleton;
+            var session = FindFirstObjectByType<SessionManager>();
+            var sessionState = FindFirstObjectByType<SessionNetworkState>();
+            if (network == null || session == null || sessionState == null)
+            {
+                Debug.LogWarning("InGameSceneController: the lobby session services were not found.");
+                canvas.SetActive(false);
+                return;
+            }
+
+            state = sessionState;
+            ApplyKoreanFont(canvas);
+            leaveButton.onClick.AddListener(() => RequestLeave(session));
+            gameObject.AddComponent<InGameCooldownHud>().Configure(network, state);
+            state.Changed += Render;
+            Render();
+        }
+
+        private void LateUpdate()
+        {
+            // The local role changes without a session state change.
+            if (state != null && state.IsSpawned && state.Status == SessionStatus.Playing)
+                heading.text = MatchHeading();
+        }
+
+        private void Render()
+        {
+            bool shown = state.IsSpawned && state.Status is
+                SessionStatus.LoadingInGame or SessionStatus.Starting or SessionStatus.Playing;
+            canvas.SetActive(shown);
+            if (!shown)
+            {
+                localCaster = null;
+                return;
+            }
+
+            heading.text = state.Status switch
+            {
+                SessionStatus.LoadingInGame => "경기장 로딩 중",
+                SessionStatus.Starting => "플레이어 준비 중",
+                _ => MatchHeading()
+            };
+            playerCount.text = $"인원  {state.PlayerCount} / {LobbySettings.PlayerCount}";
+            leaveButton.interactable = state.Status == SessionStatus.Playing;
+        }
+
+        private string MatchHeading()
+        {
+            if (localCaster == null)
+            {
+                var player = state.NetworkManager.LocalClient?.PlayerObject;
+                if (player != null)
+                    localCaster = player.GetComponent<SkillCaster>();
+            }
+            if (localCaster == null)
+                return "경기 중";
+            return localCaster.IsTagger ? "경기 중 · 술래" : "경기 중 · 도망자";
+        }
+
+        protected override void OnDestroy()
+        {
+            if (state != null)
+                state.Changed -= Render;
+            base.OnDestroy();
+        }
+    }
+}

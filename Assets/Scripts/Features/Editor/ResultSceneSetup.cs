@@ -25,6 +25,7 @@ namespace MushroomSurvival.Editor
 
             var root = FindRoot(scene, "ResultSceneRoot") ?? CreateRoot(scene, "ResultSceneRoot");
             ConfigureDirector(root);
+            SceneControllerSetup.ConfigureResult(root);
 
             if (FindRoot(scene, "Main Camera") == null)
             {

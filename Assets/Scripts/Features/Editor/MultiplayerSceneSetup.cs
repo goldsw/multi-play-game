@@ -75,6 +75,7 @@ namespace MushroomSurvival.Editor
                 ConfigureLobbyPreview(loadedScene);
                 LobbyCanvasSetup.Configure(loadedScene);
                 InGameSceneSetup.Configure(loadedScene, cachedPrefab.GetComponent<NetworkObject>());
+                SceneControllerSetup.ConfigureLobby(loadedScene);
                 var existingState = loadedScene.GetRootGameObjects()
                     .SelectMany(root => root.GetComponentsInChildren<SessionNetworkState>()).Single();
                 if (!existingState.TryGetComponent<MatchResultStore>(out _))
@@ -156,7 +157,6 @@ namespace MushroomSurvival.Editor
             var manager = roots.AddComponent<SessionManager>();
             var spawner = roots.AddComponent<NetworkPlayerSpawner>();
             var view = roots.AddComponent<LobbyView>();
-            var presenter = roots.AddComponent<LobbyPresenter>();
             var positions = new[]
             {
                 new Vector3(-3f, 0.6f, -2f),
@@ -172,11 +172,12 @@ namespace MushroomSurvival.Editor
                 return point;
             }).ToArray();
             spawner.Configure(playerPrefab.GetComponent<NetworkObject>(), points);
-            roots.AddComponent<LobbyBootstrap>().Configure(network, state, manager, presenter, view);
+            roots.AddComponent<LobbyBootstrap>();
             ConfigureLobbyPreview(scene);
             LobbyCanvasSetup.Configure(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
             InGameSceneSetup.Configure(scene, playerPrefab.GetComponent<NetworkObject>());
+            SceneControllerSetup.ConfigureLobby(scene);
             ResultSceneSetup.Configure();
 
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -266,7 +267,6 @@ namespace MushroomSurvival.Editor
                 cubes[index] = cube;
             }
             preview.Configure(cubes);
-            bootstrap.ConfigurePreview(preview);
         }
 
         private static Material GetMaterial(string path, Color color)

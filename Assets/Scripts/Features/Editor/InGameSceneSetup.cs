@@ -74,9 +74,6 @@ namespace MushroomSurvival.Editor
                     Object.DestroyImmediate(collider);
             }
 
-            var preview = lobby.GetRootGameObjects().SelectMany(item => item.GetComponentsInChildren<LobbyPreviewView>())
-                .Single();
-            preview.ConfigurePresentation(root);
             return root;
         }
 
@@ -107,6 +104,7 @@ namespace MushroomSurvival.Editor
             spawner.Configure(playerPrefab, points);
             SkillSceneSetup.ConfigureScene(game, root);
             ItemSceneSetup.ConfigureScene(game, root);
+            SceneControllerSetup.ConfigureInGame(root);
             if (!root.TryGetComponent<ContactImpulseManager>(out _))
                 root.AddComponent<ContactImpulseManager>();
             if (!root.TryGetComponent<PlayerCollisionManager>(out _))
