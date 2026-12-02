@@ -161,7 +161,7 @@ namespace MushroomSurvival.ClientUI.Editor
 
                 EditorUtility.DisplayDialog(
                     "Client UI Connection",
-                    "The lobby menu now creates or joins rooms, shows chat/leave controls after connection, shows the host marker, and starts matches with one or more players. The existing lobby/network scripts were left unchanged.",
+                    "The lobby menu now joins rooms, shows chat/leave controls after connection and starts matches. The app opens its own room on start.",
                     "OK");
             }
             catch (System.Exception exception)
@@ -188,25 +188,18 @@ namespace MushroomSurvival.ClientUI.Editor
             serialized.FindProperty("menuCanvasRoot").objectReferenceValue = FindNamedObject(lobby, "LocalMenuCanvas");
             serialized.FindProperty("roomCodeEntryRoot").objectReferenceValue = inputRoot;
             serialized.FindProperty("roomJoinButtonRoot").objectReferenceValue = joinRoot;
-            serialized.FindProperty("roomCreateStartButtonRoot").objectReferenceValue = createStartRoot;
-            serialized.FindProperty("roomCreateStartButtonLabel").objectReferenceValue = createStartLabel;
+            serialized.FindProperty("startButtonRoot").objectReferenceValue = createStartRoot;
+            serialized.FindProperty("startButtonLabel").objectReferenceValue = createStartLabel;
             serialized.FindProperty("roomLeaveButtonRoot").objectReferenceValue = leaveRoot;
             serialized.FindProperty("roomMessageButtonRoot").objectReferenceValue = messageRoot;
             serialized.FindProperty("roomHostIndicatorLabel").objectReferenceValue = hostIndicator;
             serialized.ApplyModifiedPropertiesWithoutUndo();
 
-            SetAction(createStartRoot, ClientMenuActionType.CreateRoomPreview);
-            createStartLabel.text = "방 만들기";
+            SetAction(createStartRoot, ClientMenuActionType.StartMatch);
+            createStartLabel.text = "시작";
             SetObjectActive(inputRoot, true);
             SetObjectActive(joinRoot, true);
-            SetObjectActive(createStartRoot, true);
-            var createStartButton = createStartRoot.GetComponent<Button>();
-            if (createStartButton != null)
-            {
-                Undo.RecordObject(createStartButton, "Enable Room Action Button");
-                createStartButton.interactable = true;
-                EditorUtility.SetDirty(createStartButton);
-            }
+            SetObjectActive(createStartRoot, false);
             SetObjectActive(leaveRoot, false);
             SetObjectActive(messageRoot, false);
             SetObjectActive(hostIndicator.gameObject, false);
@@ -307,7 +300,7 @@ namespace MushroomSurvival.ClientUI.Editor
             var openRoomOnStart = serializedBootstrap.FindProperty("openRoomOnStart");
             if (openRoomOnStart == null)
                 throw new System.InvalidOperationException("LobbyBootstrap is missing its openRoomOnStart setting.");
-            openRoomOnStart.boolValue = false;
+            openRoomOnStart.boolValue = true;
             serializedBootstrap.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(bootstrap);
 

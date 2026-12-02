@@ -41,6 +41,7 @@ namespace MushroomSurvival.ClientUI.Editor
                 throw new System.InvalidOperationException("ClientMenuController was not found in MultiplayerLobby.");
             var serialized = new SerializedObject(menu);
             SetupHeader(lobby, serialized);
+            SetupRoomFlow(lobby, serialized);
             serialized.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(menu);
         }
@@ -75,6 +76,30 @@ namespace MushroomSurvival.ClientUI.Editor
             Set(menu, "roomCodeLabel", code);
             Set(menu, "playerCountLabel", count);
             Set(menu, "lobbyStatus", status);
+        }
+
+        // The app opens its own room on start, so there is no "create room" button: the same button only starts the
+        // match, or retries after a failed start.
+        private static void SetupRoomFlow(Scene lobby, SerializedObject menu)
+        {
+            var start = Find(lobby, "Button_Start");
+            var label = Find(lobby, "Label_Start").GetComponent<Text>();
+            label.text = "시작";
+            var action = start.GetComponent<ClientMenuAction>();
+            action.action = ClientMenuActionType.StartMatch;
+            start.SetActive(false);
+            Set(menu, "startButtonRoot", start);
+            Set(menu, "startButtonLabel", label);
+            EditorUtility.SetDirty(action);
+            EditorUtility.SetDirty(label);
+
+            var bootstrap = lobby.GetRootGameObjects()
+                .Select(root => root.GetComponent<MushroomSurvival.LobbyBootstrap>())
+                .First(component => component != null);
+            var serializedBootstrap = new SerializedObject(bootstrap);
+            serializedBootstrap.FindProperty("openRoomOnStart").boolValue = true;
+            serializedBootstrap.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(bootstrap);
         }
 
         internal static GameObject Find(Scene scene, string name)

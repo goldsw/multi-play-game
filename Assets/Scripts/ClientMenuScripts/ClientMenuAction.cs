@@ -16,7 +16,7 @@ namespace MushroomSurvival.ClientUI
         PlayEquippedCharacterVoice,
         SelectRewardRank,
         ClaimReward,
-        CreateRoomPreview,
+        RetryHost,
         JoinRoomPreview,
         ToggleReadyPreview,
         SubmitMessagePreview,

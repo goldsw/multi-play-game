@@ -45,7 +45,8 @@ namespace MushroomSurvival.ClientUI
                 return;
             }
 
-            menu.RoomRequestPreview += OnRoomRequest;
+            menu.RoomJoinRequested += OnRoomJoinRequested;
+            menu.HostRetryRequested += OnHostRetryRequested;
             menu.RoomLeaveRequested += OnRoomLeaveRequested;
             menu.MatchStartRequested += OnMatchStartRequested;
             menu.CharacterSelectionChanged += OnCharacterSelectionChanged;
@@ -54,11 +55,14 @@ namespace MushroomSurvival.ClientUI
             OnSessionStateChanged(sessionManager.State);
         }
 
-        private void OnRoomRequest(string code, bool create)
+        private void OnRoomJoinRequested(string code)
         {
-            if (sessionManager == null) return;
-            if (create) _ = sessionManager.HostAsync();
-            else _ = sessionManager.JoinAsync(code);
+            if (sessionManager != null) _ = sessionManager.JoinAsync(code);
+        }
+
+        private void OnHostRetryRequested()
+        {
+            if (sessionManager != null) _ = sessionManager.HostAsync();
         }
 
         private void OnRoomLeaveRequested()
@@ -329,7 +333,8 @@ namespace MushroomSurvival.ClientUI
         {
             if (menu != null)
             {
-                menu.RoomRequestPreview -= OnRoomRequest;
+                menu.RoomJoinRequested -= OnRoomJoinRequested;
+                menu.HostRetryRequested -= OnHostRetryRequested;
                 menu.RoomLeaveRequested -= OnRoomLeaveRequested;
                 menu.MatchStartRequested -= OnMatchStartRequested;
                 menu.CharacterSelectionChanged -= OnCharacterSelectionChanged;

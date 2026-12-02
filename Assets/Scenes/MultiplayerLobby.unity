@@ -1466,7 +1466,7 @@ MonoBehaviour:
   networkState: {fileID: 223195204}
   sessionManager: {fileID: 153075897}
   sceneController: {fileID: 153075900}
-  openRoomOnStart: 0
+  openRoomOnStart: 1
 --- !u!114 &153075897
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4209,7 +4209,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &412310225
 RectTransform:
   m_ObjectHideFlags: 0
@@ -4242,7 +4242,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 72b36ce68d8bf1e46b563a0f8e28b6da, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.ClientUI.ClientMenuAction
-  action: 11
+  action: 17
   index: 0
 --- !u!114 &412310227
 MonoBehaviour:
@@ -10805,8 +10805,8 @@ MonoBehaviour:
   playerCountLabel: {fileID: 2027930718}
   roomCodeEntryRoot: {fileID: 1623738218}
   roomJoinButtonRoot: {fileID: 301795385}
-  roomCreateStartButtonRoot: {fileID: 412310224}
-  roomCreateStartButtonLabel: {fileID: 1513474745}
+  startButtonRoot: {fileID: 412310224}
+  startButtonLabel: {fileID: 1513474745}
   roomLeaveButtonRoot: {fileID: 1843894122}
   roomMessageButtonRoot: {fileID: 241854537}
   roomHostIndicatorLabel: {fileID: 494165849}
@@ -13484,7 +13484,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "\uBC29 \uB9CC\uB4E4\uAE30"
+  m_Text: "\uC2DC\uC791"
 --- !u!222 &1513474746
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -16418,8 +16418,8 @@ RectTransform:
   - {fileID: 241854538}
   - {fileID: 840834895}
   - {fileID: 90458407}
-  - {fileID: 552853884}
   - {fileID: 1842271603}
+  - {fileID: 552853884}
   - {fileID: 979535086}
   - {fileID: 399683616}
   - {fileID: 1307336656}
