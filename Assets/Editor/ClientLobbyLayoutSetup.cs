@@ -47,6 +47,7 @@ namespace MushroomSurvival.ClientUI.Editor
             RemoveMatchPages(lobby, serialized);
             SetupShop(lobby, serialized);
             SetupPreview(lobby, serialized);
+            SetupVictoryWindow(lobby, serialized);
             serialized.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(menu);
         }
@@ -368,6 +369,53 @@ namespace MushroomSurvival.ClientUI.Editor
             Set(menu, "shopPreviewTitle", shopTitle);
             Set(menu, "shopChatButtonRoot", chat);
             Set(menu, "shopLeaveButtonRoot", leave);
+        }
+
+        // The former character selection page: my character posing on the left, the victory motions on the right.
+        private static void SetupVictoryWindow(Scene lobby, SerializedObject menu)
+        {
+            var page = Find(lobby, "Page_1_CharacterSelection").transform;
+            var dim = page.GetComponent<Image>();
+            dim.enabled = true;
+            dim.color = new Color(0f, 0f, 0f, 0.55f);
+            dim.raycastTarget = true;
+            var oldGround = page.Find("BackdropGround");
+            if (oldGround != null) Object.DestroyImmediate(oldGround.gameObject);
+            Remove(lobby, "Button_PreviewEquippedPose");
+            Remove(lobby, "SelectedCharacterPortrait");
+            Remove(lobby, "Label_CharacterInfo");
+            menu.FindProperty("characterPortrait").objectReferenceValue = null;
+
+            var window = (RectTransform)Panel(page, "VictoryWindow", 0f, 0f, 1200f, 960f,
+                new Color(0.93f, 0.93f, 0.9f, 1f)).transform;
+            var title = Find(lobby, "Label_CharacterSelect_2").GetComponent<Text>();
+            title.transform.SetParent(window, false);
+            title.text = "승리 모션";
+            Place(title.rectTransform, 0f, 420f, 600f, 65f);
+            Style(title, 44, TextAnchor.MiddleCenter, Ink);
+            var close = (RectTransform)Find(lobby, "Button_Close").transform;
+            close.SetParent(window, false);
+            Place(close, 510f, 420f, 130f, 60f);
+
+            var slots = menu.FindProperty("victoryPoseSlots");
+            slots.arraySize = 4;
+            for (int index = 0; index < slots.arraySize; index++)
+                SetSlot(slots.GetArrayElementAtIndex(index),
+                    Card(window, "PoseCard_" + index, 280f, 255f - index * 130f, 500f, 112f,
+                        ClientMenuActionType.SelectVictoryPose, index));
+            var status = Label(window, "VictoryStatus", 280f, -325f, 540f, 150f, 24, TextAnchor.MiddleCenter, Ink);
+            Set(menu, "victoryPoseStatus", status);
+
+            var lobbyPage = Find(lobby, "Page_0_Lobby").transform;
+            TextButton(lobbyPage, "Button_OpenVictoryMotion", "승리 모션", 780f, -470f, 270f, 76f,
+                ClientMenuActionType.OpenPage, 1);
+            Place((RectTransform)Find(lobby, "Button_Start").transform, 780f, -380f, 270f, 76f);
+
+            var presenter = new SerializedObject((ClientCharacterPresenter)menu.FindProperty("characterPresenter")
+                .objectReferenceValue);
+            presenter.FindProperty("victoryPreviewImage").objectReferenceValue =
+                Preview(window, "VictoryPreview", -300f, -40f, 500f, 750f);
+            presenter.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static GameObject Placeholder(Transform root)
