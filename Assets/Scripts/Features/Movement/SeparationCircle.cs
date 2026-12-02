@@ -20,11 +20,16 @@ namespace MushroomSurvival
         private NetworkObject networkObject;
         private Vector3 lastPosition;
         private bool hasLast;
+        private const float TeleportSpeed = 25f;
+        private readonly Vector2[] trail = new Vector2[6];
+        private int trailNext;
 
         public static IReadOnlyList<SeparationCircle> All => Registry;
         public float Radius => radius;
         public Vector2 Center => new Vector2(transform.position.x, transform.position.z) + offset;
         public Vector2 Velocity { get; private set; }
+        /// <summary>Velocity about 0.12 s ago: a contact is seen late on the host, the approach speed is what it was just before.</summary>
+        public Vector2 TrailVelocity => trail[trailNext];
         public bool IsActive => isActiveAndEnabled && (character == null || !character.IsEliminated);
         public ulong StableId => networkObject != null && networkObject.IsSpawned
             ? networkObject.NetworkObjectId : (ulong)GetInstanceID();
@@ -50,6 +55,12 @@ namespace MushroomSurvival
 
         private void OnDisable() => Registry.Remove(this);
 
+        private void FixedUpdate()
+        {
+            trail[trailNext] = Velocity;
+            trailNext = (trailNext + 1) % trail.Length;
+        }
+
         // Replicated transforms move in Update; the velocity is only needed for damping, so a smoothed estimate does.
         private void Update()
         {
@@ -57,7 +68,10 @@ namespace MushroomSurvival
             if (hasLast && Time.deltaTime > 0f)
             {
                 var instant = new Vector2(position.x - lastPosition.x, position.z - lastPosition.z) / Time.deltaTime;
-                Velocity = Vector2.Lerp(Velocity, instant, 1f - Mathf.Exp(-20f * Time.deltaTime));
+                if (instant.sqrMagnitude > TeleportSpeed * TeleportSpeed)
+                    Velocity = Vector2.zero; // a teleport, not a motion
+                else
+                    Velocity = Vector2.Lerp(Velocity, instant, 1f - Mathf.Exp(-20f * Time.deltaTime));
             }
             lastPosition = position;
             hasLast = true;

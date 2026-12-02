@@ -178,6 +178,7 @@ namespace MushroomSurvival
                 if (playerSpawner == null)
                     throw new InvalidOperationException("The InGame scene has no player spawner.");
                 playerSpawner.GetComponent<PlayerCollisionManager>()?.Configure(networkManager, networkState);
+                playerSpawner.GetComponent<ContactImpulseManager>()?.Configure(networkManager, networkState);
                 playerSpawner.InitializeSkills(playerSpawner.GetComponent<EffectObjectManager>(), networkState);
                 playerSpawner.SpawnPlayers(networkManager, matchParticipants);
             }

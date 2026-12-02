@@ -146,6 +146,12 @@ namespace MushroomSurvival
                     verifyingReturn = true; // the probe quits with 0 itself; reaching quitAt means it never finished
                     quitAt = Time.realtimeSinceStartup + 90f;
                 }
+                if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-contact-impulse") >= 0)
+                {
+                    gameObject.AddComponent<ContactImpulseSmokeProbe>().Initialize(network);
+                    verifyingReturn = true; // the probe quits with 0 itself; reaching quitAt means it never finished
+                    quitAt = Time.realtimeSinceStartup + 90f;
+                }
                 if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-ingame-return") >= 0)
                 {
                     verifyingReturn = true;

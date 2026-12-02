@@ -16,6 +16,7 @@ namespace MushroomSurvival
 
         private Rigidbody body;
         private SeparationCircle circle;
+        private float weakenedUntil;
 
         public SoftSeparationSettings Settings => settings;
         /// <summary>Planar (x, z) velocity currently granted by the separation.</summary>
@@ -24,6 +25,13 @@ namespace MushroomSurvival
         public Vector2 PreviousVelocity { get; private set; }
 
         public void Configure(SoftSeparationSettings value) => settings = value;
+
+        /// <summary>Scales the circle force down for a short time after a contact impulse, so the two are not counted twice.</summary>
+        public void Weaken()
+        {
+            if (settings != null)
+                weakenedUntil = Time.time + settings.WeakenSeconds;
+        }
 
         private void Awake()
         {
@@ -72,6 +80,8 @@ namespace MushroomSurvival
                 }
             }
 
+            if (Time.time < weakenedUntil)
+                force *= settings.WeakenScale;
             if (force.sqrMagnitude > settings.MaxForce * settings.MaxForce)
                 force = force.normalized * settings.MaxForce;
 

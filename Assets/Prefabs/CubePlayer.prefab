@@ -37,6 +37,7 @@ GameObject:
   - component: {fileID: 1592001175662904300}
   - component: {fileID: 1995087889510212558}
   - component: {fileID: 4125276593929797900}
+  - component: {fileID: 3850220199892277254}
   m_Layer: 0
   m_Name: CubePlayer
   m_TagString: Untagged
@@ -147,7 +148,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
   GlobalObjectIdHash: 4162534506
   InScenePlacedSourceGlobalObjectIdHash: 0
@@ -174,7 +175,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 305c380298cc3574ba022e08f4d169b4, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.OwnerNetworkTransform
   ShowTopMostFoldoutHeaderGroup: 1
   NetworkTransformExpanded: 0
@@ -247,7 +248,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f6c0be61502bb534f922ebb746851216, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.Components.NetworkRigidbody
   ShowTopMostFoldoutHeaderGroup: 1
   NetworkRigidbodyBaseExpanded: 0
@@ -264,7 +265,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 3f88f650d23bd4141a92bc5f1134a056, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.NetworkPlayerReadiness
   ShowTopMostFoldoutHeaderGroup: 1
 --- !u!114 &3310413163118715067
@@ -277,7 +278,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 418436872ad3e4949b533032a4954b84, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.PlayerMovementBlocker
   ShowTopMostFoldoutHeaderGroup: 1
 --- !u!114 &1678051912722194157
@@ -290,7 +291,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 3b1a4965d66e11a4d93510491cb70d76, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.RigidbodyMovement
   ShowTopMostFoldoutHeaderGroup: 1
   inputActions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
@@ -304,7 +305,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5f7e5785e21034e46812827f3cdd451c, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.PlayerPositionCorrection
   ShowTopMostFoldoutHeaderGroup: 1
 --- !u!114 &499203624867025220
@@ -317,7 +318,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 6d2b08145e16b81428fa20e0581df15e, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.WallContactResponse
 --- !u!114 &1509542063071240974
 MonoBehaviour:
@@ -329,7 +330,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 0141195be58f4df394e5db6ec595e2b1, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.SkillRangePreview
   ShowTopMostFoldoutHeaderGroup: 1
   skill: {fileID: 11400000, guid: 11760fd5b7414977acec9748a983a847, type: 2}
@@ -344,7 +345,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 1dd2bd42e529429d926dca9b328851de, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.EffectManager
   ShowTopMostFoldoutHeaderGroup: 1
 --- !u!114 &8161601901372437856
@@ -357,7 +358,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2d288b29322f4c2faa07262ba54d943d, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.MovementEffectSync
   ShowTopMostFoldoutHeaderGroup: 1
 --- !u!114 &6753241086196472041
@@ -370,7 +371,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 895f37dbe8114e13ab95388de21f3c02, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.SkillCaster
   ShowTopMostFoldoutHeaderGroup: 1
   runnerSkills:
@@ -390,7 +391,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 53827b679f5d494aa381dc6549042d01, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.SkillInput
   ShowTopMostFoldoutHeaderGroup: 1
   inputActions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
@@ -404,7 +405,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f626641d68e0458697df0267dbd7d1a3, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.EffectBroadcast
   ShowTopMostFoldoutHeaderGroup: 1
 --- !u!114 &3857541065616492817
@@ -417,7 +418,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fb48547fa48b44169474dab22bfe2b05, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.EffectIndicator
   material: {fileID: 2100000, guid: d087b4c11fe24eb5acaab3ea8a874702, type: 2}
   eggHitSound: {fileID: 8300000, guid: 95f3fa0f48fcd2747a8ed2f8de52afe7, type: 3}
@@ -431,7 +432,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 9f1debea77874d2692daf0f612a71043, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.CameraEffectManager
   ShowTopMostFoldoutHeaderGroup: 1
   cameraEffects:
@@ -446,7 +447,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e5044aa6c7394bf5a5858ca2c4f271a2, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.CharacterStateMachine
   ShowTopMostFoldoutHeaderGroup: 1
 --- !u!114 &4667652896856412067
@@ -459,7 +460,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 541d27659ed34a9c82f203b30f661ba3, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.CharacterAnimator
   animator: {fileID: 0}
 --- !u!114 &2056415714897541504
@@ -472,7 +473,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 576753732c1341a4b1a578a9e69051a5, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.CharacterVisibility
   definition: {fileID: 11400000, guid: cce989fec72c4cfe93a2ec353614094b, type: 2}
 --- !u!114 &4789426785264130979
@@ -485,7 +486,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 274c15383eaa57b4fa48a4155ec92bde, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.PlayerItemInventory
   ShowTopMostFoldoutHeaderGroup: 1
 --- !u!114 &258903623309377073
@@ -498,7 +499,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 583906fa8dfe6a547b3381ab2f45cc2d, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.ItemInput
   ShowTopMostFoldoutHeaderGroup: 1
   inputActions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
@@ -512,7 +513,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 1fae9fb5fcad0644eb2c55f519aaea0c, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.Test_eliminated
   ShowTopMostFoldoutHeaderGroup: 1
   inputActions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
@@ -526,7 +527,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 62d066eb2385cad4887f0185f5e23231, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.SeparationCircle
   radius: 0.4
   offset: {x: 0, y: 0}
@@ -540,7 +541,20 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 7efea28b9b8869c428233e6a7e4ec456, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.SoftSeparation
   ShowTopMostFoldoutHeaderGroup: 1
   settings: {fileID: 11400000, guid: b919814dcc1151647988d4b23b723303, type: 2}
+--- !u!114 &3850220199892277254
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7642104388839635564}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5a217822b46205743ace39d0f77a6817, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.ContactImpulseReceiver
+  ShowTopMostFoldoutHeaderGroup: 1
