@@ -15,6 +15,7 @@ namespace MushroomSurvival
         private WallContactResponse wallResponse;
         private MovementEffectSync effects;
         private SoftSeparation separation;
+        private ContactImpulseReceiver impulse;
         private CharacterStateMachine character;
         private InputAction moveAction;
 
@@ -28,6 +29,7 @@ namespace MushroomSurvival
             effects = GetComponent<MovementEffectSync>();
             character = GetComponent<CharacterStateMachine>();
             separation = GetComponent<SoftSeparation>();
+            impulse = GetComponent<ContactImpulseReceiver>();
         }
 
         public void Configure(InputActionAsset actions)
@@ -96,6 +98,11 @@ namespace MushroomSurvival
             // acceleration does not brake a push that is separating overlapping bodies.
             var pushed = separation != null ? separation.Velocity : Vector2.zero;
             var alreadyPushed = separation != null ? separation.PreviousVelocity : Vector2.zero;
+            if (impulse != null)
+            {
+                pushed += impulse.Velocity;
+                alreadyPushed += impulse.PreviousVelocity;
+            }
             if (effectState.Stunned || character?.IsEliminated == true ||
                 (!effectState.HasForcedMovement && character?.StopsMovement == true))
             {
