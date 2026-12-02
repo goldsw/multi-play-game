@@ -16,7 +16,7 @@ namespace MushroomSurvival.ClientUI
         [SerializeField] private ClientMenuController menu;
         [SerializeField] private MushroomSurvival.SessionManager sessionManager;
         [SerializeField] private NetworkManager networkManager;
-        [SerializeField] private MushroomSurvival.LobbyNetworkState lobbyNetworkState;
+        [SerializeField] private MushroomSurvival.SessionNetworkState lobbyNetworkState;
 
         private NetworkSceneManager observedSceneManager;
         private bool unloadingInGameScene;
@@ -36,7 +36,7 @@ namespace MushroomSurvival.ClientUI
             if (networkManager == null)
                 networkManager = FindFirstObjectByType<NetworkManager>();
             if (lobbyNetworkState == null)
-                lobbyNetworkState = FindFirstObjectByType<MushroomSurvival.LobbyNetworkState>();
+                lobbyNetworkState = FindFirstObjectByType<MushroomSurvival.SessionNetworkState>();
 
             if (menu == null || sessionManager == null)
             {
@@ -253,7 +253,7 @@ namespace MushroomSurvival.ClientUI
             }
 
             if (lobbyNetworkState == null)
-                lobbyNetworkState = FindFirstObjectByType<MushroomSurvival.LobbyNetworkState>();
+                lobbyNetworkState = FindFirstObjectByType<MushroomSurvival.SessionNetworkState>();
             if (networkManager == null || !networkManager.IsHost || networkManager.SceneManager == null)
                 return;
 

@@ -39,11 +39,6 @@ MonoBehaviour:
     description: 
     portrait: {fileID: 0}
     hasAssignedSkill: 1
-  - id: 4
-    displayName: "\uB2E4\uB78C\uC950"
-    description: ""
-    portrait: {fileID: 0}
-    hasAssignedSkill: 1
   cosmetics:
   - id: skin_forest
     kind: 0

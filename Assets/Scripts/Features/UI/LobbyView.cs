@@ -123,8 +123,10 @@ namespace MushroomSurvival
             for (int index = 0; index < characterButtons.Length; index++)
             {
                 var button = characterButtons[index];
-                button.gameObject.SetActive(canSelect);
-                button.interactable = index != selected;
+                // RunnerCharacter ID 4 (Squirrel) remains reserved for compatibility, but is no longer selectable.
+                bool availableCharacter = index < 4;
+                button.gameObject.SetActive(canSelect && availableCharacter);
+                button.interactable = availableCharacter && index != selected;
             }
         }
 

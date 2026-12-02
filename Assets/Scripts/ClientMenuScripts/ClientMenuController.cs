@@ -137,6 +137,16 @@ namespace MushroomSurvival.ClientUI
 
             profiles = new ClientProfileStore();
             profiles.Initialize(catalog);
+            if (!IsSelectableCharacter(catalog.FindCharacter(profiles.Profile.selectedCharacter)) && catalog.characters != null)
+            {
+                for (var i = 0; i < catalog.characters.Count; i++)
+                {
+                    var firstAvailable = catalog.characters[i];
+                    if (!IsSelectableCharacter(firstAvailable)) continue;
+                    profiles.SelectCharacter(firstAvailable.id);
+                    break;
+                }
+            }
             economy = new ClientEconomyService(catalog, profiles);
             AudioListener.volume = profiles.Profile.masterVolume;
             profiles.Changed += OnProfileChanged;
@@ -296,11 +306,12 @@ namespace MushroomSurvival.ClientUI
         {
             if (catalog.characters == null || slotIndex < 0 || slotIndex >= catalog.characters.Count) return;
             var entry = catalog.characters[slotIndex];
-            if (entry == null) return;
+            if (!IsSelectableCharacter(entry)) return;
             profiles.SelectCharacter(entry.id);
             CharacterSelectionChanged?.Invoke(entry.id);
             RefreshCharacter();
             RefreshVictoryPoses();
+            RefreshCosmetics();
         }
 
         // 현재 캐릭터에 장착할 보유 승리 포즈를 선택합니다.
@@ -733,7 +744,7 @@ namespace MushroomSurvival.ClientUI
         {
             if (catalog == null || profiles == null) return;
             var character = catalog.FindCharacter(profiles.Profile.selectedCharacter);
-            if (character == null) return;
+            if (!IsSelectableCharacter(character)) return;
             if (characterPresenter != null) characterPresenter.Present(catalog, profiles.Profile);
             if (characterDetails != null)
             {
@@ -744,12 +755,24 @@ namespace MushroomSurvival.ClientUI
             if (characterPortrait != null && character.portrait != null) characterPortrait.sprite = character.portrait;
             for (var i = 0; i < characterSlots.Length; i++)
             {
-                var definition = i < catalog.characters.Count ? catalog.characters[i] : null;
                 var slot = characterSlots[i];
-                if (slot == null || definition == null) continue;
+                if (slot == null) continue;
+                var definition = catalog.characters != null && i < catalog.characters.Count ? catalog.characters[i] : null;
+                var selectable = IsSelectableCharacter(definition);
+                if (slot.button != null)
+                {
+                    slot.button.gameObject.SetActive(selectable);
+                    slot.button.interactable = selectable && definition.id != character.id;
+                }
+                if (!selectable) continue;
                 if (slot.label != null) slot.label.text = definition.displayName + (definition.id == character.id ? " ✓" : string.Empty);
                 if (slot.portrait != null && definition.portrait != null) slot.portrait.sprite = definition.portrait;
             }
+        }
+
+        private static bool IsSelectableCharacter(ClientCharacterDefinition character)
+        {
+            return character != null && character.id != ClientCharacterId.Squirrel;
         }
 
         // 선택 캐릭터가 보유한 승리 포즈를 선택 목록에 표시합니다.

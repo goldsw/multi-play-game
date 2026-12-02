@@ -19,7 +19,7 @@ namespace MushroomSurvival
         private readonly List<ulong> eliminationOrder = new();
 
         private NetworkManager networkManager;
-        private LobbyNetworkState lobbyState;
+        private SessionNetworkState lobbyState;
         private MatchPlayerStateManager playerStateManager;
         private double fuseEndsAt;
         private ulong lastTaggerClientId;
@@ -31,7 +31,7 @@ namespace MushroomSurvival
         private void Awake()
         {
             networkManager = FindFirstObjectByType<NetworkManager>();
-            lobbyState = FindFirstObjectByType<LobbyNetworkState>();
+            lobbyState = FindFirstObjectByType<SessionNetworkState>();
             playerStateManager = GetComponent<MatchPlayerStateManager>();
         }
 
@@ -43,7 +43,7 @@ namespace MushroomSurvival
             if (networkManager == null)
                 networkManager = FindFirstObjectByType<NetworkManager>();
             if (lobbyState == null)
-                lobbyState = FindFirstObjectByType<LobbyNetworkState>();
+                lobbyState = FindFirstObjectByType<SessionNetworkState>();
             if (playerStateManager == null)
                 playerStateManager = GetComponent<MatchPlayerStateManager>();
 

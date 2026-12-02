@@ -134,11 +134,28 @@ namespace MushroomSurvival
                     quitAt = Time.realtimeSinceStartup + 30f;
                     _ = VerifyResultAsync();
                 }
+                if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-reel-shot") >= 0)
+                {
+                    gameObject.AddComponent<ReelShotProbe>().Initialize(network);
+                    quitAt = Time.realtimeSinceStartup + 90f;
+                }
                 if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-placed-box") >= 0)
                 {
                     gameObject.AddComponent<PlacedBoxSmokeProbe>().Initialize(network);
                     verifyingReturn = true; // the probe quits with 0 itself; reaching quitAt means it never finished
                     quitAt = Time.realtimeSinceStartup + 60f;
+                }
+                if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-soft-separation") >= 0)
+                {
+                    gameObject.AddComponent<SoftSeparationSmokeProbe>().Initialize(network);
+                    verifyingReturn = true; // the probe quits with 0 itself; reaching quitAt means it never finished
+                    quitAt = Time.realtimeSinceStartup + 90f;
+                }
+                if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-contact-impulse") >= 0)
+                {
+                    gameObject.AddComponent<ContactImpulseSmokeProbe>().Initialize(network);
+                    verifyingReturn = true; // the probe quits with 0 itself; reaching quitAt means it never finished
+                    quitAt = Time.realtimeSinceStartup + 90f;
                 }
                 if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-ingame-return") >= 0)
                 {

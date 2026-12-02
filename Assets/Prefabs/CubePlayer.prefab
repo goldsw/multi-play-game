@@ -37,6 +37,9 @@ GameObject:
   - component: {fileID: 7493201647834500012}
   - component: {fileID: 7493201647834500013}
   - component: {fileID: 1592001175662904300}
+  - component: {fileID: 1995087889510212558}
+  - component: {fileID: 4125276593929797900}
+  - component: {fileID: 3850220199892277254}
   m_Layer: 0
   m_Name: CubePlayer
   m_TagString: Untagged
@@ -544,3 +547,44 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.Test_eliminated
   ShowTopMostFoldoutHeaderGroup: 1
   inputActions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+--- !u!114 &1995087889510212558
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7642104388839635564}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 62d066eb2385cad4887f0185f5e23231, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.SeparationCircle
+  radius: 0.4
+  offset: {x: 0, y: 0}
+--- !u!114 &4125276593929797900
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7642104388839635564}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7efea28b9b8869c428233e6a7e4ec456, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.SoftSeparation
+  ShowTopMostFoldoutHeaderGroup: 1
+  settings: {fileID: 11400000, guid: b919814dcc1151647988d4b23b723303, type: 2}
+--- !u!114 &3850220199892277254
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7642104388839635564}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5a217822b46205743ace39d0f77a6817, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.ContactImpulseReceiver
+  ShowTopMostFoldoutHeaderGroup: 1

@@ -124,7 +124,7 @@ namespace MushroomSurvival.ClientUI.Editor
                 if (source.isLoaded) EditorSceneManager.CloseScene(source, true);
                 EditorUtility.DisplayDialog(
                     "Client UI Integration",
-                    "The TestScene menu UI is now in MultiplayerLobby and connected to SessionManager. The legacy LobbyView component is disabled; the LobbyComposition, NetworkManager, and LobbyNetworkState scripts were not changed.",
+                    "The TestScene menu UI is now in MultiplayerLobby and connected to SessionManager. The legacy LobbyView component is disabled; the LobbyComposition, NetworkManager, and SessionNetworkState scripts were not changed.",
                     "OK");
             }
             catch (System.Exception exception)
@@ -307,7 +307,7 @@ namespace MushroomSurvival.ClientUI.Editor
         private static void ConfigureSessionComposition(Scene lobby)
         {
             var networkManager = FindInScene<Unity.Netcode.NetworkManager>(lobby);
-            var networkState = FindInScene<MushroomSurvival.LobbyNetworkState>(lobby);
+            var networkState = FindInScene<MushroomSurvival.SessionNetworkState>(lobby);
             var sessionManager = FindInScene<MushroomSurvival.SessionManager>(lobby);
             var presenter = FindInScene<MushroomSurvival.LobbyPresenter>(lobby);
             var view = FindInScene<MushroomSurvival.LobbyView>(lobby);

@@ -12,7 +12,7 @@ namespace MushroomSurvival.ClientUI
     public sealed class ClientMenuSessionComposition : MonoBehaviour
     {
         [SerializeField] private NetworkManager networkManager;
-        [SerializeField] private LobbyNetworkState networkState;
+        [SerializeField] private SessionNetworkState networkState;
         [SerializeField] private SessionManager sessionManager;
         [SerializeField] private LobbyPresenter presenter;
         [SerializeField] private LobbyView view;
@@ -35,10 +35,20 @@ namespace MushroomSurvival.ClientUI
             if (connectionGate == null) connectionGate = gameObject.AddComponent<LobbyConnectionGate>();
             connectionGate.Initialize(networkManager, networkState, slots);
 
+            var resultStore = networkState.GetComponent<MatchResultStore>();
+            if (resultStore == null)
+            {
+                Debug.LogError("SessionNetworkState needs a MatchResultStore. Run Tools/Mushroom Survival/Create Multiplayer Lobby.", this);
+                enabled = false;
+                return;
+            }
+
             sessionManager.Initialize(
                 networkManager,
                 networkState,
                 new InGameSceneLoader(networkManager),
+                new ResultSceneLoader(networkManager),
+                resultStore,
                 new RelaySessionConnector(),
                 slots);
 
