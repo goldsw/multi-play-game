@@ -6,18 +6,12 @@ using UnityEngine.SceneManagement;
 
 namespace MushroomSurvival
 {
-    public sealed class NetworkPlayerSpawner : MonoBehaviour
+    public sealed class NetworkPlayerSpawner : MonoBehaviour, IMatchArena
     {
         [SerializeField] private NetworkObject playerPrefab;
         [SerializeField] private Transform[] spawnPoints;
-        private EffectObjectManager effectObjects;
-        private LobbyNetworkState lobby;
 
-        public void InitializeSkills(EffectObjectManager manager, LobbyNetworkState state)
-        {
-            effectObjects = manager;
-            lobby = state;
-        }
+        public MatchPlayerStateManager MatchState => GetComponent<MatchPlayerStateManager>();
 
         public void Configure(NetworkObject prefab, Transform[] positions)
         {
@@ -25,17 +19,25 @@ namespace MushroomSurvival
             spawnPoints = positions;
         }
 
-        public void SpawnPlayers(NetworkManager manager, IReadOnlyList<ulong> participants)
+        public void SpawnPlayers(NetworkManager manager, SessionNetworkState sessionState,
+            IReadOnlyList<ulong> participants)
         {
+            if (TryGetComponent<PlayerCollisionManager>(out var collisions))
+                collisions.Configure(manager, sessionState);
+            if (TryGetComponent<ContactImpulseManager>(out var impulses))
+                impulses.Configure(manager, sessionState);
+            var effectObjects = GetComponent<EffectObjectManager>();
             if (!manager.IsServer || participants.Count < LobbySettings.MinimumPlayersToStart ||
                 participants.Count > LobbySettings.PlayerCount)
                 throw new InvalidOperationException("The participant count is outside the lobby limits.");
             if (playerPrefab == null || spawnPoints == null || spawnPoints.Length < participants.Count)
                 throw new InvalidOperationException("The player prefab and a spawn point for each participant are required.");
+            if (gameObject.scene != SceneManager.GetActiveScene())
+                throw new InvalidOperationException("The InGame scene must be active before players spawn.");
 
             var spawned = new List<NetworkObject>();
             var availablePoints = new List<Transform>(spawnPoints);
-            var lobbySlots = lobby != null ? lobby.GetSlots() : Array.Empty<LobbySlotData>();
+            var lobbySlots = sessionState != null ? sessionState.GetSlots() : Array.Empty<LobbySlotData>();
             var itemWorld = GetComponent<ItemWorld>();
             try
             {
@@ -49,15 +51,14 @@ namespace MushroomSurvival
                     availablePoints.RemoveAt(pointIndex);
                     var player = Instantiate(playerPrefab, point.position, point.rotation);
                     spawned.Add(player);
-                    SceneManager.MoveGameObjectToScene(player.gameObject, gameObject.scene);
                     if (player.TryGetComponent<SkillCaster>(out var caster))
                     {
                         int lobbyIndex = Array.FindIndex(lobbySlots, entry => entry.Occupied && entry.ClientId == clientId);
                         int character = lobbyIndex >= 0 ? lobbySlots[lobbyIndex].CharacterId : LobbySettings.DefaultCharacterId;
-                        caster.Initialize(effectObjects, lobby, character);
+                        caster.Initialize(effectObjects, sessionState, character);
                     }
                     if (player.TryGetComponent<PlayerItemInventory>(out var inventory))
-                        inventory.Initialize(itemWorld, lobby);
+                        inventory.Initialize(itemWorld, sessionState);
                     player.SpawnAsPlayerObject(clientId, destroyWithScene: true);
                 }
             }

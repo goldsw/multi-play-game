@@ -127,11 +127,11 @@ namespace MushroomSurvival
         private bool Spawn(ItemWorldObject prefab, ItemWorldRole role, NetworkObject source,
             Vector3 position, Vector3 direction, Vector3 landing = default)
         {
-            if (prefab == null)
+            // Objects are only created while the match scene is active, so they are born in it (see EffectObjectManager).
+            if (prefab == null || gameObject.scene != SceneManager.GetActiveScene())
                 return false;
 
             var item = Instantiate(prefab, position, Quaternion.LookRotation(direction));
-            SceneManager.MoveGameObjectToScene(item.gameObject, gameObject.scene);
             item.Initialize(this, role, source, landing);
             active.Add(item);
             try

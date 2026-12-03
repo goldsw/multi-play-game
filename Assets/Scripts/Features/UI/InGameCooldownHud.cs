@@ -6,7 +6,7 @@ namespace MushroomSurvival
     public sealed class InGameCooldownHud : MonoBehaviour
     {
         private NetworkManager network;
-        private LobbyNetworkState lobby;
+        private SessionNetworkState sessionState;
         private GameObject canvas;
         private SkillCaster caster;
         private NetworkObject boundPlayer;
@@ -17,11 +17,11 @@ namespace MushroomSurvival
         public CooldownSlot SkillSlot { get; private set; }
         public CooldownSlot ItemSlot { get; private set; }
 
-        public void Configure(NetworkManager manager, LobbyNetworkState state)
+        public void Configure(NetworkManager manager, SessionNetworkState state)
         {
             network = manager;
-            lobby = state;
-            canvas = CooldownHudLayout.Create(transform, out var skill, out var item, out itemView);
+            sessionState = state;
+            canvas = CooldownHudLayout.Create(transform, RequestSkill, RequestItem, out var skill, out var item, out itemView);
             SkillSlot = skill;
             ItemSlot = item;
             canvas.SetActive(false);
@@ -30,7 +30,7 @@ namespace MushroomSurvival
         private void Update()
         {
             var player = network.LocalClient?.PlayerObject;
-            if (lobby.Status != SessionStatus.Playing || player == null || !player.IsSpawned)
+            if (sessionState.Status != SessionStatus.Playing || player == null || !player.IsSpawned)
             {
                 if (canvas.activeSelf)
                 {
@@ -69,6 +69,18 @@ namespace MushroomSurvival
 
             ItemSlot.Timer.Render(now);
             itemView.Render();
+        }
+
+        private void RequestSkill()
+        {
+            if (boundSkill != null && !SkillSlot.IsLocked)
+                caster.RequestCast();
+        }
+
+        private void RequestItem()
+        {
+            if (!ItemSlot.IsLocked)
+                itemView.RequestUse();
         }
 
         private void RenderSkillGauge(SkillDefinition skill, double now)

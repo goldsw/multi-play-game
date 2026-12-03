@@ -40,6 +40,7 @@ namespace MushroomSurvival.Editor
 
             ConfigureGameSpawns(lobby, game, playerPrefab);
             ConfigureGameCamera(game);
+            MultiplayerSceneSetup.ApplyAmbientLight(game);
             EditorSceneManager.SaveScene(game, ScenePath);
             if (!EditorBuildSettings.scenes.Any(scene => scene.path == ScenePath && scene.enabled))
             {
@@ -73,9 +74,6 @@ namespace MushroomSurvival.Editor
                     Object.DestroyImmediate(collider);
             }
 
-            var preview = lobby.GetRootGameObjects().SelectMany(item => item.GetComponentsInChildren<LobbyPreviewView>())
-                .Single();
-            preview.ConfigurePresentation(root);
             return root;
         }
 
@@ -106,6 +104,9 @@ namespace MushroomSurvival.Editor
             spawner.Configure(playerPrefab, points);
             SkillSceneSetup.ConfigureScene(game, root);
             ItemSceneSetup.ConfigureScene(game, root);
+            SceneControllerSetup.ConfigureInGame(root);
+            if (!root.TryGetComponent<ContactImpulseManager>(out _))
+                root.AddComponent<ContactImpulseManager>();
             if (!root.TryGetComponent<PlayerCollisionManager>(out _))
                 root.AddComponent<PlayerCollisionManager>();
 
@@ -119,9 +120,10 @@ namespace MushroomSurvival.Editor
 
         private static void ConfigureGameCamera(Scene game)
         {
-            if (FindRoot(game, "Main Camera") == null)
+            var cameraObject = FindRoot(game, "Main Camera");
+            if (cameraObject == null)
             {
-                var cameraObject = CreateRoot(game, "Main Camera");
+                cameraObject = CreateRoot(game, "Main Camera");
                 cameraObject.tag = "MainCamera";
                 var camera = cameraObject.AddComponent<Camera>();
                 camera.transform.position = new Vector3(0f, 16f, -10f);
@@ -130,6 +132,12 @@ namespace MushroomSurvival.Editor
                 camera.orthographicSize = 10f;
                 cameraObject.AddComponent<AudioListener>();
             }
+            if (!cameraObject.TryGetComponent<LocalPlayerCameraFollow>(out _))
+                cameraObject.AddComponent<LocalPlayerCameraFollow>();
+            if (!cameraObject.TryGetComponent<SpectatorMode>(out _))
+                cameraObject.AddComponent<SpectatorMode>();
+            if (!cameraObject.TryGetComponent<WinnerFocus>(out _))
+                cameraObject.AddComponent<WinnerFocus>();
 
             if (FindRoot(game, "Directional Light") == null)
             {

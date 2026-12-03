@@ -5,7 +5,6 @@ namespace MushroomSurvival
         Cat,
         Duck,
         Dog,
-        Rabbit,
-        Squirrel
+        Rabbit
     }
 }

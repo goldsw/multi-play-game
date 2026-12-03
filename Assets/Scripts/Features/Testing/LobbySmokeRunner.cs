@@ -18,6 +18,7 @@ namespace MushroomSurvival
         private bool verifyingReturn;
         private float deadline;
         private float quitAt;
+        private SessionRulesSmokeProbe rules;
 
         public static bool TryGetRole(out bool isHost, out bool useRelay, out string joinCode)
         {
@@ -45,6 +46,11 @@ namespace MushroomSurvival
         private async void Start()
         {
             deadline = Time.realtimeSinceStartup + 90f;
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-session-rules") >= 0)
+            {
+                rules = gameObject.AddComponent<SessionRulesSmokeProbe>();
+                rules.Initialize(session, network);
+            }
             try
             {
                 if (host)
@@ -108,7 +114,7 @@ namespace MushroomSurvival
             if (session == null)
                 return;
             if (!succeeded && host && session.State.Status == SessionStatus.Lobby &&
-                session.State.PlayerCount == expectedPlayers)
+                session.State.PlayerCount == expectedPlayers && (rules == null || rules.LobbyVerified))
                 session.StartMatch();
 
             if (!succeeded && session.State.Status == SessionStatus.Playing &&
@@ -122,6 +128,46 @@ namespace MushroomSurvival
                 Debug.Log($"MUSHROOM_SMOKE_PASSED players={expectedPlayers}; scene=InGame; phase=Playing; owner={network.LocalClientId}");
                 if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-move") >= 0)
                     gameObject.AddComponent<MovementSmokeProbe>().Initialize(network);
+                if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-spectator-cycle") >= 0)
+                {
+                    quitAt = Time.realtimeSinceStartup + 40f;
+                    gameObject.AddComponent<SpectatorCycleSmokeProbe>().Initialize(network);
+                }
+                if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-end-match") >= 0)
+                {
+                    gameObject.AddComponent<WinnerFocusSmokeProbe>().Initialize(network);
+                    verifyingReturn = true;
+                    quitAt = Time.realtimeSinceStartup + 30f;
+                    _ = VerifyResultAsync();
+                }
+                if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-reel-shot") >= 0)
+                {
+                    gameObject.AddComponent<ReelShotProbe>().Initialize(network);
+                    quitAt = Time.realtimeSinceStartup + 90f;
+                }
+                if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-placed-box") >= 0)
+                {
+                    gameObject.AddComponent<PlacedBoxSmokeProbe>().Initialize(network);
+                    verifyingReturn = true; // the probe quits with 0 itself; reaching quitAt means it never finished
+                    quitAt = Time.realtimeSinceStartup + 60f;
+                }
+                if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-soft-separation") >= 0)
+                {
+                    gameObject.AddComponent<SoftSeparationSmokeProbe>().Initialize(network);
+                    verifyingReturn = true; // the probe quits with 0 itself; reaching quitAt means it never finished
+                    quitAt = Time.realtimeSinceStartup + 90f;
+                }
+                if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-contact-impulse") >= 0)
+                {
+                    gameObject.AddComponent<ContactImpulseSmokeProbe>().Initialize(network);
+                    verifyingReturn = true; // the probe quits with 0 itself; reaching quitAt means it never finished
+                    quitAt = Time.realtimeSinceStartup + 90f;
+                }
+                if (rules != null)
+                {
+                    verifyingReturn = true; // the probe quits with 0 itself; reaching quitAt means it never finished
+                    quitAt = Time.realtimeSinceStartup + 150f;
+                }
                 if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-ingame-return") >= 0)
                 {
                     verifyingReturn = true;
@@ -139,6 +185,44 @@ namespace MushroomSurvival
             {
                 Debug.LogError("MUSHROOM_SMOKE_FAILED phase=" + session.State.Status +
                     " count=" + session.State.PlayerCount + " message=" + session.State.Message);
+                Application.Quit(1);
+            }
+        }
+
+        private async Task VerifyResultAsync()
+        {
+            try
+            {
+                if (network.IsServer)
+                {
+                    await Task.Delay(1000);
+                    if (!FindFirstObjectByType<MatchPlayerStateManager>().EndMatchByExplosion())
+                        throw new InvalidOperationException("EndMatchByExplosion was rejected.");
+                }
+                var store = FindFirstObjectByType<MatchResultStore>();
+                float until = Time.realtimeSinceStartup + 20f;
+                while (Time.realtimeSinceStartup < until)
+                {
+                    var result = SceneManager.GetSceneByName(ResultSceneLoader.SceneName);
+                    if (result.isLoaded && !SceneManager.GetSceneByName(InGameSceneLoader.SceneName).isLoaded &&
+                        store.IsReady && store.Entries.Count == expectedPlayers)
+                    {
+                        Debug.Log($"MUSHROOM_RESULT_PASSED peer={network.LocalClientId}; status={session.State.Status}; " +
+                            "entries=" + string.Join(",", System.Linq.Enumerable.Select(store.Entries,
+                                entry => $"{entry.ClientId}/{entry.CharacterId}/{entry.Rank}")));
+                        await Task.Delay(1000); // let WinnerFocusSmokeProbe report first
+                        if (network.IsServer)
+                            await Task.Delay(6000); // keep the host up until clients have verified too
+                        Application.Quit(0);
+                        return;
+                    }
+                    await Task.Yield();
+                }
+                throw new InvalidOperationException("Result scene or data did not arrive.");
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError("MUSHROOM_SMOKE_FAILED " + exception.Message);
                 Application.Quit(1);
             }
         }

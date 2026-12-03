@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Unity.Netcode;
@@ -8,10 +9,16 @@ namespace MushroomSurvival
 {
     public sealed class SessionManager : MonoBehaviour
     {
+        [SerializeField, Min(0f), Tooltip("Seconds the winner is shown in the match scene before the Result scene loads.")]
+        private float winnerCelebrationSeconds = 3f;
+
         private NetworkManager networkManager;
-        private LobbyNetworkState networkState;
-        private NetworkPlayerSpawner playerSpawner;
-        private InGameSceneLoader sceneLoader;
+        private SessionNetworkState networkState;
+        private IMatchArena arena;
+        private IMatchSceneLoader sceneLoader;
+        private IResultSceneLoader resultLoader;
+        private MatchResultStore matchResults;
+        private MatchPlayerStateManager matchState;
         private ISessionConnector connector;
         private SlotManager slotManager;
         private bool busy;
@@ -20,20 +27,26 @@ namespace MushroomSurvival
         private ulong[] matchParticipants = Array.Empty<ulong>();
         private float startDeadline;
         private bool inGameLoaded;
+        private IReadOnlyList<MatchResultEntry> pendingResults;
+        private double pendingResultAt;
 
         public SessionData State { get; private set; } = new(SessionStatus.Offline);
         public event Action<SessionData> StateChanged;
 
         public void Initialize(
             NetworkManager network,
-            LobbyNetworkState state,
-            InGameSceneLoader loader,
+            SessionNetworkState state,
+            IMatchSceneLoader loader,
+            IResultSceneLoader resultSceneLoader,
+            MatchResultStore resultStore,
             ISessionConnector sessionConnector,
             SlotManager slots)
         {
             networkManager = network;
             networkState = state;
             sceneLoader = loader;
+            resultLoader = resultSceneLoader;
+            matchResults = resultStore;
             connector = sessionConnector;
             slotManager = slots;
             sceneLoader.LoadCompleted += OnInGameLoaded;
@@ -156,17 +169,8 @@ namespace MushroomSurvival
             startDeadline = Time.realtimeSinceStartup + 15f;
             try
             {
-                var scene = sceneLoader.LoadedScene;
-                if (!scene.IsValid() || !scene.isLoaded)
-                    throw new InvalidOperationException("The InGame scene is unavailable.");
-                playerSpawner = scene.GetRootGameObjects()
-                    .SelectMany(root => root.GetComponentsInChildren<NetworkPlayerSpawner>())
-                    .SingleOrDefault();
-                if (playerSpawner == null)
-                    throw new InvalidOperationException("The InGame scene has no player spawner.");
-                playerSpawner.GetComponent<PlayerCollisionManager>()?.Configure(networkManager, networkState);
-                playerSpawner.InitializeSkills(playerSpawner.GetComponent<EffectObjectManager>(), networkState);
-                playerSpawner.SpawnPlayers(networkManager, matchParticipants);
+                arena = sceneLoader.FindArena();
+                arena.SpawnPlayers(networkManager, networkState, matchParticipants);
             }
             catch (Exception exception)
             {
@@ -178,6 +182,12 @@ namespace MushroomSurvival
         {
             if (busy || networkManager == null || !networkManager.IsHost || !networkState.IsSpawned)
                 return;
+            if (pendingResults != null)
+            {
+                if (networkManager.ServerTime.Time >= pendingResultAt)
+                    ShowResult(pendingResults);
+                return;
+            }
             if (networkState.Status == SessionStatus.LoadingInGame)
             {
                 if (inGameLoaded)
@@ -188,14 +198,54 @@ namespace MushroomSurvival
             }
             if (networkState.Status != SessionStatus.Starting)
                 return;
-            if (playerSpawner != null && playerSpawner.AllPlayersReady(networkManager, matchParticipants))
+            if (arena != null && arena.AllPlayersReady(networkManager, matchParticipants))
             {
-                playerSpawner.GetComponent<MatchItems>()?.Begin(networkState);
-                playerSpawner.GetComponent<MatchPlayerStateManager>()?.Begin(networkManager, matchParticipants);
+                matchResults.Clear();
+                networkState.PublishWinner(default);
+                pendingResults = null;
+                matchState = arena.MatchState;
+                if (matchState != null)
+                {
+                    matchState.Begin(networkManager, matchParticipants, networkState);
+                    matchState.MatchEnded += OnMatchEnded;
+                }
                 networkState.PublishStatus(SessionStatus.Playing);
             }
             else if (Time.realtimeSinceStartup >= startDeadline)
                 FailSession("Player spawning timed out.");
+        }
+
+        // Host: announce the winner (Rank 1) to every peer, then move all of them to the Result scene
+        // once the celebration time (host clock) has passed.
+        private void OnMatchEnded(IReadOnlyList<MatchResultEntry> results)
+        {
+            if (busy || !networkManager.IsHost || networkState.Status != SessionStatus.Playing || pendingResults != null)
+                return;
+            var winner = results.FirstOrDefault(entry => entry.Rank == 1);
+            if (winnerCelebrationSeconds <= 0f || !results.Any(entry => entry.Rank == 1))
+            {
+                ShowResult(results);
+                return;
+            }
+            pendingResults = results;
+            pendingResultAt = networkManager.ServerTime.Time + winnerCelebrationSeconds;
+            networkState.PublishWinner(new WinnerAnnouncement(winner.ClientId, pendingResultAt));
+        }
+
+        private void ShowResult(IReadOnlyList<MatchResultEntry> results)
+        {
+            pendingResults = null;
+            matchResults.Publish(results);
+            networkState.PublishStatus(SessionStatus.Result);
+            if (!resultLoader.TryLoad(out var error))
+                FailSession(error);
+        }
+
+        private void DetachMatchState()
+        {
+            if (matchState != null)
+                matchState.MatchEnded -= OnMatchEnded;
+            matchState = null;
         }
 
         private void OnClientConnected(ulong clientId)
@@ -211,7 +261,7 @@ namespace MushroomSurvival
                         networkManager.DisconnectClient(clientId);
                         return;
                     }
-                    var slot = slotManager.InitSlot(index, clientId, index);
+                    var slot = slotManager.InitSlot(index, clientId, slotManager.PickFreeCharacter(index, clientId));
                     if (networkState.IsSpawned)
                         networkState.PublishSlot(index, slot);
                 }
@@ -231,13 +281,19 @@ namespace MushroomSurvival
                 return;
             }
             int index = slotManager.ReleaseSlot(clientId);
-            if (networkState.Status == SessionStatus.LoadingInGame ||
-                networkState.Status == SessionStatus.Starting || networkState.Status == SessionStatus.Playing)
+            // While the host is tearing the session down there is nothing left to update.
+            if (busy || networkManager.ShutdownInProgress)
+                return;
+            if (networkState.Status == SessionStatus.LoadingInGame || networkState.Status == SessionStatus.Starting)
             {
                 if (Array.IndexOf(matchParticipants, clientId) >= 0)
-                    FailSession("A player left. The session has ended.");
+                    FailSession("A player left before the match began. The session has ended.");
+                return;
             }
-            else if (networkState.IsSpawned && index >= 0)
+            // A running match goes on without the player.
+            if (networkState.Status == SessionStatus.Playing && matchState != null)
+                matchState.Withdraw(clientId);
+            if (networkState.IsSpawned && index >= 0)
                 networkState.PublishSlot(index, default);
         }
 
@@ -262,11 +318,16 @@ namespace MushroomSurvival
                     networkManager.Shutdown();
                 while (!destroyed && networkManager != null && networkManager.ShutdownInProgress)
                     await Task.Yield();
+                DetachMatchState();
                 if (!destroyed)
+                {
+                    await resultLoader.UnloadAsync();
                     await sceneLoader.UnloadAsync();
+                }
                 joinCode = "";
                 matchParticipants = Array.Empty<ulong>();
-                playerSpawner = null;
+                pendingResults = null;
+                arena = null;
                 inGameLoaded = false;
                 slotManager.Clear();
             }
@@ -294,6 +355,8 @@ namespace MushroomSurvival
         private void OnDestroy()
         {
             destroyed = true;
+            DetachMatchState();
+            resultLoader?.Dispose();
             if (networkState != null)
                 networkState.Changed -= RefreshState;
             if (sceneLoader != null)
