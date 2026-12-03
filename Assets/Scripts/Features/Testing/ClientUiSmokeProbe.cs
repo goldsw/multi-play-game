@@ -13,7 +13,7 @@ using UnityEngine.UI;
 namespace MushroomSurvival
 {
     /// <summary>
-    /// --smoke-client-ui &lt;dir&gt;: checks the client menu in the lobby and saves game view screenshots.
+    /// --smoke-client-ui &lt;dir&gt; (rendering mode only): checks the client menu in the lobby and saves game view screenshots.
     /// With the 4 peer smoke roles the match is not started: every peer checks the host mark, its own mark and the
     /// floor line, and the host also walks through skins, the shop and the victory motions. Give every peer its own
     /// --wallet-profile, and use a fresh one: the walk through expects the starting balance. Without a smoke role it
