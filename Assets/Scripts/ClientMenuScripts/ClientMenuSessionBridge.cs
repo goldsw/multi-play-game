@@ -50,7 +50,7 @@ namespace MushroomSurvival.ClientUI
             menu.MatchStartRequested += OnMatchStartRequested;
             menu.CharacterSelectionChanged += OnCharacterSelectionChanged;
             sessionManager.StateChanged += OnSessionStateChanged;
-            MushroomSurvival.MushroomMatchResultSignal.Received += OnMatchResult;
+            // OnMatchResult is left unconnected: the match ends only through MatchPlayerStateManager and SessionManager.
             OnSessionStateChanged(sessionManager.State);
         }
 
@@ -336,7 +336,6 @@ namespace MushroomSurvival.ClientUI
             }
             if (sessionManager != null)
                 sessionManager.StateChanged -= OnSessionStateChanged;
-            MushroomSurvival.MushroomMatchResultSignal.Received -= OnMatchResult;
             if (observedSceneManager != null)
                 observedSceneManager.OnSceneEvent -= OnNetworkSceneEvent;
             observedSceneManager = null;

@@ -128,6 +128,19 @@ namespace MushroomSurvival
                 succeeded = true;
                 quitAt = Time.realtimeSinceStartup + 8f;
                 Debug.Log($"MUSHROOM_SMOKE_PASSED players={expectedPlayers}; scene=InGame; phase=Playing; owner={network.LocalClientId}");
+                if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-fuse-match") >= 0)
+                {
+                    gameObject.AddComponent<FuseMatchSmokeProbe>().Initialize(network);
+                    verifyingReturn = true; // the probe quits with 0 itself; reaching quitAt means it never finished
+                    quitAt = Time.realtimeSinceStartup + 100f;
+                }
+                else if (network.IsServer)
+                {
+                    // Explosions at their own time would break the other scenarios.
+                    var fuse = FindFirstObjectByType<MushroomMatchRoundController>();
+                    if (fuse != null)
+                        fuse.enabled = false;
+                }
                 if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-move") >= 0)
                     gameObject.AddComponent<MovementSmokeProbe>().Initialize(network);
                 if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-spectator-cycle") >= 0)

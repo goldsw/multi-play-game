@@ -109,6 +109,9 @@ namespace MushroomSurvival.Editor
                 root.AddComponent<ContactImpulseManager>();
             if (!root.TryGetComponent<PlayerCollisionManager>(out _))
                 root.AddComponent<PlayerCollisionManager>();
+            if (!root.TryGetComponent<MushroomMatchRoundController>(out _))
+                root.AddComponent<MushroomMatchRoundController>().Configure(
+                    AssetDatabase.LoadAssetAtPath<MovementEffectDefinition>("Assets/Resources/test_Items/AppleStun.asset"));
 
             if (oldSpawner != null)
             {
