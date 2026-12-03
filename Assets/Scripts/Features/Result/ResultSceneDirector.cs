@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -14,7 +15,11 @@ namespace MushroomSurvival
         [SerializeField] private GameObject placeholderModel;
 
         private readonly List<GameObject> spawned = new();
+        private readonly List<(MatchResultEntry Entry, Transform Model)> placements = new();
         private MatchResultStore store;
+
+        // The models currently on the podium, with the result entry each one stands for.
+        public IReadOnlyList<(MatchResultEntry Entry, Transform Model)> Placements => placements;
 
         private void Start()
         {
@@ -73,6 +78,7 @@ namespace MushroomSurvival
             var model = Instantiate(prefab, slot.position, slot.rotation, slot);
             model.name = $"Rank{entry.Rank}_Character{entry.CharacterId}";
             spawned.Add(model);
+            placements.Add((entry, model.transform));
 
             var clip = ResolveClip(entry.Rank, definition);
             if (!model.AddComponent<ResultMotionPlayer>().Play(clip))
@@ -104,6 +110,7 @@ namespace MushroomSurvival
                 if (model != null)
                     Destroy(model);
             spawned.Clear();
+            placements.Clear();
         }
     }
 }
