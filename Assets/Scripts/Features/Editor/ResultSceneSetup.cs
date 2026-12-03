@@ -44,6 +44,8 @@ namespace MushroomSurvival.Editor
                 lightObject.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
             }
 
+            ResultPresentationSetup.Configure(scene, root);
+
             MultiplayerSceneSetup.ApplyAmbientLight(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
             if (!EditorBuildSettings.scenes.Any(item => item.path == ScenePath && item.enabled))

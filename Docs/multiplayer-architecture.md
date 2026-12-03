@@ -85,6 +85,8 @@ Assets/
 - NetworkObject 는 경기 씬이 활성일 때 바로 생성함. 생성 뒤 `MoveGameObjectToScene` 으로 옮기면 NGO 가 씬 이동을 복제하고, 이미 Despawn 한 클라이언트에서 예외가 남.
 - 활성 씬의 RenderSettings 가 적용되므로 `InGame`·`Result` 의 조명 설정은 로비와 같게 유지함.
 - `SessionManager` 는 `IMatchSceneLoader`·`IResultSceneLoader`·`IMatchArena`(Managers)만 알고, 구현은 Features 에 둠. 세션 계층은 UI 를 참조하지 않음.
+- 결과 씬은 경기 씬이 언로드된 뒤 `ResultCameraIntro` 가 바닥에서 단상으로 카메라를 옮기고, 끝나면 `ResultRankLabels` 가 순위 라벨을 표시함. 순서는 `ResultSceneController` 가 정함.
+- 순위 보상 코인은 `ResultRewardTable` 값을 각 피어의 `ResultCoinPayout` 이 자기 `PlayerWallet` 에 지급함. `ResultRewardLedger` 가 `MatchResultStore.ResultId` 로 같은 결과의 중복 지급을 막음.
 
 ## 목표 런타임 흐름
 

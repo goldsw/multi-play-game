@@ -14,7 +14,16 @@ namespace MushroomSurvival
         public DirectSessionConnector(NetworkManager manager)
         {
             network = manager;
-            network.GetComponent<UnityTransport>().SetConnectionData("127.0.0.1", 17777);
+            network.GetComponent<UnityTransport>().SetConnectionData("127.0.0.1", Port());
+        }
+
+        // --smoke-port <n> lets parallel test runs on one machine use different ports.
+        private static ushort Port()
+        {
+            var arguments = Environment.GetCommandLineArgs();
+            int at = Array.IndexOf(arguments, "--smoke-port");
+            return at >= 0 && at + 1 < arguments.Length && ushort.TryParse(arguments[at + 1], out var port)
+                ? port : (ushort)17777;
         }
 
         public Task<string> CreateAsync()
