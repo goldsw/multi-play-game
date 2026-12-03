@@ -4,6 +4,7 @@ using Unity.Netcode;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
 
 namespace MushroomSurvival.Editor
 {
@@ -19,23 +20,24 @@ namespace MushroomSurvival.Editor
             if (bootstrap == null)
                 throw new System.InvalidOperationException("LobbyBootstrap was not found in the lobby scene.");
             var composition = bootstrap.gameObject;
-            // Drops components of removed scripts, such as the former LobbyPresenter.
+            // Drops components of removed scripts, such as the former LobbyPresenter and LobbyView.
             GameObjectUtility.RemoveMonoBehavioursWithMissingScript(composition);
+            // The former lobby canvas; the client menu is the only lobby UI.
+            var legacyCanvas = composition.transform.Find("Lobby Canvas");
+            if (legacyCanvas != null)
+                Object.DestroyImmediate(legacyCanvas.gameObject);
 
-            var view = composition.GetComponent<LobbyView>();
             var preview = composition.GetComponent<LobbyPreviewView>();
             var presentation = lobby.GetRootGameObjects().FirstOrDefault(root => root.name == "LobbyPresentation");
-            var canvas = composition.transform.Find("Lobby Canvas");
             var network = FindInScene<NetworkManager>(lobby);
             var state = FindInScene<SessionNetworkState>(lobby);
             var manager = FindInScene<SessionManager>(lobby);
-            if (view == null || preview == null || presentation == null || canvas == null ||
-                network == null || state == null || manager == null)
+            if (preview == null || presentation == null || network == null || state == null || manager == null)
                 throw new System.InvalidOperationException("An existing lobby reference is missing from the lobby scene.");
 
             if (!composition.TryGetComponent<LobbySceneController>(out var controller))
                 controller = composition.AddComponent<LobbySceneController>();
-            controller.Configure(view, preview, presentation, canvas.gameObject, FindInScene<ClientMenuController>(lobby));
+            controller.Configure(preview, presentation, FindInScene<ClientMenuController>(lobby));
             bootstrap.Configure(network, state, manager, controller);
             EditorUtility.SetDirty(controller);
             EditorUtility.SetDirty(bootstrap);

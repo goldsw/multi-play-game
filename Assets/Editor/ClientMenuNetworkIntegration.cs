@@ -108,14 +108,7 @@ namespace MushroomSurvival.ClientUI.Editor
 
                 EnsureSettingsQuitButton(lobby);
                 MushroomSurvival.Editor.SceneControllerSetup.ConfigureLobby(lobby);
-
-                var legacyView = FindInScene<MushroomSurvival.LobbyView>(lobby);
-                if (legacyView != null && legacyView.enabled)
-                {
-                    Undo.RecordObject(legacyView, "Hide Legacy Lobby GUI");
-                    legacyView.enabled = false;
-                    EditorUtility.SetDirty(legacyView);
-                }
+                ClientLobbyLayoutSetup.Apply(lobby);
 
                 EditorSceneManager.SetActiveScene(lobby);
                 EditorSceneManager.MarkSceneDirty(lobby);
@@ -125,7 +118,7 @@ namespace MushroomSurvival.ClientUI.Editor
                 if (source.isLoaded) EditorSceneManager.CloseScene(source, true);
                 EditorUtility.DisplayDialog(
                     "Client UI Integration",
-                    "The TestScene menu UI is now in MultiplayerLobby, connected to SessionManager and shown or hidden by LobbySceneController. The legacy LobbyView component is disabled.",
+                    "The TestScene menu UI is now in MultiplayerLobby, connected to SessionManager and shown or hidden by LobbySceneController.",
                     "OK");
             }
             catch (System.Exception exception)
@@ -159,14 +152,7 @@ namespace MushroomSurvival.ClientUI.Editor
                 ConfigureBridge(menu, lobby);
                 ConfigureRoomFlow(menu, lobby);
                 ConfigureSessionComposition(lobby);
-
-                var legacyView = FindInScene<MushroomSurvival.LobbyView>(lobby);
-                if (legacyView != null && legacyView.enabled)
-                {
-                    Undo.RecordObject(legacyView, "Disable Legacy Lobby View");
-                    legacyView.enabled = false;
-                    EditorUtility.SetDirty(legacyView);
-                }
+                ClientLobbyLayoutSetup.Apply(lobby);
 
                 EditorSceneManager.SetActiveScene(lobby);
                 EditorSceneManager.MarkSceneDirty(lobby);
@@ -175,7 +161,7 @@ namespace MushroomSurvival.ClientUI.Editor
 
                 EditorUtility.DisplayDialog(
                     "Client UI Connection",
-                    "The lobby menu now creates or joins rooms, shows chat/leave controls after connection, shows the host marker, and starts matches with one or more players. The existing lobby/network scripts were left unchanged.",
+                    "The lobby menu now joins rooms, shows chat/leave controls after connection and starts matches. The app opens its own room on start.",
                     "OK");
             }
             catch (System.Exception exception)
@@ -193,7 +179,6 @@ namespace MushroomSurvival.ClientUI.Editor
             var leaveRoot = FindNamedObject(lobby, "Button_Leave");
             var messageRoot = FindNamedObject(lobby, "Button_Message");
             var createStartLabel = FindNamedObject(lobby, "Label_Start")?.GetComponent<Text>();
-            var hostIndicator = EnsureHostIndicator(lobby);
 
             if (inputRoot == null || joinRoot == null || createStartRoot == null || leaveRoot == null || messageRoot == null || createStartLabel == null)
                 throw new System.InvalidOperationException("A required room control was not found in the scene-authored menu.");
@@ -202,28 +187,19 @@ namespace MushroomSurvival.ClientUI.Editor
             serialized.FindProperty("menuCanvasRoot").objectReferenceValue = FindNamedObject(lobby, "LocalMenuCanvas");
             serialized.FindProperty("roomCodeEntryRoot").objectReferenceValue = inputRoot;
             serialized.FindProperty("roomJoinButtonRoot").objectReferenceValue = joinRoot;
-            serialized.FindProperty("roomCreateStartButtonRoot").objectReferenceValue = createStartRoot;
-            serialized.FindProperty("roomCreateStartButtonLabel").objectReferenceValue = createStartLabel;
+            serialized.FindProperty("startButtonRoot").objectReferenceValue = createStartRoot;
+            serialized.FindProperty("startButtonLabel").objectReferenceValue = createStartLabel;
             serialized.FindProperty("roomLeaveButtonRoot").objectReferenceValue = leaveRoot;
             serialized.FindProperty("roomMessageButtonRoot").objectReferenceValue = messageRoot;
-            serialized.FindProperty("roomHostIndicatorLabel").objectReferenceValue = hostIndicator;
             serialized.ApplyModifiedPropertiesWithoutUndo();
 
-            SetAction(createStartRoot, ClientMenuActionType.CreateRoomPreview);
-            createStartLabel.text = "방 만들기";
+            SetAction(createStartRoot, ClientMenuActionType.StartMatch);
+            createStartLabel.text = "시작";
             SetObjectActive(inputRoot, true);
             SetObjectActive(joinRoot, true);
-            SetObjectActive(createStartRoot, true);
-            var createStartButton = createStartRoot.GetComponent<Button>();
-            if (createStartButton != null)
-            {
-                Undo.RecordObject(createStartButton, "Enable Room Action Button");
-                createStartButton.interactable = true;
-                EditorUtility.SetDirty(createStartButton);
-            }
+            SetObjectActive(createStartRoot, false);
             SetObjectActive(leaveRoot, false);
             SetObjectActive(messageRoot, false);
-            SetObjectActive(hostIndicator.gameObject, false);
 
             var roomCodeText = FindNamedObject(lobby, "Text_RoomNumber");
             SetObjectActive(roomCodeText, false);
@@ -272,39 +248,6 @@ namespace MushroomSurvival.ClientUI.Editor
             EditorUtility.SetDirty(button);
         }
 
-        private static Text EnsureHostIndicator(Scene lobby)
-        {
-            var avatar = FindNamedObject(lobby, "Avatar_LocalPlayer");
-            if (avatar == null) throw new System.InvalidOperationException("Avatar_LocalPlayer was not found.");
-
-            var marker = avatar.transform.Find("RoomHostIndicator");
-            var markerObject = marker != null ? marker.gameObject : null;
-            if (markerObject == null)
-            {
-                markerObject = new GameObject("RoomHostIndicator", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
-                Undo.RegisterCreatedObjectUndo(markerObject, "Create Room Host Indicator");
-                markerObject.transform.SetParent(avatar.transform, false);
-                var rect = markerObject.GetComponent<RectTransform>();
-                rect.anchorMin = new Vector2(0.5f, 1f);
-                rect.anchorMax = new Vector2(0.5f, 1f);
-                rect.pivot = new Vector2(0.5f, 0f);
-                rect.anchoredPosition = new Vector2(0f, 8f);
-                rect.sizeDelta = new Vector2(128f, 32f);
-            }
-
-            var label = markerObject.GetComponent<Text>();
-            if (label == null) label = Undo.AddComponent<Text>(markerObject);
-            label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            label.fontSize = 22;
-            label.fontStyle = FontStyle.Bold;
-            label.alignment = TextAnchor.MiddleCenter;
-            label.color = new Color(0.34f, 0.20f, 0.04f, 1f);
-            label.raycastTarget = false;
-            label.text = "방장";
-            EditorUtility.SetDirty(label);
-            return label;
-        }
-
         private static void ConfigureSessionComposition(Scene lobby)
         {
             // Adds the lobby scene controller if needed and points the bootstrap at the existing services.
@@ -321,7 +264,7 @@ namespace MushroomSurvival.ClientUI.Editor
             var openRoomOnStart = serializedBootstrap.FindProperty("openRoomOnStart");
             if (openRoomOnStart == null)
                 throw new System.InvalidOperationException("LobbyBootstrap is missing its openRoomOnStart setting.");
-            openRoomOnStart.boolValue = false;
+            openRoomOnStart.boolValue = true;
             serializedBootstrap.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(bootstrap);
 

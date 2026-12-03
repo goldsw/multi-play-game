@@ -96,7 +96,7 @@ public sealed class ClientStateDebugWindow : EditorWindow
         }
 
         scroll = EditorGUILayout.BeginScrollView(scroll);
-        DrawProfile(profile);
+        DrawProfile(catalog, profile);
         DrawCharacters(catalog, profile);
         DrawCosmetics(catalog, profile);
         DrawGameplayItems(catalog);
@@ -145,12 +145,6 @@ public sealed class ClientStateDebugWindow : EditorWindow
                 switch (row[0])
                 {
                     case "profile": readProfileValue.Invoke(null, new object[] { result, row }); break;
-                    case "owned":
-                        if (row.Count > 1 && !string.IsNullOrEmpty(row[1])) result.ownedCosmeticIds.Add(row[1]);
-                        break;
-                    case "claimed":
-                        if (row.Count > 1 && !string.IsNullOrEmpty(row[1])) result.claimedMatchIds.Add(row[1]);
-                        break;
                     case "loadout": readLoadout.Invoke(null, new object[] { result, row }); break;
                 }
             }
@@ -163,7 +157,7 @@ public sealed class ClientStateDebugWindow : EditorWindow
         }
     }
 
-    private static void DrawProfile(ClientProfile profile)
+    private static void DrawProfile(ClientMenuCatalog catalog, ClientProfile profile)
     {
         EditorGUILayout.LabelField("프로필", EditorStyles.boldLabel);
         if (profile == null)
@@ -173,9 +167,9 @@ public sealed class ClientStateDebugWindow : EditorWindow
         }
 
         EditorGUILayout.LabelField("선택 캐릭터", profile.selectedCharacter.ToString());
-        EditorGUILayout.LabelField("보유 재화", profile.softCurrency.ToString("N0") + " 잎");
-        EditorGUILayout.LabelField("보유 코스메틱 수", SafeCount(profile.ownedCosmeticIds).ToString());
-        EditorGUILayout.LabelField("수령 기록 경기 수", SafeCount(profile.claimedMatchIds).ToString());
+        EditorGUILayout.LabelField("보유 재화", MushroomSurvival.PlayerWallet.Balance.ToString("N0") + " 잎");
+        EditorGUILayout.LabelField("보유 코스메틱 수", SafeCount(catalog.cosmetics.FindAll(item =>
+            item != null && (item.price <= 0 || MushroomSurvival.PlayerWallet.Owns(item.id)))).ToString());
         EditorGUILayout.LabelField("음량", $"전체 {profile.masterVolume:P0} · 배경 {profile.musicVolume:P0} · 효과 {profile.effectsVolume:P0}");
         EditorGUILayout.Space(8f);
     }
@@ -217,8 +211,7 @@ public sealed class ClientStateDebugWindow : EditorWindow
         foreach (var cosmetic in catalog.cosmetics)
         {
             if (cosmetic == null) continue;
-            var owned = cosmetic.price <= 0 ||
-                        (profile != null && profile.ownedCosmeticIds != null && profile.ownedCosmeticIds.Contains(cosmetic.id));
+            var owned = cosmetic.price <= 0 || MushroomSurvival.PlayerWallet.Owns(cosmetic.id);
             var matchesSelected = profile != null && (cosmetic.character == ClientCharacterId.Any || cosmetic.character == profile.selectedCharacter);
             var status = owned ? "보유" : "미보유";
             if (owned && matchesSelected && IsEquipped(profile, cosmetic)) status += " · 장착 중";

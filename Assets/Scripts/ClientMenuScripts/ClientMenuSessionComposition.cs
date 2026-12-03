@@ -50,7 +50,7 @@ namespace MushroomSurvival.ClientUI
                 new RelaySessionConnector(),
                 slots);
 
-            sceneController.Initialize(sessionManager, networkState);
+            sceneController.Initialize(sessionManager);
         }
     }
 }

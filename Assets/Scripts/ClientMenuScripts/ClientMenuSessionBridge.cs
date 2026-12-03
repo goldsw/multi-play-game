@@ -1,7 +1,6 @@
 using System;
 using Unity.Netcode;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 namespace MushroomSurvival.ClientUI
 {
@@ -18,15 +17,13 @@ namespace MushroomSurvival.ClientUI
         [SerializeField] private NetworkManager networkManager;
         [SerializeField] private MushroomSurvival.SessionNetworkState lobbyNetworkState;
 
-        private NetworkSceneManager observedSceneManager;
-        private bool unloadingInGameScene;
         private bool hasObservedSessionStatus;
         private MushroomSurvival.SessionStatus previousSessionStatus;
-        private string currentMatchId;
         private bool pendingMatchStart;
         private ClientCharacterId pendingStartCharacter;
         private float pendingStartDeadline;
         private float nextCharacterSelectionRetryAt;
+        private bool selectionSyncPending;
 
         private void Start()
         {
@@ -45,20 +42,23 @@ namespace MushroomSurvival.ClientUI
                 return;
             }
 
-            menu.RoomRequestPreview += OnRoomRequest;
+            menu.RoomJoinRequested += OnRoomJoinRequested;
+            menu.HostRetryRequested += OnHostRetryRequested;
             menu.RoomLeaveRequested += OnRoomLeaveRequested;
             menu.MatchStartRequested += OnMatchStartRequested;
             menu.CharacterSelectionChanged += OnCharacterSelectionChanged;
             sessionManager.StateChanged += OnSessionStateChanged;
-            // OnMatchResult is left unconnected: the match ends only through MatchPlayerStateManager and SessionManager.
             OnSessionStateChanged(sessionManager.State);
         }
 
-        private void OnRoomRequest(string code, bool create)
+        private void OnRoomJoinRequested(string code)
         {
-            if (sessionManager == null) return;
-            if (create) _ = sessionManager.HostAsync();
-            else _ = sessionManager.JoinAsync(code);
+            if (sessionManager != null) _ = sessionManager.JoinAsync(code);
+        }
+
+        private void OnHostRetryRequested()
+        {
+            if (sessionManager != null) _ = sessionManager.HostAsync();
         }
 
         private void OnRoomLeaveRequested()
@@ -99,6 +99,12 @@ namespace MushroomSurvival.ClientUI
 
         private void Update()
         {
+            if (selectionSyncPending)
+            {
+                selectionSyncPending = false;
+                SyncSelectedCharacterToLobby();
+            }
+
             if (!pendingMatchStart)
                 return;
 
@@ -143,13 +149,11 @@ namespace MushroomSurvival.ClientUI
             if (menu != null) menu.PresentNetworkState(state);
             PresentTakenCharacters(state);
 
-            if (state != null && state.Status == MushroomSurvival.SessionStatus.LoadingInGame &&
-                (!hasObservedSessionStatus || previousSessionStatus != MushroomSurvival.SessionStatus.LoadingInGame))
-                currentMatchId = Guid.NewGuid().ToString("N");
-
             if (state != null && state.Status == MushroomSurvival.SessionStatus.Lobby &&
                 (!hasObservedSessionStatus || previousSessionStatus != MushroomSurvival.SessionStatus.Lobby))
-                SyncSelectedCharacterToLobby();
+                // Sent on the next frame: this state can arrive while SessionManager is still opening the room, and
+                // the host applies its own pick at once, so the resulting slot change would not be reported.
+                selectionSyncPending = true;
 
             if (pendingMatchStart && state != null && state.Status != MushroomSurvival.SessionStatus.Lobby)
                 pendingMatchStart = false;
@@ -255,90 +259,18 @@ namespace MushroomSurvival.ClientUI
             _ => (int)MushroomSurvival.RunnerCharacter.Cat
         };
 
-        private void OnMatchResult(ulong[] orderedClientIds)
-        {
-            if (networkManager == null)
-                networkManager = FindFirstObjectByType<NetworkManager>();
-            if (string.IsNullOrWhiteSpace(currentMatchId))
-                currentMatchId = Guid.NewGuid().ToString("N");
-
-            if (menu != null)
-            {
-                System.Collections.Generic.IReadOnlyList<MushroomSurvival.LobbySlotData> slots =
-                    lobbyNetworkState != null && lobbyNetworkState.IsSpawned
-                        ? lobbyNetworkState.GetSlots()
-                        : sessionManager != null && sessionManager.State != null
-                            ? sessionManager.State.Slots
-                            : null;
-                ulong? localClientId = networkManager != null && networkManager.IsListening
-                    ? networkManager.LocalClientId
-                    : null;
-                menu.PresentMatchResult(
-                    orderedClientIds,
-                    slots,
-                    localClientId,
-                    currentMatchId,
-                    menu.SelectedCharacter);
-            }
-
-            if (lobbyNetworkState == null)
-                lobbyNetworkState = FindFirstObjectByType<MushroomSurvival.SessionNetworkState>();
-            if (networkManager == null || !networkManager.IsHost || networkManager.SceneManager == null)
-                return;
-
-            var inGame = SceneManager.GetSceneByName(MushroomSurvival.InGameSceneLoader.SceneName);
-            if (!inGame.IsValid() || !inGame.isLoaded)
-            {
-                PublishLobbyStatus();
-                return;
-            }
-
-            observedSceneManager = networkManager.SceneManager;
-            observedSceneManager.OnSceneEvent += OnNetworkSceneEvent;
-            unloadingInGameScene = true;
-            var status = observedSceneManager.UnloadScene(inGame);
-            if (status != SceneEventProgressStatus.Started)
-            {
-                observedSceneManager.OnSceneEvent -= OnNetworkSceneEvent;
-                observedSceneManager = null;
-                unloadingInGameScene = false;
-                Debug.LogWarning($"Could not unload the InGame scene after the match result ({status}).", this);
-            }
-        }
-
-        private void OnNetworkSceneEvent(SceneEvent sceneEvent)
-        {
-            if (!unloadingInGameScene || sceneEvent.SceneEventType != SceneEventType.UnloadEventCompleted ||
-                sceneEvent.SceneName != MushroomSurvival.InGameSceneLoader.SceneName)
-                return;
-
-            if (observedSceneManager != null)
-                observedSceneManager.OnSceneEvent -= OnNetworkSceneEvent;
-            observedSceneManager = null;
-            unloadingInGameScene = false;
-            PublishLobbyStatus();
-        }
-
-        private void PublishLobbyStatus()
-        {
-            if (networkManager != null && networkManager.IsHost && lobbyNetworkState != null && lobbyNetworkState.IsSpawned)
-                lobbyNetworkState.PublishStatus(MushroomSurvival.SessionStatus.Lobby);
-        }
-
         private void OnDestroy()
         {
             if (menu != null)
             {
-                menu.RoomRequestPreview -= OnRoomRequest;
+                menu.RoomJoinRequested -= OnRoomJoinRequested;
+                menu.HostRetryRequested -= OnHostRetryRequested;
                 menu.RoomLeaveRequested -= OnRoomLeaveRequested;
                 menu.MatchStartRequested -= OnMatchStartRequested;
                 menu.CharacterSelectionChanged -= OnCharacterSelectionChanged;
             }
             if (sessionManager != null)
                 sessionManager.StateChanged -= OnSessionStateChanged;
-            if (observedSceneManager != null)
-                observedSceneManager.OnSceneEvent -= OnNetworkSceneEvent;
-            observedSceneManager = null;
         }
     }
 }

@@ -1,51 +1,39 @@
 using System;
-using System.Threading.Tasks;
 using MushroomSurvival.ClientUI;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
 namespace MushroomSurvival
 {
-    // Owns what the persistent lobby scene shows: it renders the lobby UI from the session state, turns the
-    // UI's requests into session calls, and is the only place that hides the lobby while another scene is
-    // active. The canvases are referenced; no script is added to them.
+    // Owns what the persistent lobby scene shows: the 3D lineup and the client menu. It is the only place that
+    // hides the lobby while another scene is active. The menu's requests reach the session through its bridge.
     [DisallowMultipleComponent]
     public sealed class LobbySceneController : MonoBehaviour
     {
-        [SerializeField] private LobbyView view;
         [SerializeField] private LobbyPreviewView preview;
         [SerializeField] private GameObject presentation;
-        [SerializeField] private GameObject lobbyCanvas;
-        [SerializeField, Tooltip("Optional: the scene-authored client menu.")] private ClientMenuController menu;
+        [SerializeField] private ClientMenuController menu;
 
         private SessionManager session;
 
-        public void Configure(LobbyView lobbyView, LobbyPreviewView lobbyPreview, GameObject lobbyPresentation,
-            GameObject canvas, ClientMenuController clientMenu)
+        public void Configure(LobbyPreviewView lobbyPreview, GameObject lobbyPresentation, ClientMenuController clientMenu)
         {
-            view = lobbyView;
             preview = lobbyPreview;
             presentation = lobbyPresentation;
-            lobbyCanvas = canvas;
             menu = clientMenu;
         }
 
-        public void Initialize(SessionManager sessionManager, SessionNetworkState networkState)
+        public void Initialize(SessionManager sessionManager)
         {
             if (sessionManager == null)
                 throw new ArgumentNullException(nameof(sessionManager));
-            if (view == null || preview == null || presentation == null || lobbyCanvas == null)
+            if (preview == null || presentation == null || menu == null)
                 throw new InvalidOperationException(
-                    "LobbySceneController is missing a lobby reference. Run Tools/Mushroom Survival/Create Multiplayer Lobby.");
+                    "LobbySceneController is missing a lobby reference. Run Tools/Client UI/Setup Lobby Layout.");
 
             Unsubscribe();
             session = sessionManager;
             session.StateChanged += OnStateChanged;
-            view.HostRequested += OnHostRequested;
-            view.JoinRequested += OnJoinRequested;
-            view.LeaveRequested += OnLeaveRequested;
-            view.StartRequested += OnStartRequested;
-            view.ConfigureCharacterSelection(networkState);
             OnStateChanged(session.State);
         }
 
@@ -81,7 +69,6 @@ namespace MushroomSurvival
 
         private void OnStateChanged(SessionData state)
         {
-            view.Show(state);
             preview.Show(state);
             ApplyVisibility();
         }
@@ -91,8 +78,6 @@ namespace MushroomSurvival
             bool lobbyActive = SceneManager.GetActiveScene() == gameObject.scene;
             if (presentation != null)
                 presentation.SetActive(lobbyActive);
-            if (lobbyCanvas != null)
-                lobbyCanvas.SetActive(lobbyActive);
             if (menu != null)
             {
                 // The client menu already leaves the screen while the match is still loading.
@@ -102,47 +87,12 @@ namespace MushroomSurvival
             }
         }
 
-        private void OnHostRequested() => RunRequest(() => session.HostAsync());
-        private void OnJoinRequested(string code) => RunRequest(() => session.JoinAsync(code.Trim()));
-        private void OnLeaveRequested() => RunRequest(() => session.LeaveAsync());
-
-        private void OnStartRequested()
-        {
-            try
-            {
-                session.StartMatch();
-            }
-            catch (Exception exception)
-            {
-                Debug.LogException(exception);
-            }
-        }
-
-        private async void RunRequest(Func<Task> request)
-        {
-            try
-            {
-                await request();
-            }
-            catch (Exception exception)
-            {
-                Debug.LogException(exception);
-            }
-        }
-
         private void OnDestroy() => Unsubscribe();
 
         private void Unsubscribe()
         {
             if (session != null)
                 session.StateChanged -= OnStateChanged;
-            if (view != null)
-            {
-                view.HostRequested -= OnHostRequested;
-                view.JoinRequested -= OnJoinRequested;
-                view.LeaveRequested -= OnLeaveRequested;
-                view.StartRequested -= OnStartRequested;
-            }
             session = null;
         }
     }

@@ -13,11 +13,6 @@ MonoBehaviour:
   m_Name: ClientMenuCatalog
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.ClientUI.ClientMenuCatalog
   startingCurrency: 1000
-  rankRewards:
-  - 1000
-  - 700
-  - 500
-  - 300
   characters:
   - id: 0
     displayName: "\uAC15\uC544\uC9C0"
@@ -40,6 +35,30 @@ MonoBehaviour:
     portrait: {fileID: 0}
     hasAssignedSkill: 1
   cosmetics:
+  - id: skin_default
+    kind: 0
+    character: 4
+    displayName: "\uAE30\uBCF8 \uC2A4\uD0A8"
+    description: 
+    price: 0
+    icon: {fileID: 0}
+    previewSprite: {fileID: 0}
+    previewAudio: {fileID: 0}
+    characterAudio: {fileID: 0}
+    victoryPoseIndex: -1
+    materialOverrides: []
+  - id: pose_default
+    kind: 2
+    character: 4
+    displayName: "\uAE30\uBCF8 \uD3EC\uC988"
+    description: 
+    price: 0
+    icon: {fileID: 0}
+    previewSprite: {fileID: 0}
+    previewAudio: {fileID: 0}
+    characterAudio: {fileID: 0}
+    victoryPoseIndex: -1
+    materialOverrides: []
   - id: skin_forest
     kind: 0
     character: 4
@@ -50,8 +69,9 @@ MonoBehaviour:
     previewSprite: {fileID: 0}
     previewAudio: {fileID: 0}
     characterAudio: {fileID: 0}
-    animatorState: ""
+    victoryPoseIndex: -1
     materialOverrides: []
+    tint: {r: 0.32, g: 0.72, b: 0.36, a: 1}
   - id: skin_autumn
     kind: 0
     character: 4
@@ -62,8 +82,9 @@ MonoBehaviour:
     previewSprite: {fileID: 0}
     previewAudio: {fileID: 0}
     characterAudio: {fileID: 0}
-    animatorState: ""
+    victoryPoseIndex: -1
     materialOverrides: []
+    tint: {r: 0.94, g: 0.52, b: 0.18, a: 1}
   - id: voice_playful
     kind: 1
     character: 4
@@ -74,7 +95,7 @@ MonoBehaviour:
     previewSprite: {fileID: 0}
     previewAudio: {fileID: 0}
     characterAudio: {fileID: 0}
-    animatorState: ""
+    victoryPoseIndex: -1
     materialOverrides: []
   - id: voice_bold
     kind: 1
@@ -86,7 +107,7 @@ MonoBehaviour:
     previewSprite: {fileID: 0}
     previewAudio: {fileID: 0}
     characterAudio: {fileID: 0}
-    animatorState: ""
+    victoryPoseIndex: -1
     materialOverrides: []
   - id: pose_victory
     kind: 2
@@ -98,7 +119,7 @@ MonoBehaviour:
     previewSprite: {fileID: 0}
     previewAudio: {fileID: 0}
     characterAudio: {fileID: 0}
-    animatorState: ""
+    victoryPoseIndex: 0
     materialOverrides: []
   - id: pose_dance
     kind: 2
@@ -110,7 +131,7 @@ MonoBehaviour:
     previewSprite: {fileID: 0}
     previewAudio: {fileID: 0}
     characterAudio: {fileID: 0}
-    animatorState: ""
+    victoryPoseIndex: 1
     materialOverrides: []
   items:
   - itemId: 001

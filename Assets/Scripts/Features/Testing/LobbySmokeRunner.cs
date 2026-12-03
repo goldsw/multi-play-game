@@ -115,7 +115,7 @@ namespace MushroomSurvival
         {
             if (session == null)
                 return;
-            if (!succeeded && host && session.State.Status == SessionStatus.Lobby &&
+            if (!succeeded && host && !ClientUiSmokeProbe.IsRequested && session.State.Status == SessionStatus.Lobby &&
                 session.State.PlayerCount == expectedPlayers && (rules == null || rules.LobbyVerified))
                 session.StartMatch();
 
@@ -229,6 +229,8 @@ namespace MushroomSurvival
                                 entry => $"{entry.ClientId}/{entry.CharacterId}/{entry.Rank}")));
                         await Task.Delay(1000); // let WinnerFocusSmokeProbe report first
                         await presentation; // camera intro, rank labels and coin payout
+                        if (RewardLobbySmokeProbe.IsRequested)
+                            await gameObject.AddComponent<RewardLobbySmokeProbe>().Run(session);
                         if (network.IsServer)
                             await Task.Delay(6000); // keep the host up until clients have verified too
                         Application.Quit(0);
