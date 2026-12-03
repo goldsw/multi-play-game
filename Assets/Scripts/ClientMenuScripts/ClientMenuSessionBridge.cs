@@ -23,6 +23,7 @@ namespace MushroomSurvival.ClientUI
         private ClientCharacterId pendingStartCharacter;
         private float pendingStartDeadline;
         private float nextCharacterSelectionRetryAt;
+        private bool selectionSyncPending;
 
         private void Start()
         {
@@ -98,6 +99,12 @@ namespace MushroomSurvival.ClientUI
 
         private void Update()
         {
+            if (selectionSyncPending)
+            {
+                selectionSyncPending = false;
+                SyncSelectedCharacterToLobby();
+            }
+
             if (!pendingMatchStart)
                 return;
 
@@ -144,7 +151,9 @@ namespace MushroomSurvival.ClientUI
 
             if (state != null && state.Status == MushroomSurvival.SessionStatus.Lobby &&
                 (!hasObservedSessionStatus || previousSessionStatus != MushroomSurvival.SessionStatus.Lobby))
-                SyncSelectedCharacterToLobby();
+                // Sent on the next frame: this state can arrive while SessionManager is still opening the room, and
+                // the host applies its own pick at once, so the resulting slot change would not be reported.
+                selectionSyncPending = true;
 
             if (pendingMatchStart && state != null && state.Status != MushroomSurvival.SessionStatus.Lobby)
                 pendingMatchStart = false;
