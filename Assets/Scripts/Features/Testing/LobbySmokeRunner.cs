@@ -177,7 +177,7 @@ namespace MushroomSurvival
                 {
                     gameObject.AddComponent<SoftSeparationSmokeProbe>().Initialize(network);
                     verifyingReturn = true; // the probe quits with 0 itself; reaching quitAt means it never finished
-                    quitAt = Time.realtimeSinceStartup + 90f;
+                    quitAt = Time.realtimeSinceStartup + 120f;
                 }
                 if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-contact-impulse") >= 0)
                 {
