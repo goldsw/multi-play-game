@@ -46,6 +46,9 @@ namespace MushroomSurvival
             }
         }
 
+        // There is no service in between: the host itself refuses a late player.
+        public Task SetJoinableAsync(bool joinable) => Task.CompletedTask;
+
         public Task LeaveAsync()
         {
             if (network.IsListening)

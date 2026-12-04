@@ -53,6 +53,11 @@ namespace MushroomSurvival
                 rules = gameObject.AddComponent<SessionRulesSmokeProbe>();
                 rules.Initialize(session, network);
             }
+            if (!host && LateJoinSmokeProbe.IsRequested)
+            {
+                gameObject.AddComponent<LateJoinSmokeProbe>().Initialize(session, joinCode);
+                return;
+            }
             try
             {
                 if (host)
@@ -192,6 +197,9 @@ namespace MushroomSurvival
                     verifyingReturn = true; // the probe quits with 0 itself; reaching quitAt means it never finished
                     quitAt = Time.realtimeSinceStartup + 200f;
                 }
+                // The match has to be running still when the late player has been turned away.
+                if (LateJoinSmokeProbe.IsAwaited)
+                    quitAt = Time.realtimeSinceStartup + 60f;
                 if (rules != null)
                 {
                     verifyingReturn = true; // the probe quits with 0 itself; reaching quitAt means it never finished
@@ -206,11 +214,18 @@ namespace MushroomSurvival
             }
             if (succeeded && Time.realtimeSinceStartup >= quitAt)
             {
+                if (LateJoinSmokeProbe.IsAwaited)
+                {
+                    verifyingReturn = session.State.Status != SessionStatus.Playing ||
+                        session.State.PlayerCount != expectedPlayers;
+                    if (!verifyingReturn)
+                        Debug.Log($"MUSHROOM_LATE_JOIN_MATCH_UNHARMED peer={network.LocalClientId}");
+                }
                 if (verifyingReturn)
                     Debug.LogError("MUSHROOM_SMOKE_FAILED InGame return timed out.");
                 Application.Quit(verifyingReturn ? 1 : 0);
             }
-            else if (!succeeded && Time.realtimeSinceStartup >= deadline)
+            else if (!succeeded && Time.realtimeSinceStartup >= deadline && (host || !LateJoinSmokeProbe.IsRequested))
             {
                 Debug.LogError("MUSHROOM_SMOKE_FAILED phase=" + session.State.Status +
                     " count=" + session.State.PlayerCount + " message=" + session.State.Message);
