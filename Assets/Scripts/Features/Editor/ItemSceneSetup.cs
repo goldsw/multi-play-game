@@ -305,18 +305,8 @@ namespace MushroomSurvival.Editor
             return cube.transform;
         }
 
-        private static Material GetMaterial(string name, Color color)
-        {
-            var path = AssetFolder + name + ".mat";
-            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (material != null)
-                return material;
-
-            material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
-            material.SetColor("_BaseColor", color);
-            AssetDatabase.CreateAsset(material, path);
-            return material;
-        }
+        private static Material GetMaterial(string name, Color color) =>
+            ToonMaterialSetup.LoadOrCreate(AssetFolder + name + ".mat", color);
 
         private static GameObject PrepareVisual<T>(string name, PrimitiveType shape, Vector3 scale, float height,
             Color color, bool moving = false) where T : Component

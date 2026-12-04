@@ -41,6 +41,7 @@ namespace MushroomSurvival.Editor
             ConfigureGameSpawns(lobby, game, playerPrefab);
             ConfigureGameCamera(game);
             MultiplayerSceneSetup.ApplyAmbientLight(game);
+            ToonMaterialSetup.ApplySceneLook(game);
             EditorSceneManager.SaveScene(game, ScenePath);
             if (!EditorBuildSettings.scenes.Any(scene => scene.path == ScenePath && scene.enabled))
             {
