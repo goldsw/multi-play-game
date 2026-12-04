@@ -271,6 +271,14 @@ namespace MushroomSurvival.ClientUI
 
         private void CloseRoomSearch() => SetActiveIfAssigned(roomSearchPopup, false);
 
+        // 참가에 실패하면 팝업을 다시 열어 이유를 알려 줍니다. 로비 메인 화면에 있을 때만 엽니다.
+        public void PresentRoomJoinFailure()
+        {
+            if (!lobbyUiVisible || currentPage != 0) return;
+            OpenRoomSearch();
+            if (roomSearchHint != null) roomSearchHint.text = "방에 들어가지 못했습니다. 코드를 확인해 주세요.";
+        }
+
         // 버튼에 지정된 동작 종류에 따라 해당 처리 메서드를 호출합니다.
         private void Dispatch(ClientMenuActionType action, int index)
         {
