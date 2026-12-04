@@ -16,7 +16,7 @@ namespace MushroomSurvival.ClientUI.Editor
         private const string LobbyScenePath = "Assets/Scenes/MultiplayerLobby.unity";
         private static readonly Color Ink = new(0.13f, 0.13f, 0.11f);
         private static readonly Color Paper = new(0.97f, 0.97f, 0.95f, 0.88f);
-        private static readonly Color SpotShadow = new(0.27f, 0.31f, 0.27f);
+        private static readonly Color SpotShadow = new(0.46f, 0.575f, 0.45f);
         private const string SpotMaterialPath = "Assets/ClientUI/Materials/LobbySpotShadow.mat";
         private static readonly Vector2 TopLeft = new(0f, 1f);
         private static readonly Vector2 TopRight = new(1f, 1f);
