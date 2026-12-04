@@ -1,4 +1,3 @@
-using System.IO;
 using System.Linq;
 using MushroomSurvival.ClientUI;
 using UnityEditor;
@@ -98,12 +97,11 @@ namespace MushroomSurvival.Editor
             var material = AssetDatabase.LoadAssetAtPath<Material>(FloorMaterialPath);
             if (material == null)
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(FloorMaterialPath));
-                material = new Material(floor.GetComponent<Renderer>().sharedMaterial) { color = Color.white };
+                material = ToonMaterialSetup.LoadOrCreate(FloorMaterialPath, Color.white);
                 // 1.5 unit squares on the 60 unit plane, so the downward view visibly moves.
                 material.mainTexture = LoadOrCreateChecker();
                 material.mainTextureScale = new Vector2(20f, 20f);
-                AssetDatabase.CreateAsset(material, FloorMaterialPath);
+                EditorUtility.SetDirty(material);
             }
             floor.GetComponent<Renderer>().sharedMaterial = material;
         }
@@ -115,8 +113,8 @@ namespace MushroomSurvival.Editor
                 return texture;
             texture = new Texture2D(2, 2, TextureFormat.RGBA32, false)
                 { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Repeat };
-            var dark = new Color(0.24f, 0.33f, 0.24f);
-            var light = new Color(0.3f, 0.4f, 0.29f);
+            var dark = new Color(0.55f, 0.72f, 0.46f);
+            var light = new Color(0.63f, 0.79f, 0.52f);
             texture.SetPixels(new[] { dark, light, light, dark });
             texture.Apply();
             AssetDatabase.CreateAsset(texture, FloorTexturePath);

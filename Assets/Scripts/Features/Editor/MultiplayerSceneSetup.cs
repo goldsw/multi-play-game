@@ -15,8 +15,8 @@ namespace MushroomSurvival.Editor
     {
         public const string ScenePath = "Assets/Scenes/MultiplayerLobby.unity";
         private const string PrefabPath = "Assets/Prefabs/CubePlayer.prefab";
-        private const string CubeMaterialPath = "Assets/Resources/Models/Characters/CubePlayer.mat";
-        private const string ArenaMaterialPath = "Assets/Resources/Models/Maps/Arena.mat";
+        private const string CubeMaterialPath = ToonMaterialSetup.CubePlayerPath;
+        private const string ArenaMaterialPath = ToonMaterialSetup.ArenaPath;
 
         private static readonly Color AmbientLight = new(0.65f, 0.65f, 0.65f);
 
@@ -58,7 +58,7 @@ namespace MushroomSurvival.Editor
                 }
                 var cachedPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
                 cachedPrefab.GetComponent<Renderer>().sharedMaterial =
-                    GetMaterial(CubeMaterialPath, new Color(0.15f, 0.6f, 0.9f));
+                    ToonMaterialSetup.LoadOrCreate(CubeMaterialPath, new Color(0.15f, 0.6f, 0.9f));
                 PrefabUtility.SavePrefabAsset(cachedPrefab);
                 var cachedRegistry = GetPrefabRegistry(
                     new[] { cachedPrefab, eggPrefab, fishPrefab, dogPrefab, taggerPrefab }
@@ -82,6 +82,7 @@ namespace MushroomSurvival.Editor
                 if (!existingState.TryGetComponent<MatchResultStore>(out _))
                     existingState.gameObject.AddComponent<MatchResultStore>();
                 ResultSceneSetup.Configure();
+                ToonMaterialSetup.ApplySceneLook(loadedScene);
                 EditorUtility.SetDirty(sceneNetwork);
                 EditorSceneManager.SaveScene(loadedScene);
                 if (!wasLoaded)
@@ -94,7 +95,7 @@ namespace MushroomSurvival.Editor
             var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
             cube.name = "CubePlayer";
             cube.GetComponent<Renderer>().sharedMaterial =
-                GetMaterial(CubeMaterialPath, new Color(0.15f, 0.6f, 0.9f));
+                ToonMaterialSetup.LoadOrCreate(CubeMaterialPath, new Color(0.15f, 0.6f, 0.9f));
             cube.AddComponent<NetworkObject>();
             cube.AddComponent<OwnerNetworkTransform>();
             var body = cube.AddComponent<Rigidbody>();
@@ -118,7 +119,7 @@ namespace MushroomSurvival.Editor
             floor.transform.position = new Vector3(0f, -0.5f, 0f);
             floor.transform.localScale = new Vector3(18f, 1f, 14f);
             floor.GetComponent<Renderer>().sharedMaterial =
-                GetMaterial(ArenaMaterialPath, new Color(0.55f, 0.6f, 0.55f));
+                ToonMaterialSetup.LoadOrCreate(ArenaMaterialPath, ToonMaterialSetup.ArenaColor);
 
             CreateWall("NorthWall", new Vector3(0f, 1f, 7f), new Vector3(18f, 2f, 0.5f));
             CreateWall("SouthWall", new Vector3(0f, 1f, -7f), new Vector3(18f, 2f, 0.5f));
@@ -181,6 +182,7 @@ namespace MushroomSurvival.Editor
             GameStartSequenceSetup.Configure(scene);
             ResultSceneSetup.Configure();
 
+            ToonMaterialSetup.ApplySceneLook(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
             var existingScenes = EditorBuildSettings.scenes.Where(item => item.path != ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) }
@@ -214,7 +216,7 @@ namespace MushroomSurvival.Editor
             wall.transform.position = position;
             wall.transform.localScale = scale;
             wall.GetComponent<Renderer>().sharedMaterial =
-                GetMaterial(ArenaMaterialPath, new Color(0.55f, 0.6f, 0.55f));
+                ToonMaterialSetup.LoadOrCreate(ToonMaterialSetup.ArenaWallPath, ToonMaterialSetup.ArenaWallColor);
         }
 
         private static void ConfigurePlayer(GameObject player)
@@ -247,7 +249,7 @@ namespace MushroomSurvival.Editor
                 preview = bootstrap.gameObject.AddComponent<LobbyPreviewView>();
 
             var cubes = new GameObject[LobbySettings.PlayerCount];
-            var material = GetMaterial(CubeMaterialPath, new Color(0.15f, 0.6f, 0.9f));
+            var material = ToonMaterialSetup.LoadOrCreate(CubeMaterialPath, new Color(0.15f, 0.6f, 0.9f));
             for (int index = 0; index < cubes.Length; index++)
             {
                 var name = "Lobby Slot " + index;
@@ -268,21 +270,6 @@ namespace MushroomSurvival.Editor
                 cubes[index] = cube;
             }
             preview.Configure(cubes);
-        }
-
-        private static Material GetMaterial(string path, Color color)
-        {
-            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (material == null)
-            {
-                var shader = Shader.Find("Universal Render Pipeline/Lit");
-                if (shader == null)
-                    throw new System.InvalidOperationException("The URP Lit shader is unavailable.");
-                material = new Material(shader);
-                material.SetColor("_BaseColor", color);
-                AssetDatabase.CreateAsset(material, path);
-            }
-            return material;
         }
 
         private static NetworkPrefabsList GetPrefabRegistry(params GameObject[] prefabs)

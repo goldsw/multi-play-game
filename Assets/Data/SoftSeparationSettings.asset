@@ -18,3 +18,8 @@ MonoBehaviour:
   drag: 8
   maxSpeed: 5
   safetyDepth: 0.5
+  interpolationDelay: 0.1
+  hostViewDelay: 0.25
+  stableDelay: 0.15
+  maxPrediction: 0.4
+  holdDepth: 0.65

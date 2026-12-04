@@ -121,6 +121,8 @@ namespace MushroomSurvival
 
             var ownVelocity = Vector2.MoveTowards(new Vector2(velocity.x, velocity.z) - alreadyPushed, desiredVelocity,
                 MovementSettings.Acceleration * Time.fixedDeltaTime);
+            if (separation != null)
+                ownVelocity = separation.LimitApproach(ownVelocity);
             var planarVelocity = ownVelocity + pushed;
             var targetVelocity = blocker.LimitHorizontalVelocity(
                 new Vector3(planarVelocity.x, velocity.y, planarVelocity.y));

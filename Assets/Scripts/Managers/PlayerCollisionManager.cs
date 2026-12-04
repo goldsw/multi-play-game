@@ -7,6 +7,7 @@ namespace MushroomSurvival
     {
         private const int MaxPlayers = LobbySettings.PlayerCount;
         private const float ContactSkin = 0.002f;
+        private const float TeleportStep = 1f;
         private const float StaticPenetrationTolerance = 0.01f;
         private const float CorrectionToleranceSquared = 0.000001f;
         private const float CorrectionRetryInterval = 0.15f;
@@ -214,8 +215,9 @@ namespace MushroomSurvival
                 active[i].Delta = Vector3.zero;
         }
 
-        // Soft separation keeps shallow overlaps. A pair that still overlaps beyond the safety squares is moved apart along
-        // the axis of least penetration; nobody is rewound to the last accepted position, so pushing never freezes.
+        // Soft separation keeps shallow overlaps. A pair that still overlaps beyond the safety squares, or that walked
+        // through them, is moved apart on the side it came from (the axis of least penetration if it had none);
+        // nobody is rewound to the last accepted position, so pushing never freezes.
         private void SeparateSoftPairs()
         {
             for (int pass = 0; pass < MaxPlayers; pass++)
@@ -230,19 +232,32 @@ namespace MushroomSurvival
                         if (!first.Soft || !second.Soft)
                             continue;
 
-                        Vector3 difference = first.Accepted + first.Delta + first.CenterOffset
-                            - (second.Accepted + second.Delta + second.CenterOffset);
+                        Vector3 before = first.Accepted + first.CenterOffset - (second.Accepted + second.CenterOffset);
+                        Vector3 difference = before + first.Delta - second.Delta;
                         Vector3 extent = first.PairHalfExtents + second.PairHalfExtents;
-                        float overlapX = extent.x - Mathf.Abs(difference.x);
-                        float overlapZ = extent.z - Mathf.Abs(difference.z);
-                        if (Mathf.Abs(difference.y) >= extent.y || overlapX <= 0f || overlapZ <= 0f)
+                        if (Mathf.Abs(difference.y) >= extent.y)
                             continue;
 
-                        bool alongX = overlapX < overlapZ;
+                        float overlapX = extent.x - Mathf.Abs(difference.x);
+                        float overlapZ = extent.z - Mathf.Abs(difference.z);
+                        bool overlapping = overlapX > 0f && overlapZ > 0f;
+                        // The axis the accepted baseline was clear on tells which side each body came from.
+                        float clearX = Mathf.Abs(before.x) - extent.x;
+                        float clearZ = Mathf.Abs(before.z) - extent.z;
+                        bool hadSide = Mathf.Max(clearX, clearZ) >= -ContactSkin;
+                        bool alongX = hadSide ? clearX >= clearZ : overlapX < overlapZ;
                         float component = alongX ? difference.x : difference.z;
-                        float sign = component != 0f ? Mathf.Sign(component) : (i < j ? 1f : -1f);
+                        float origin = hadSide ? (alongX ? before.x : before.z) : component;
+                        float sign = origin != 0f ? Mathf.Sign(origin) : (i < j ? 1f : -1f);
+                        // Walked clean through within one step: on the far side now, level on the other axis.
+                        bool crossed = hadSide && component * sign < 0f && (alongX ? overlapZ : overlapX) > 0f &&
+                            (first.Delta - second.Delta).sqrMagnitude < TeleportStep * TeleportStep;
+                        if (!overlapping && !crossed)
+                            continue;
+
                         Vector3 normal = alongX ? new Vector3(sign, 0f, 0f) : new Vector3(0f, 0f, sign);
-                        float push = Mathf.Min(overlapX, overlapZ) * 0.5f + ContactSkin;
+                        float depth = (alongX ? extent.x : extent.z) - component * sign;
+                        float push = depth * 0.5f + ContactSkin;
                         first.Delta += normal * push;
                         first.Normal = normal;
                         second.Delta -= normal * push;
