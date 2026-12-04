@@ -18,6 +18,12 @@ namespace MushroomSurvival.ClientUI.Editor
         private static readonly Color Paper = new(0.97f, 0.97f, 0.95f, 0.88f);
         private static readonly Color SpotShadow = new(0.46f, 0.575f, 0.45f);
         private const string SpotMaterialPath = "Assets/ClientUI/Materials/LobbySpotShadow.mat";
+        private const float CharacterIconSize = 104f;
+        private const float SkinIconSize = 90f;
+        private const float SkinIconLift = 16f;
+        private const float SkinIconCardWidth = 120f;
+        private const float SkinCardWidth = 186f;
+        private const float SkinCardHeight = 108f;
         private static readonly Vector2 TopLeft = new(0f, 1f);
         private static readonly Vector2 TopRight = new(1f, 1f);
         private static readonly Vector2 BottomLeft = new(0f, 0f);
@@ -43,6 +49,30 @@ namespace MushroomSurvival.ClientUI.Editor
             Debug.Log("CLIENT_UI_LAYOUT_READY");
         }
 
+        // Rebuilds only the character icons, the skin icons and the shop card icons, and leaves the rest of the
+        // scene as it is.
+        [MenuItem("Tools/Client UI/Setup Selection Icons")]
+        public static void RunSelectionIcons()
+        {
+            var lobby = SceneManager.GetSceneByPath(LobbyScenePath);
+            if (!lobby.IsValid() || !lobby.isLoaded)
+                lobby = EditorSceneManager.OpenScene(LobbyScenePath, OpenSceneMode.Single);
+            var menu = lobby.GetRootGameObjects()
+                .Select(root => root.GetComponentInChildren<ClientMenuController>(true))
+                .First(component => component != null);
+            var serialized = new SerializedObject(menu);
+            SetupSelectionRows(lobby, serialized);
+            SetupShopBadges(lobby, serialized);
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            ClientUiArtSkin.ApplySelectionIcons(lobby, serialized);
+            EditorUtility.SetDirty(menu);
+            EditorSceneManager.MarkSceneDirty(lobby);
+            if (!EditorSceneManager.SaveScene(lobby))
+                throw new System.InvalidOperationException("Unity could not save MultiplayerLobby.");
+            AssetDatabase.SaveAssets();
+            Debug.Log("CLIENT_UI_SELECTION_ICONS_READY");
+        }
+
         internal static void Apply(Scene lobby)
         {
             var menu = lobby.GetRootGameObjects()
@@ -58,6 +88,7 @@ namespace MushroomSurvival.ClientUI.Editor
             SetupSelectionRows(lobby, serialized);
             RemoveMatchPages(lobby, serialized);
             SetupShop(lobby, serialized);
+            SetupShopBadges(lobby, serialized);
             SetupPreview(lobby, serialized);
             SetupVictoryWindow(lobby, serialized);
             SetupRoomSearchPopup(lobby, serialized);
@@ -361,49 +392,90 @@ namespace MushroomSurvival.ClientUI.Editor
             return material;
         }
 
-        // The character row sits at the bottom of the main screen with that character's skin row under it.
+        // The character icons sit at the bottom of the main screen with that character's skin icons under them. The
+        // art and the data behind the icons are connected by ClientUiArtSkin.
         private static void SetupSelectionRows(Scene lobby, SerializedObject menu)
         {
             var page = Find(lobby, "Page_0_Lobby").transform;
             var characterRow = (RectTransform)Child(page, "CharacterRow", typeof(RectTransform)).transform;
-            Place(characterRow, 0f, -315f, 660f, 76f);
+            Place(characterRow, 0f, -300f, 520f, CharacterIconSize);
             var ids = new[] { "Dog", "Cat", "Rabbit", "Duck" };
             var slots = menu.FindProperty("characterSlots");
             for (int index = 0; index < ids.Length; index++)
             {
                 var button = (RectTransform)Find(lobby, "Button_" + ids[index]).transform;
                 button.SetParent(characterRow, false);
-                Place(button, -247.5f + index * 165f, 0f, 150f, 74f);
+                Place(button, -198f + index * 132f, 0f, CharacterIconSize, CharacterIconSize);
+                // The name stays for a character without icon art.
                 var label = Find(lobby, "Label_" + ids[index]).GetComponent<Text>();
-                Place(label.rectTransform, 0f, 0f, 146f, 64f);
+                Place(label.rectTransform, 0f, 0f, CharacterIconSize, 64f);
                 Style(label, 28, TextAnchor.MiddleCenter, Color.white);
-                ClientLobbyArt.Round(button.GetComponent<Image>(), button.GetComponent<Image>().color, 26f);
+                Shade(label);
+                label.gameObject.SetActive(false);
+                var background = button.GetComponent<Image>();
+                background.color = Color.clear;
+                EditorUtility.SetDirty(background);
                 var icon = button.Find("CharacterIcon");
                 if (icon != null) icon.gameObject.SetActive(false);
-                slots.GetArrayElementAtIndex(index).FindPropertyRelative("label").objectReferenceValue = label;
+                var badge = Picture(button, "Badge", 0f, 0f, CharacterIconSize, null, Color.white)
+                    .GetComponent<Image>();
+                var slot = slots.GetArrayElementAtIndex(index);
+                slot.FindPropertyRelative("label").objectReferenceValue = label;
+                slot.FindPropertyRelative("badge").objectReferenceValue = badge;
+                slot.FindPropertyRelative("selectionRing").objectReferenceValue =
+                    SelectionRing(button, 0f, CharacterIconSize);
             }
             Remove(lobby, "CharacterButtonsGroup");
             Remove(lobby, "Button_CharacterSelect");
             Remove(lobby, "Button_Skin");
 
-            var title = Label(page, "SkinRowTitle", 0f, -383f, 600f, 36f, 24, TextAnchor.MiddleCenter, Color.white);
+            var title = Label(page, "SkinRowTitle", 0f, -372f, 600f, 30f, 22, TextAnchor.MiddleCenter, Color.white);
             Shade(title);
             var skinRow = (RectTransform)Child(page, "SkinRow", typeof(RectTransform)).transform;
-            Place(skinRow, 0f, -462f, 800f, 108f);
+            Place(skinRow, 0f, -458f, 800f, SkinCardHeight);
+            // Icon cards are narrower than text cards, so the row centres whatever the skins in it need.
+            var layout = skinRow.GetComponent<HorizontalLayoutGroup>();
+            if (layout == null) layout = skinRow.gameObject.AddComponent<HorizontalLayoutGroup>();
+            layout.spacing = 12f;
+            layout.childAlignment = TextAnchor.MiddleCenter;
+            layout.childControlWidth = layout.childControlHeight = false;
+            layout.childForceExpandWidth = layout.childForceExpandHeight = false;
+            EditorUtility.SetDirty(layout);
             var skinSlots = menu.FindProperty("skinSlots");
             skinSlots.arraySize = 4;
             for (int index = 0; index < skinSlots.arraySize; index++)
             {
-                var card = Card(skinRow, "SkinCard_" + index, -297f + index * 198f, 0f, 186f, 108f,
-                    ClientMenuActionType.SelectSkin, index);
+                var card = Card(skinRow, "SkinCard_" + index, -297f + index * 198f, 0f, SkinCardWidth,
+                    SkinCardHeight, ClientMenuActionType.SelectSkin, index);
                 ClientLobbyArt.Round(card.button.GetComponent<Image>(), card.button.GetComponent<Image>().color, 18f);
-                SetSlot(skinSlots.GetArrayElementAtIndex(index), card);
+                var root = card.root.transform;
+                card.badge = Picture(root, "Badge", 0f, SkinIconLift, SkinIconSize, null, Color.white)
+                    .GetComponent<Image>();
+                card.selectionRing = SelectionRing(root, SkinIconLift, SkinIconSize);
+                card.badgeCaption = Label(root, "Price", 0f, -45f, SkinIconCardWidth + 10f, 28f, 19,
+                    TextAnchor.MiddleCenter, Color.white);
+                Shade(card.badgeCaption);
+                card.badge.gameObject.SetActive(false);
+                card.badgeCaption.gameObject.SetActive(false);
+                var slot = skinSlots.GetArrayElementAtIndex(index);
+                SetSlot(slot, card);
+                slot.FindPropertyRelative("badgeWidth").floatValue = SkinIconCardWidth;
+                slot.FindPropertyRelative("textWidth").floatValue = SkinCardWidth;
             }
 
             Set(menu, "skinRowTitle", title);
             Set(menu, "lobbyPreview", lobby.GetRootGameObjects()
                 .Select(root => root.GetComponent<MushroomSurvival.LobbyPreviewView>())
                 .First(component => component != null));
+        }
+
+        // The red edge around the chosen icon.
+        private static GameObject SelectionRing(Transform parent, float y, float iconSize)
+        {
+            var ring = Picture(parent, "SelectionRing", 0f, y, iconSize + 4f, ClientLobbyArt.Ring, ClientLobbyArt.Red);
+            ring.transform.SetAsLastSibling();
+            ring.SetActive(false);
+            return ring;
         }
 
         // A selectable item card: colour swatch, name and state.
@@ -435,6 +507,9 @@ namespace MushroomSurvival.ClientUI.Editor
             slot.FindPropertyRelative("label").objectReferenceValue = value.label;
             slot.FindPropertyRelative("icon").objectReferenceValue = value.icon;
             slot.FindPropertyRelative("statusLabel").objectReferenceValue = value.statusLabel;
+            slot.FindPropertyRelative("badge").objectReferenceValue = value.badge;
+            slot.FindPropertyRelative("selectionRing").objectReferenceValue = value.selectionRing;
+            slot.FindPropertyRelative("badgeCaption").objectReferenceValue = value.badgeCaption;
         }
 
         private static void Remove(Scene scene, string name)
@@ -494,6 +569,19 @@ namespace MushroomSurvival.ClientUI.Editor
             Place(notice.rectTransform, 0f, -490f, 700f, 40f);
             Style(notice, 22, TextAnchor.MiddleCenter, Ink);
             Set(menu, "equipButton", Find(lobby, "Button_Equip").GetComponent<Button>());
+        }
+
+        // A shop card shows a skin's icon where the colour swatch is.
+        private static void SetupShopBadges(Scene lobby, SerializedObject menu)
+        {
+            var slots = menu.FindProperty("cosmeticSlots");
+            for (int index = 0; index < slots.arraySize; index++)
+            {
+                var card = Find(lobby, "Icon_Shop_" + (11 + index)).transform;
+                var badge = Picture(card, "Badge", 0f, 40f, 74f, null, Color.white).GetComponent<Image>();
+                badge.gameObject.SetActive(false);
+                slots.GetArrayElementAtIndex(index).FindPropertyRelative("badge").objectReferenceValue = badge;
+            }
         }
 
         private const int PreviewLayer = 8;

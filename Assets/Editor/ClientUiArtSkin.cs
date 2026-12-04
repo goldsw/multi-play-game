@@ -43,8 +43,59 @@ namespace MushroomSurvival.ClientUI.Editor
             SkinShop(Under(lobby, "Page_2_Shop"), serialized);
             SkinSettings(Under(lobby, "Page_3_Settings"), serialized);
             SkinVictoryWindow(Under(lobby, "Page_1_CharacterSelection"));
+            ApplySelectionIcons(lobby, serialized);
             serialized.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(menu);
+        }
+
+        internal static void ApplySelectionIcons(Scene lobby, SerializedObject menu)
+        {
+            SkinBadges((ClientMenuCatalog)menu.FindProperty("catalog").objectReferenceValue);
+            var characters = menu.FindProperty("characterSlots");
+            for (int index = 0; index < characters.arraySize; index++)
+            {
+                var slot = characters.GetArrayElementAtIndex(index);
+                // The icon is what the pointer sees, and a taken or chosen one is not darkened a second time.
+                var button = (Button)slot.FindPropertyRelative("button").objectReferenceValue;
+                button.targetGraphic = (Image)slot.FindPropertyRelative("badge").objectReferenceValue;
+                Tint(button, 0.9f);
+                var colors = button.colors;
+                colors.disabledColor = Color.white;
+                button.colors = colors;
+            }
+            var page = Under(lobby, "Page_0_Lobby");
+            for (int index = 0; index < 4; index++)
+                Sliced(Under(page, "SkinCard_" + index).GetComponent<Image>(), "Common/panel_cell", 2f);
+        }
+
+        // The default skin's icons stand for the characters themselves. The designer drew one more skin per character,
+        // which is the first paid skin of the catalog; skins without art keep their colour swatch and name.
+        private static void SkinBadges(ClientMenuCatalog catalog)
+        {
+            var serialized = new SerializedObject(catalog);
+            Badges(serialized, ClientMenuCatalog.DefaultSkinId, "dog", "cat_cream", "rabbit_pink", "duck_white");
+            Badges(serialized, "skin_forest", "dog_hood", "cat_dark", "rabbit_purple", "duck_yellow");
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(catalog);
+        }
+
+        private static void Badges(SerializedObject catalog, string skinId, params string[] art)
+        {
+            var characters = new[]
+                { ClientCharacterId.Dog, ClientCharacterId.Cat, ClientCharacterId.Rabbit, ClientCharacterId.Duck };
+            var cosmetics = catalog.FindProperty("cosmetics");
+            var skin = Enumerable.Range(0, cosmetics.arraySize).Select(cosmetics.GetArrayElementAtIndex)
+                .First(entry => entry.FindPropertyRelative("id").stringValue == skinId);
+            var badges = skin.FindPropertyRelative("badges");
+            badges.arraySize = characters.Length;
+            for (int index = 0; index < characters.Length; index++)
+            {
+                var badge = badges.GetArrayElementAtIndex(index);
+                badge.FindPropertyRelative("character").enumValueIndex = (int)characters[index];
+                badge.FindPropertyRelative("active").objectReferenceValue = Load("Icons/Badges/badge_" + art[index]);
+                badge.FindPropertyRelative("inactive").objectReferenceValue =
+                    Load("Icons/Badges/badge_" + art[index] + "_locked");
+            }
         }
 
         private static void SkinLobby(Transform page)
@@ -76,8 +127,6 @@ namespace MushroomSurvival.ClientUI.Editor
 
             for (int index = 0; index < LobbySettings.PlayerCount; index++)
                 LocalMark(Under(Under(page, "SlotTag_" + index), "LocalMark"));
-            for (int index = 0; index < 4; index++)
-                Sliced(Under(page, "SkinCard_" + index).GetComponent<Image>(), "Common/panel_cell", 2f);
         }
 
         private static void SkinShop(Transform page, SerializedObject menu)
