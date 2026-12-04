@@ -32,9 +32,21 @@
 * `PC_RPAsset`: MSAA 4x, Shadow Distance 40, Cascade 1
 * `PC_Renderer`: SSAO 끔 (색면이 얼룩지지 않게)
 
-## 맵 모델
+## 맵 모델과 배경 텍스처
 
-`Assets/Resources/Models/Maps` 의 FBX 는 자체 머티리얼이 없어, 임포트할 때 `ToonMapModelPostprocessor` 가 툰 머티리얼을 입힙니다. `.meta` 에서 머티리얼을 직접 지정하면 그 지정이 우선합니다. 술래 버섯(`Mushroom.fbx`)은 대상이 아닙니다.
+`Assets/Resources/Models/Maps` 의 FBX 는 자체 머티리얼이 없어, 임포트할 때 `ToonMapModelPostprocessor` 가 툰 머티리얼을 입힙니다. `.meta` 에서 머티리얼을 직접 지정하면 그 지정이 우선합니다.
+
+| 머티리얼 | 텍스처 | 대상 |
+| --- | --- | --- |
+| `MapGround` | `Map_BaseColor.png` | `Map.fbx` |
+| `MapProps` | `Ob_low_DefaultMaterial_BaseColor.png` | 나머지 모델 (술래 버섯 포함) |
+| `ItemCrate` | `Ob_low_DefaultMaterial_BaseColor.png` | 아이템 상자 프리팹의 Body (`Item_Box.fbx`) |
+| `ItemCrateOutline` | 없음 | 상자 몸체 외곽선만 그리는 큐브 (`Body Outline`) |
+
+* `Ob_low.fbx` 는 소품 전체를 한 메시로 묶은 파일이고, `Ob_low_Ob_BaseColor.png` 는 같은 UV 의 단색 버전입니다. 둘 다 임포트만 했습니다.
+* 지형과 소품은 어느 씬에도 배치하지 않았습니다.
+* 아이템 상자 모델은 뚜껑이 분리되지 않은 한 메시라 열리는 `Lid` 는 기존 큐브를 그대로 씁니다. 틀과 들어간 판자로 된 메시는 자체 Inverted Hull 이 면을 가로지르는 선을 만들어, 같은 크기의 `Body Outline` 큐브가 외곽선만 그립니다.
+* 술래 버섯은 모델에 텍스처가 있으면 그 색을 그대로 쓰고, 없을 때만 `markerColor` 로 칠합니다.
 
 이후에 추가되는 URP Lit 맵 머티리얼은 `Tools > Mushroom Survival > Toon > Apply Toon Materials` 로 바꿀 수 있습니다. 이미 툰 셰이더인 머티리얼의 조절 값은 그대로 둡니다.
 
