@@ -232,6 +232,9 @@ namespace MushroomSurvival
                 "the skin row holds only the default skin and skin 1");
             yield return Shot("skin-row-locked.png");
 
+            // Items that left the catalog may still be in the save; every character is back on the defaults.
+            CheckDefaults();
+
             yield return Click("Button_Shop");
             Check(!Find("Page_0_Lobby").activeInHierarchy, "the lobby shows behind the shop");
             Check(!Find("Button_Purchase").GetComponent<Button>().interactable, "nothing selected, but buy is enabled");
@@ -249,36 +252,36 @@ namespace MushroomSurvival
             Check(Text("Text_ShopCurrency").Contains("750"), "shop balance: " + Text("Text_ShopCurrency"));
             yield return Shot("shop-bought.png");
             yield return Click("Button_Equip");
-            yield return Click("Icon_Shop_13");
-            CheckBuy(true, "150");
-            yield return Click("Button_Purchase");
-            Check(PlayerWallet.Balance == 600, "buying the playful voice");
-            Check(!Find("Icon_Shop_15").activeSelf, "the shop lists more than two skins and two voices");
+            Check(!Find("Icon_Shop_13").activeSelf, "the shop lists more than the two skins");
+            CheckNotice("ShopEmptyNotice", "음성 상품 준비 중");
+            yield return Shot("shop-voice-empty.png");
 
             yield return Click("Button_VictoryMotion");
-            yield return Click("Icon_Shop_13");
-            CheckBuy(false, "코인 부족");
-            Check(!Find("Button_Equip").GetComponent<Button>().interactable, "equip enabled for an item not owned");
-            yield return Shot("shop-not-enough.png");
-            Check(PlayerWallet.Balance == 600, "coins changed without a purchase");
+            Check(Find("Icon_Shop_11").activeSelf && !Find("Icon_Shop_12").activeSelf,
+                "the motion tab lists only the default pose");
+            CheckNotice("ShopEmptyNotice", "새 승리 모션 준비 중");
+            yield return Click("Icon_Shop_11");
+            CheckBuy(false, "보유중");
+            yield return Shot("shop-motion-empty.png");
+            Check(PlayerWallet.Balance == 750, "coins changed without a purchase");
 
             yield return Click("Button_×");
             Check(presenter.ShownModel == null, "the preview stays on after the shop closed");
             CheckIcon("SkinCard_0", false, false);
             CheckIcon("SkinCard_1", false, true);
             Check(!Part("SkinCard_1", "Price").activeSelf, "an owned skin still shows its price");
-            Check(Text("Text_Currency").Contains("600"), "lobby balance: " + Text("Text_Currency"));
+            Check(Text("Text_Currency").Contains("750"), "lobby balance: " + Text("Text_Currency"));
             yield return Shot("skin-row.png");
 
             yield return Click("Button_OpenVictoryMotion");
             Check(presenter.ShownModel != null, "no victory preview model");
-            yield return Click("PoseCard_1");
+            Check(Find("PoseCard_0").activeSelf && !Find("PoseCard_1").activeSelf,
+                "the victory window lists only the default pose");
+            CheckNotice("VictoryEmptyNotice", "새 승리 모션 준비 중");
+            yield return Click("PoseCard_0");
             yield return new WaitForSeconds(0.5f);
-            Debug.Log($"MUSHROOM_CLIENT_UI_POSE index0 playing={presenter.IsPosing}");
+            Check(!presenter.IsPosing, "the default pose has no clip");
             yield return Shot("victory-motion.png");
-            yield return Click("PoseCard_2");
-            Check(!presenter.IsPosing, "a motion without a clip must keep the default pose");
-            yield return Shot("victory-motion-no-clip.png");
             yield return Click("Button_Close");
             Check(presenter.ShownModel == null && menu.isActiveAndEnabled, "closing the victory window");
 
@@ -287,6 +290,22 @@ namespace MushroomSurvival
             yield return Shot("settings.png");
             yield return Click("Button_Leave_2");
             Check(!Find("SettingsModal").activeInHierarchy, "the settings window did not close");
+        }
+
+        private void CheckDefaults()
+        {
+            var rows = File.ReadAllLines(ClientProfileStore.SaveFilePath)
+                .Where(line => line.StartsWith("loadout,")).ToArray();
+            Check(rows.Length == 4 && rows.All(line => line.EndsWith(
+                    $",{ClientMenuCatalog.DefaultVoiceId},{ClientMenuCatalog.DefaultVictoryPoseId}")),
+                "the saved voices and poses are not the defaults: " + string.Join(" | ", rows));
+        }
+
+        private void CheckNotice(string name, string expected)
+        {
+            var notice = Find(name);
+            Check(notice.activeInHierarchy && Text(name) == expected,
+                $"{name}: shown={notice.activeInHierarchy} '{Text(name)}', expected '{expected}'");
         }
 
         private void CheckBuy(bool enabled, string label)
