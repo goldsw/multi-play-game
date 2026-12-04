@@ -23,7 +23,9 @@ namespace MushroomSurvival.ClientUI
         SelectVictoryPose = 16,
         StartMatch = 17,
         QuitGame = 18,
-        SelectSkin = 19
+        SelectSkin = 19,
+        OpenRoomSearch = 20,
+        CloseRoomSearch = 21
     }
 
     /// <summary>기존 씬 Button에 붙이고 Inspector에서 동작과 인덱스를 지정합니다.</summary>

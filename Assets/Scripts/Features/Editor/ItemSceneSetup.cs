@@ -38,13 +38,13 @@ namespace MushroomSurvival.Editor
             SoftSeparationSetup.ConfigureBoxPrefab(BoxPrefabPath);
 
             var bucket = PrepareVisual<ItemWorldObject>("WaterBucket", PrimitiveType.Cylinder,
-                new Vector3(0.38f, 0.22f, 0.38f), 0f, new Color(0.15f, 0.7f, 0.93f), moving: true);
+                new Vector3(0.6f, 0.35f, 0.6f), 0f, new Color(0.15f, 0.7f, 0.93f), moving: true);
             var puddle = PrepareVisual<ItemWorldObject>("WaterPuddle", PrimitiveType.Cylinder,
-                new Vector3(0.96f, 0.012f, 0.96f), 0.015f, new Color(0.19f, 0.68f, 0.96f));
+                new Vector3(0.96f, 0.012f, 0.96f), 0.015f, new Color(0.45f, 0.93f, 1f));
             var apple = PrepareVisual<ItemWorldObject>("AppleProjectile", PrimitiveType.Sphere,
-                Vector3.one * 0.38f, 0f, new Color(0.92f, 0.14f, 0.2f), moving: true);
+                Vector3.one * 0.65f, 0f, new Color(0.92f, 0.14f, 0.2f), moving: true);
             var banana = PrepareVisual<ItemWorldObject>("BananaPeel", PrimitiveType.Sphere,
-                new Vector3(0.55f, 0.17f, 0.4f), 0.08f, new Color(0.98f, 0.84f, 0.12f));
+                new Vector3(0.8f, 0.25f, 0.58f), 0.12f, new Color(0.98f, 0.84f, 0.12f));
             // Item boxes are placed in the InGame scene, so they are not network prefabs.
             return new[] { bucket, puddle, apple, banana };
         }
