@@ -141,6 +141,11 @@ namespace MushroomSurvival
                     if (fuse != null)
                         fuse.enabled = false;
                 }
+                // The movement and contact probes relocate players at once; every other run checks the start positions.
+                if (expectedPlayers == LobbySettings.PlayerCount &&
+                    Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-move") < 0 &&
+                    Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-contact-impulse") < 0)
+                    gameObject.AddComponent<SpawnPositionSmokeProbe>().Initialize(network);
                 if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-move") >= 0)
                     gameObject.AddComponent<MovementSmokeProbe>().Initialize(network);
                 if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-spectator-cycle") >= 0)
