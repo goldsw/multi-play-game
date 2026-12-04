@@ -180,6 +180,12 @@ namespace MushroomSurvival
                     verifyingReturn = true; // the probe quits with 0 itself; reaching quitAt means it never finished
                     quitAt = Time.realtimeSinceStartup + 90f;
                 }
+                if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-skill-icons") >= 0)
+                {
+                    gameObject.AddComponent<SkillIconSmokeProbe>().Initialize(network);
+                    verifyingReturn = true; // the probe quits with 0 itself; reaching quitAt means it never finished
+                    quitAt = Time.realtimeSinceStartup + 90f;
+                }
                 if (rules != null)
                 {
                     verifyingReturn = true; // the probe quits with 0 itself; reaching quitAt means it never finished
