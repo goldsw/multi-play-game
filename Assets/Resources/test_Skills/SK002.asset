@@ -25,3 +25,8 @@ MonoBehaviour:
   armDelay: 0
   objectLifetime: 0
   projectileSpeed: 12
+  iconSet:
+    ready: {fileID: 21300000, guid: 17c6a5624e72a728ff733c4664480a98, type: 3}
+    inUse: {fileID: 21300000, guid: 181e3f81a0b0ef54da439c3c5e69430c, type: 3}
+    cooldown: {fileID: 21300000, guid: 245fc12e6f8fd3b97c3e87454f65948a, type: 3}
+  instantUsingSeconds: 0.3

@@ -125,6 +125,15 @@ namespace MushroomSurvival
                 }
             }
 
+            var champion = controller.Director.Placements.First(placement => placement.Entry.Rank == 1).Model;
+            var crowns = FindObjectsByType<WinnerCrown>(FindObjectsSortMode.None)
+                .Where(crown => crown.gameObject.scene == controller.gameObject.scene).ToArray();
+            if (crowns.Length != 1 || !crowns[0].IsAbove(champion))
+            {
+                Fail($"Expected one crown above the first place, saw {crowns.Length}.");
+                yield break;
+            }
+
             var payout = controller.Payout;
             var mine = store.Entries.First(entry => entry.ClientId == network.LocalClientId);
             int coins = ExpectedCoins[mine.Rank - 1];

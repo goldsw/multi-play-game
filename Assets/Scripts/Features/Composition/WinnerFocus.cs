@@ -19,6 +19,7 @@ namespace MushroomSurvival
         private SessionNetworkState state;
         private ulong focusedClientId;
         private bool focused;
+        private WinnerCrown crown;
 
         public bool IsFocused => focused;
         public ulong FocusedClientId => focusedClientId;
@@ -55,6 +56,8 @@ namespace MushroomSurvival
             follow.SetOverrideTarget(winner.transform);
             follow.SetDistanceOverride(focusDistance);
             banner.Show(bannerText);
+            RemoveCrown();
+            crown = WinnerCrown.PlaceOn(winner.transform);
         }
 
         private NetworkObject FindWinner(ulong clientId)
@@ -75,6 +78,14 @@ namespace MushroomSurvival
             follow.ClearDistanceOverride();
             spectator.SetCelebrating(false);
             banner.Hide();
+            RemoveCrown();
+        }
+
+        private void RemoveCrown()
+        {
+            if (crown != null)
+                Destroy(crown.gameObject);
+            crown = null;
         }
 
         private void OnDisable()

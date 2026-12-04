@@ -63,6 +63,7 @@ namespace MushroomSurvival.ClientUI.Editor
             SetupRoomSearchPopup(lobby, serialized);
             serialized.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(menu);
+            ClientUiArtSkin.Apply(lobby);
         }
 
         // The canvas never gets smaller than 1920x1080, so the bottom controls do not run into each other on 4:3.

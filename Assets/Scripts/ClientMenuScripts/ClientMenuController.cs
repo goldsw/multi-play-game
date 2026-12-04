@@ -27,6 +27,26 @@ namespace MushroomSurvival.ClientUI
         public Text statusLabel;
     }
 
+    // 코드가 상태에 따라 바꾸는 색과 스프라이트입니다. 기본값은 아트가 없는 씬의 모습이며, 아트를 쓰는 씬이 덮어씁니다.
+    [Serializable]
+    public sealed class ClientMenuSkin
+    {
+        [Tooltip("분류 번호(ClientCosmeticKind) 순서의 상점 탭 그림입니다. 비어 있으면 색으로 선택을 표시합니다.")]
+        public Sprite[] shopTabSelected = Array.Empty<Sprite>();
+        public Sprite[] shopTabNormal = Array.Empty<Sprite>();
+        public Color shopCard = new Color(.38f, .38f, .38f, 1f);
+        public Color shopCardSelected = new Color(.2f, .36f, .52f, 1f);
+        public Color ownedText = new Color(.72f, .95f, .7f, 1f);
+        public Color affordableText = new Color(1f, .88f, .4f, 1f);
+        public Color expensiveText = new Color(1f, .62f, .6f, 1f);
+        public Color purchaseReadyText = Color.white;
+        public Color purchaseBlockedText = new Color(.25f, .25f, .25f, 1f);
+        [Tooltip("음량 슬라이더와 같은 순서의 스피커 그림입니다.")]
+        public Image[] volumeIcons = Array.Empty<Image>();
+        public Sprite speakerOn;
+        public Sprite speakerOff;
+    }
+
     /// <summary>
     /// 씬에 미리 배치된 UI를 클라이언트 데이터에 연결합니다. Canvas와 컨트롤은 Inspector에서 지정합니다.
     /// 이 클래스는 UI 오브젝트를 생성·복제·삭제하지 않습니다.
@@ -103,6 +123,9 @@ namespace MushroomSurvival.ClientUI
         private Text startButtonLabel;
         [SerializeField] private GameObject roomMessageButtonRoot;
         [SerializeField] private Text messageHistory;
+
+        [Header("Art that changes with state")]
+        [SerializeField] private ClientMenuSkin skin = new ClientMenuSkin();
 
         // 입력 필드, 음량 슬라이더와 미리보기 AudioSource입니다.
         [Header("Existing scene inputs, sliders, and audio source")]
@@ -231,6 +254,7 @@ namespace MushroomSurvival.ClientUI
                 sliderListeners.Add(new SliderListener { slider = slider, callback = callback });
                 var saved = i == 0 ? profiles.Profile.effectsVolume : i == 1 ? profiles.Profile.musicVolume : profiles.Profile.masterVolume;
                 slider.SetValueWithoutNotify(saved);
+                RefreshVolumeIcon(i, saved);
             }
         }
 
@@ -690,6 +714,7 @@ namespace MushroomSurvival.ClientUI
         // 슬라이더 순서에 따라 효과음·배경음·전체 음량을 로컬 프로필에 저장합니다.
         private void SetVolume(int index, float value)
         {
+            RefreshVolumeIcon(index, value);
             var profile = profiles.Profile;
             if (index == 0) profiles.SetVolumes(profile.masterVolume, profile.musicVolume, value);
             else if (index == 1) profiles.SetVolumes(profile.masterVolume, value, profile.effectsVolume);
@@ -698,6 +723,12 @@ namespace MushroomSurvival.ClientUI
                 AudioListener.volume = value;
                 profiles.SetVolumes(value, profile.musicVolume, profile.effectsVolume);
             }
+        }
+
+        private void RefreshVolumeIcon(int index, float value)
+        {
+            if (index >= skin.volumeIcons.Length || skin.volumeIcons[index] == null) return;
+            skin.volumeIcons[index].sprite = value > 0f ? skin.speakerOn : skin.speakerOff;
         }
 
         // 주요 메뉴 화면의 표시 데이터를 모두 갱신합니다.
@@ -862,20 +893,31 @@ namespace MushroomSurvival.ClientUI
                 {
                     var owned = economy != null && economy.Owns(item.id);
                     slot.statusLabel.text = owned ? "보유중" : $"{item.price:N0} 잎";
-                    slot.statusLabel.color = owned ? new Color(.72f, .95f, .7f, 1f)
-                        : CanAfford(item) ? new Color(1f, .88f, .4f, 1f) : new Color(1f, .62f, .6f, 1f);
+                    slot.statusLabel.color = owned ? skin.ownedText
+                        : CanAfford(item) ? skin.affordableText : skin.expensiveText;
                 }
             }
             if (selectedCosmetic != null && !visibleCosmetics.Contains(selectedCosmetic)) selectedCosmetic = null;
             RefreshSelectedCosmetic();
             for (var i = 0; i < shopTabButtons.Length; i++)
                 if (shopTabButtons[i] != null && shopTabButtons[i].image != null)
-                    shopTabButtons[i].image.color = i == shopCategoryFilter
-                        ? new Color(.2f, .36f, .52f, 1f) : new Color(.13f, .13f, .11f, 1f);
+                    PresentShopTab(shopTabButtons[i].image, i, i == shopCategoryFilter);
             for (var i = 0; i < cosmeticSlots.Length && i < visibleCosmetics.Count; i++)
                 if (cosmeticSlots[i]?.button != null && cosmeticSlots[i].button.image != null)
                     cosmeticSlots[i].button.image.color = visibleCosmetics[i] == selectedCosmetic
-                        ? new Color(.2f, .36f, .52f, 1f) : new Color(.38f, .38f, .38f, 1f);
+                        ? skin.shopCardSelected : skin.shopCard;
+        }
+
+        private void PresentShopTab(Image image, int kind, bool selected)
+        {
+            var sprites = selected ? skin.shopTabSelected : skin.shopTabNormal;
+            if (kind < sprites.Length && sprites[kind] != null)
+            {
+                image.sprite = sprites[kind];
+                image.color = Color.white;
+                return;
+            }
+            image.color = selected ? new Color(.2f, .36f, .52f, 1f) : new Color(.13f, .13f, .11f, 1f);
         }
 
         // UI의 Skin&Sound 분류는 스킨과 음성을 함께 보여주고, Victory Motion은 포즈만 보여줍니다.
@@ -932,7 +974,7 @@ namespace MushroomSurvival.ClientUI
             {
                 purchaseButtonLabel.text = item == null ? "상품 선택" : owned ? "보유중"
                     : canBuy ? $"{item.price:N0} 잎 구매" : "코인 부족";
-                purchaseButtonLabel.color = canBuy ? Color.white : new Color(.25f, .25f, .25f, 1f);
+                purchaseButtonLabel.color = canBuy ? skin.purchaseReadyText : skin.purchaseBlockedText;
             }
             if (purchaseButton != null) purchaseButton.interactable = canBuy;
         }
