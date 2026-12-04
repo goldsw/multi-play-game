@@ -16,6 +16,7 @@ namespace MushroomSurvival
         private int expectedPlayers;
         private bool succeeded;
         private bool verifyingReturn;
+        private bool lateJoinChecked;
         private float deadline;
         private float quitAt;
         private SessionRulesSmokeProbe rules;
@@ -52,6 +53,11 @@ namespace MushroomSurvival
             {
                 rules = gameObject.AddComponent<SessionRulesSmokeProbe>();
                 rules.Initialize(session, network);
+            }
+            if (!host && LateJoinSmokeProbe.IsRequested)
+            {
+                gameObject.AddComponent<LateJoinSmokeProbe>().Initialize(session, joinCode);
+                return;
             }
             try
             {
@@ -195,6 +201,18 @@ namespace MushroomSurvival
                     verifyingReturn = true; // the probe quits with 0 itself; reaching quitAt means it never finished
                     quitAt = Time.realtimeSinceStartup + 90f;
                 }
+                if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-rematch") >= 0)
+                {
+                    gameObject.AddComponent<RematchSmokeProbe>().Initialize(session, network);
+                    verifyingReturn = true; // the probe quits with 0 itself; reaching quitAt means it never finished
+                    quitAt = Time.realtimeSinceStartup + 200f;
+                }
+                // The match has to be running still when the late player has been turned away.
+                if (LateJoinSmokeProbe.IsAwaited)
+                {
+                    verifyingReturn = true; // cleared by the check below
+                    quitAt = Time.realtimeSinceStartup + 60f;
+                }
                 if (rules != null)
                 {
                     verifyingReturn = true; // the probe quits with 0 itself; reaching quitAt means it never finished
@@ -207,13 +225,23 @@ namespace MushroomSurvival
                     _ = VerifyInGameReturnAsync();
                 }
             }
+            // Every peer checks the match well before the first one quits, which the others would see as a loss.
+            if (succeeded && LateJoinSmokeProbe.IsAwaited && !lateJoinChecked &&
+                Time.realtimeSinceStartup >= quitAt - 8f)
+            {
+                lateJoinChecked = true;
+                verifyingReturn = session.State.Status != SessionStatus.Playing ||
+                    session.State.PlayerCount != expectedPlayers;
+                if (!verifyingReturn)
+                    Debug.Log($"MUSHROOM_LATE_JOIN_MATCH_UNHARMED peer={network.LocalClientId}");
+            }
             if (succeeded && Time.realtimeSinceStartup >= quitAt)
             {
                 if (verifyingReturn)
                     Debug.LogError("MUSHROOM_SMOKE_FAILED InGame return timed out.");
                 Application.Quit(verifyingReturn ? 1 : 0);
             }
-            else if (!succeeded && Time.realtimeSinceStartup >= deadline)
+            else if (!succeeded && Time.realtimeSinceStartup >= deadline && (host || !LateJoinSmokeProbe.IsRequested))
             {
                 Debug.LogError("MUSHROOM_SMOKE_FAILED phase=" + session.State.Status +
                     " count=" + session.State.PlayerCount + " message=" + session.State.Message);

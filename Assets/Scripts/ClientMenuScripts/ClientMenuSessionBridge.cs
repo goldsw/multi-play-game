@@ -58,7 +58,7 @@ namespace MushroomSurvival.ClientUI
             // A failed join ends back in the own room, and its message is replaced by the next room update.
             if (menu != null && sessionManager != null && (sessionManager.State.LocalIsHost ||
                 sessionManager.State.Status == MushroomSurvival.SessionStatus.Failed))
-                menu.PresentRoomJoinFailure();
+                menu.PresentRoomJoinFailure(sessionManager.JoinRejection);
         }
 
         private void OnHostRetryRequested()

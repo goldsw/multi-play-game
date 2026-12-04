@@ -3,6 +3,7 @@ using System;
 using System.Collections;
 using System.Linq;
 using MushroomSurvival.ClientUI;
+using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -17,9 +18,14 @@ namespace MushroomSurvival
     /// </summary>
     public sealed class SessionRulesSmokeProbe : MonoBehaviour
     {
+        // The host tells a guest when to leave. Nothing a guest can see on its own says that the host is ready for it:
+        // the match may already have picked guest 3 as the first tagger, and timed waits race the host's.
+        private const string LeaveMessage = "MushroomSmoke.Rules.Leave";
+
         private NetworkManager network;
         private SessionManager session;
         private SessionNetworkState state;
+        private bool leaveRequested;
 
         public bool LobbyVerified { get; private set; }
 
@@ -38,6 +44,9 @@ namespace MushroomSurvival
                 return state != null && state.IsSpawned && session.State.Status == SessionStatus.Lobby &&
                     state.PlayerCount == LobbySettings.PlayerCount;
             });
+            if (!network.IsServer)
+                network.CustomMessagingManager.RegisterNamedMessageHandler(LeaveMessage,
+                    (sender, reader) => leaveRequested = true);
             yield return new WaitForSeconds(2f);
             if (!VerifyLobby("joined"))
                 yield break;
@@ -111,6 +120,7 @@ namespace MushroomSurvival
                 Fail("could not make guest 3 the tagger.");
                 yield break;
             }
+            AskToLeave(3);
             yield return Wait("guest 3 leaving", 20f, () => !network.ConnectedClients.ContainsKey(3));
             yield return new WaitForSeconds(1f);
             if (!VerifyRunning("tagger left", 3))
@@ -129,6 +139,7 @@ namespace MushroomSurvival
             if (!VerifyRunning("eliminated player dropped", 2))
                 yield break;
 
+            AskToLeave(1);
             yield return Wait("guest 1 leaving", 30f, () => !network.ConnectedClients.ContainsKey(1));
             yield return Wait("the winner announcement", 2f, () => state.Winner.IsActive);
             if (state.Winner.ClientId != NetworkManager.ServerClientId || state.Status != SessionStatus.Playing)
@@ -154,6 +165,13 @@ namespace MushroomSurvival
             Application.Quit(0);
         }
 
+        private void AskToLeave(ulong clientId)
+        {
+            using var writer = new FastBufferWriter(sizeof(byte), Allocator.Temp);
+            writer.WriteValueSafe((byte)1);
+            network.CustomMessagingManager.SendNamedMessage(LeaveMessage, clientId, writer);
+        }
+
         private bool VerifyRunning(string step, int expectedPlayers)
         {
             var players = network.ConnectedClientsList.Select(client => client.PlayerObject).ToArray();
@@ -175,9 +193,8 @@ namespace MushroomSurvival
             var player = network.LocalClient.PlayerObject;
             if (id == 3)
             {
-                yield return Wait("becoming the tagger", 20f, () => player.GetComponent<SkillCaster>().IsTagger);
-                // Longer than the host's wait: the match may have picked this guest as the first tagger.
-                yield return new WaitForSeconds(3f);
+                yield return Wait("the host asking to leave as the tagger", 30f,
+                    () => leaveRequested && player.GetComponent<SkillCaster>().IsTagger);
             }
             else if (id == 2)
             {
@@ -196,9 +213,8 @@ namespace MushroomSurvival
             }
             else
             {
-                yield return Wait("both other guests being gone", 90f, () =>
+                yield return Wait("the host asking to leave", 90f, () => leaveRequested &&
                     network.SpawnManager.SpawnedObjectsList.Count(item => item.IsPlayerObject) == 2);
-                yield return new WaitForSeconds(3f);
                 if (state.Status != SessionStatus.Playing || state.Winner.IsActive || state.PlayerCount != 2)
                 {
                     Fail($"the match did not go on: status={state.Status} players={state.PlayerCount}.");
