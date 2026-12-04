@@ -21,3 +21,8 @@ MonoBehaviour:
   effect: {fileID: 11400000, guid: 05c11ac1fe944d64a03ca79ff144093b, type: 2}
   charges: 1
   cooldownAfterEffect: 1
+  iconSet:
+    ready: {fileID: 21300000, guid: 661aeb4d27ad4e77f7b26e8bca944340, type: 3}
+    inUse: {fileID: 21300000, guid: 5cd29c88fdc25fe6f267f4f73bc9eec9, type: 3}
+    cooldown: {fileID: 21300000, guid: 25375788922670aa6bf1b37eb49446fc, type: 3}
+  instantUsingSeconds: 0.3

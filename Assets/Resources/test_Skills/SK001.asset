@@ -27,3 +27,8 @@ MonoBehaviour:
   objectLifetime: 0
   projectileSpeed: 12
   cooldownAfterEffect: 0
+  iconSet:
+    ready: {fileID: 21300000, guid: 4bbb948f053efc5269392a7ffbe045a4, type: 3}
+    inUse: {fileID: 21300000, guid: 1b2aab44ed981f5cb0a9300e0d65ddba, type: 3}
+    cooldown: {fileID: 21300000, guid: 92e0067f8c247206f579bc41c0b83875, type: 3}
+  instantUsingSeconds: 0.3

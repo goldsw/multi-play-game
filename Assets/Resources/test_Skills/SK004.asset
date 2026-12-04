@@ -24,3 +24,8 @@ MonoBehaviour:
   objectLimit: 2
   armDelay: 0.8
   objectLifetime: 10
+  iconSet:
+    ready: {fileID: 21300000, guid: eeb3dbefb61f1b49495fba7e40520684, type: 3}
+    inUse: {fileID: 21300000, guid: 6fac1cacfa893c0e60e6c20a30613f83, type: 3}
+    cooldown: {fileID: 21300000, guid: 11ef762985f8f5fa0e1b1dfee761e887, type: 3}
+  instantUsingSeconds: 0.3
