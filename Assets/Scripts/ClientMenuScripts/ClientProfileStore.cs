@@ -166,6 +166,10 @@ namespace MushroomSurvival.ClientUI
                 foreach (var character in catalog.characters)
                     if (character != null && LoadoutFor(character.id) == null)
                         Profile.characterLoadouts.Add(new ClientCharacterLoadout { character = character.id });
+            // A save can still name a skin that has since left the catalog; that character wears the default one.
+            foreach (var loadout in Profile.characterLoadouts)
+                if (loadout != null && catalog.FindCosmetic(loadout.equippedSkinId)?.kind != ClientCosmeticKind.Skin)
+                    loadout.equippedSkinId = ClientMenuCatalog.DefaultSkinId;
         }
 
         private void Save()

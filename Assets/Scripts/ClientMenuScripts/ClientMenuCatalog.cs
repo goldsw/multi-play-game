@@ -33,6 +33,15 @@ namespace MushroomSurvival.ClientUI
         public bool hasAssignedSkill;
     }
 
+    // 한 캐릭터가 스킨을 입은 모습의 동그란 아이콘입니다. 비활성 그림은 어둡게 처리된 버전입니다.
+    [Serializable]
+    public sealed class ClientSkinBadge
+    {
+        public ClientCharacterId character;
+        public Sprite active;
+        public Sprite inactive;
+    }
+
     // 스킨, 음성, 승리 포즈의 상품 정보와 미리보기 에셋입니다.
     [Serializable]
     public sealed class ClientCosmeticDefinition
@@ -58,6 +67,16 @@ namespace MushroomSurvival.ClientUI
         public ClientRendererMaterialOverride[] materialOverrides = Array.Empty<ClientRendererMaterialOverride>();
         [Tooltip("Material 에셋이 아직 없는 스킨을 구분하는 임시 색입니다. 알파가 0이면 원래 색입니다.")]
         public Color tint = Color.clear;
+        [Tooltip("스킨의 캐릭터별 아이콘입니다. 없는 상품은 색 견본과 이름으로 표시합니다.")]
+        public ClientSkinBadge[] badges = Array.Empty<ClientSkinBadge>();
+
+        // 두 그림이 모두 연결된 아이콘만 반환합니다.
+        public ClientSkinBadge BadgeFor(ClientCharacterId id)
+        {
+            if (badges == null) return null;
+            return Array.Find(badges, entry => entry != null && entry.character == id &&
+                                               entry.active != null && entry.inactive != null);
+        }
     }
 
     // 아이템 안내 화면의 메타데이터입니다. 실제 효과 실행은 담당하지 않습니다.
@@ -84,6 +103,9 @@ namespace MushroomSurvival.ClientUI
     [CreateAssetMenu(fileName = "ClientMenuCatalog", menuName = "Mushroom Survival/Client Menu Catalog")]
     public sealed class ClientMenuCatalog : ScriptableObject
     {
+        // 캐릭터 선택 줄은 이 스킨의 아이콘으로 캐릭터를 보여 줍니다.
+        public const string DefaultSkinId = "skin_default";
+
         // 처음 실행할 때 지갑에 들어가는 잎입니다. 경기 보상량은 Result 씬이 정합니다.
         [Header("Economy defaults (also configured in ClientMenuCatalog.asset)")]
         [Min(0)] public int startingCurrency = 1000;

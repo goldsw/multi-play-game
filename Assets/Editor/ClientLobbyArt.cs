@@ -24,6 +24,10 @@ namespace MushroomSurvival.ClientUI.Editor
         public static Sprite Rounded => Sprite("Rounded", RoundRadius, p =>
             White * Fill(RoundBox(p, Vector2.zero, new Vector2(64f, 64f), RoundRadius)));
 
+        // White on transparent, so the Image colour tints it.
+        public static Sprite Ring => Sprite("Ring", 0f, p =>
+            White * Fill(Mathf.Max(Circle(p, Vector2.zero, 63f), -Circle(p, Vector2.zero, 54f))));
+
         public static Sprite Coin => Sprite("Coin", 0f, p =>
         {
             var face = Color.Lerp(Hex(0xE89A0C), Hex(0xFFD02E), Fill(Circle(p, Vector2.zero, 48f)));

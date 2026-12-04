@@ -13,6 +13,9 @@ namespace MushroomSurvival.ClientUI
         public Button button;
         public Text label;
         public Image portrait;
+        [Tooltip("캐릭터 아이콘입니다. 연결된 아이콘이 있으면 이름 대신 보여 줍니다.")]
+        public Image badge;
+        public GameObject selectionRing;
     }
 
     // 상품 버튼과 이름·아이콘 표시 참조를 하나의 슬롯으로 묶습니다.
@@ -25,6 +28,14 @@ namespace MushroomSurvival.ClientUI
         public Image icon;
         [Tooltip("씬에 미리 만든 아이템 카드 안의 보유/구매 상태 표시입니다.")]
         public Text statusLabel;
+        [Tooltip("상품 아이콘입니다. 연결된 아이콘이 있으면 색 견본 대신 보여 줍니다.")]
+        public Image badge;
+        public GameObject selectionRing;
+        [Tooltip("아이콘 아래의 가격 표시입니다. 이 표시가 있는 슬롯은 아이콘일 때 이름과 상태를 숨깁니다.")]
+        public Text badgeCaption;
+        [Tooltip("아이콘일 때의 슬롯 너비입니다. 0이면 너비를 바꾸지 않습니다.")]
+        public float badgeWidth;
+        public float textWidth;
     }
 
     // 코드가 상태에 따라 바꾸는 색과 스프라이트입니다. 기본값은 아트가 없는 씬의 모습이며, 아트를 쓰는 씬이 덮어씁니다.
@@ -427,14 +438,48 @@ namespace MushroomSurvival.ClientUI
                 var skin = visibleSkins[i];
                 var owned = economy.Owns(skin.id);
                 var equipped = owned && skin.id == equippedId;
-                if (slot.label != null) slot.label.text = skin.displayName;
+                var badged = PresentBadge(slot.badge, slot.selectionRing, skin.BadgeFor(character), owned, equipped);
+                if (slot.label != null)
+                {
+                    slot.label.text = skin.displayName;
+                    slot.label.gameObject.SetActive(!badged);
+                }
                 if (slot.statusLabel != null)
+                {
                     slot.statusLabel.text = equipped ? "사용 중" : owned ? "보유중" : $"잠김 · {skin.price:N0} 잎";
-                if (slot.icon != null) slot.icon.color = SwatchColor(skin, owned);
+                    slot.statusLabel.gameObject.SetActive(!badged);
+                }
+                if (slot.badgeCaption != null)
+                {
+                    slot.badgeCaption.text = $"잠김 · {skin.price:N0} 잎";
+                    slot.badgeCaption.gameObject.SetActive(badged && !owned);
+                }
+                if (slot.icon != null)
+                {
+                    slot.icon.color = SwatchColor(skin, owned);
+                    slot.icon.gameObject.SetActive(!badged);
+                }
+                var width = badged ? slot.badgeWidth : slot.textWidth;
+                if (width > 0f && slot.root != null && slot.root.transform is RectTransform rect)
+                    rect.sizeDelta = new Vector2(width, rect.sizeDelta.y);
                 if (slot.button != null && slot.button.image != null)
-                    slot.button.image.color = equipped ? new Color(.72f, .93f, .7f, 1f)
+                    slot.button.image.color = badged ? Color.clear
+                        : equipped ? new Color(.72f, .93f, .7f, 1f)
                         : owned ? new Color(.97f, .97f, .95f, 1f) : new Color(.55f, .55f, .56f, 1f);
             }
+        }
+
+        // 아이콘이 있으면 상태에 맞는 그림과 선택 테두리를 보여 주고 true를 반환합니다.
+        private static bool PresentBadge(Image badge, GameObject ring, ClientSkinBadge art, bool active, bool selected)
+        {
+            var shown = badge != null && art != null;
+            if (badge != null)
+            {
+                badge.gameObject.SetActive(shown);
+                if (shown) badge.sprite = active ? art.active : art.inactive;
+            }
+            SetActiveIfAssigned(ring, shown && selected);
+            return shown;
         }
 
         private static Color SwatchColor(ClientCosmeticDefinition item, bool owned)
@@ -776,14 +821,21 @@ namespace MushroomSurvival.ClientUI
                 if (slot == null) continue;
                 var definition = catalog.characters != null && i < catalog.characters.Count ? catalog.characters[i] : null;
                 var selectable = IsSelectableCharacter(definition);
+                var selected = selectable && definition.id == character.id;
+                var taken = selectable && !selected && takenCharacters.Contains(definition.id);
                 if (slot.button != null)
                 {
                     slot.button.gameObject.SetActive(selectable);
-                    slot.button.interactable = selectable && definition.id != character.id &&
-                                               !takenCharacters.Contains(definition.id);
+                    slot.button.interactable = selectable && !selected && !taken;
                 }
                 if (!selectable) continue;
-                if (slot.label != null) slot.label.text = definition.displayName + (definition.id == character.id ? " ✓" : string.Empty);
+                var art = catalog.FindCosmetic(ClientMenuCatalog.DefaultSkinId)?.BadgeFor(definition.id);
+                var badged = PresentBadge(slot.badge, slot.selectionRing, art, !taken, selected);
+                if (slot.label != null)
+                {
+                    slot.label.text = definition.displayName + (selected ? " ✓" : string.Empty);
+                    slot.label.gameObject.SetActive(!badged);
+                }
                 if (slot.portrait != null && definition.portrait != null) slot.portrait.sprite = definition.portrait;
             }
         }
@@ -885,8 +937,11 @@ namespace MushroomSurvival.ClientUI
                 if (!hasItem) continue;
                 var item = visibleCosmetics[i];
                 if (slot.label != null) slot.label.text = item.displayName;
+                var badged = PresentBadge(slot.badge, slot.selectionRing,
+                    item.BadgeFor(profiles.Profile.selectedCharacter), economy != null && economy.Owns(item.id), false);
                 if (slot.icon != null)
                 {
+                    slot.icon.gameObject.SetActive(!badged);
                     if (item.icon != null) slot.icon.sprite = item.icon;
                     slot.icon.color = item.icon != null ? Color.white : SwatchColor(item, true);
                 }
