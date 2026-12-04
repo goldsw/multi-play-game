@@ -47,6 +47,7 @@ namespace MushroomSurvival.Editor
             ResultPresentationSetup.Configure(scene, root);
 
             MultiplayerSceneSetup.ApplyAmbientLight(scene);
+            ToonMaterialSetup.ApplySceneLook(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
             if (!EditorBuildSettings.scenes.Any(item => item.path == ScenePath && item.enabled))
             {
@@ -101,6 +102,8 @@ namespace MushroomSurvival.Editor
                     step.transform.SetParent(podiumTransform, false);
                     step.transform.localScale = new Vector3(1.8f, slot.Height, 1.8f);
                     step.transform.localPosition = slot.Center + new Vector3(0f, slot.Height * 0.5f, 0f);
+                    step.GetComponent<Renderer>().sharedMaterial = ToonMaterialSetup.LoadOrCreate(
+                        ToonMaterialSetup.ResultStepPath, ToonMaterialSetup.ResultStepColor);
                 }
             }
 

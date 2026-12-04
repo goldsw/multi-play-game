@@ -26,7 +26,7 @@ namespace MushroomSurvival
         private float bobFrequency = 1.2f;
         [SerializeField, Min(0f)] private float swayDegrees = 8f;
         [SerializeField, Min(0.1f)] private float ringRadius = 0.95f;
-        [SerializeField, Tooltip("The model imports with a plain grey material.")]
+        [SerializeField, Tooltip("Used only while the model has no texture of its own.")]
         private Color markerColor = new(0.9f, 0.1f, 0.08f, 1f);
 
         private SkillCaster caster;
@@ -113,7 +113,9 @@ namespace MushroomSurvival
                 if (markerMaterial == null && renderer.sharedMaterial != null)
                 {
                     markerMaterial = new Material(renderer.sharedMaterial);
-                    markerMaterial.SetColor("_BaseColor", markerColor);
+                    // A painted model keeps its own colours; the red floor ring still marks the role.
+                    if (markerMaterial.GetTexture("_BaseMap") == null)
+                        markerMaterial.SetColor("_BaseColor", markerColor);
                 }
                 if (markerMaterial != null)
                     renderer.sharedMaterial = markerMaterial;
