@@ -13,6 +13,8 @@ namespace MushroomSurvival
         public sealed class Logo
         {
             public string name;
+            [Tooltip("The event raised as this logo starts to appear. OtherLogo raises only the static event.")]
+            public GameStartStage stage;
             [Tooltip("Left empty, the placeholder text is shown instead.")]
             public Sprite image;
             public string placeholderText;
@@ -23,11 +25,15 @@ namespace MushroomSurvival
             [Min(0f)] public float hold = 1.2f;
             [Tooltip("0 keeps the logo until the next step starts; the last one then dissolves into the white.")]
             [Min(0f)] public float fadeOut = 0.4f;
+            [Tooltip("Optional. Played once as this logo starts to appear.")]
+            public AudioClip sound;
         }
 
         [Tooltip("Shown from top to bottom.")]
         [SerializeField] private List<Logo> logos = new();
         [SerializeField, Min(0f)] private float whiteFadeIn = 0.6f;
+        [Tooltip("Optional. Played once as the screen starts to turn white.")]
+        [SerializeField] private AudioClip whiteFadeSound;
         [SerializeField, Min(0f)] private float whiteHold = 0.4f;
         [Tooltip("The white fades away and uncovers the lobby.")]
         [SerializeField, Min(0f)] private float reveal = 0.9f;
@@ -38,10 +44,19 @@ namespace MushroomSurvival
 
         public IReadOnlyList<Logo> Logos => logos;
         public float WhiteFadeIn => whiteFadeIn;
+        public AudioClip WhiteFadeSound => whiteFadeSound;
         public float WhiteHold => whiteHold;
         public float Reveal => reveal;
         public bool Skippable => skippable;
         public bool PlayInEditor => playInEditor;
+
+        // The white fade is not a logo: a logo claiming it would swallow the real one.
+        private void OnValidate()
+        {
+            foreach (var logo in logos)
+                if (logo.stage == GameStartStage.WhiteFade)
+                    logo.stage = GameStartStage.OtherLogo;
+        }
 
         public void SetLogos(IEnumerable<Logo> steps) => logos = new List<Logo>(steps);
     }

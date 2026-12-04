@@ -7,7 +7,17 @@ using UnityEngine.UI;
 
 namespace MushroomSurvival
 {
+    /// <summary>A moment of the presentation that sounds and other follow-ups can hook into.</summary>
     public enum GameStartStage
+    {
+        OtherLogo,
+        TeamLogo,
+        GameLogo,
+        WhiteFade
+    }
+
+    /// <summary>The step of the timeline the presentation is in.</summary>
+    public enum GameStartPhase
     {
         Waiting,
         Black,
@@ -35,12 +45,24 @@ namespace MushroomSurvival
         [SerializeField] private Image logoImage;
         [SerializeField] private Text logoText;
         [SerializeField] private Image white;
+        [SerializeField] private UnityEvent onTeamLogoShown = new();
+        [SerializeField] private UnityEvent onGameLogoShown = new();
+        [SerializeField] private UnityEvent onWhiteFadeStarted = new();
         [SerializeField] private UnityEvent completed = new();
 
+        private AudioSource audioSource;
         private Font koreanFont;
+        private int startedStages;
         private bool playing;
         private bool canSkip;
         private bool skipRequested;
+
+        /// <summary>
+        /// Raised as a logo starts to appear and as the screen starts to turn white, at most once per stage.
+        /// A logo that a skip passes over never appears and raises nothing; WhiteFade is raised by every
+        /// presentation that plays. Runs that do not play the presentation raise only Completed.
+        /// </summary>
+        public static event Action<GameStartStage> StageStarted;
 
         /// <summary>Raised once per run of the app, when the lobby is fully visible.</summary>
         public static event Action Completed;
@@ -48,9 +70,12 @@ namespace MushroomSurvival
         /// <summary>True once Completed has been raised. Late subscribers check this first.</summary>
         public static bool HasCompleted { get; private set; }
 
-        public GameStartStage Stage { get; private set; }
+        public GameStartPhase Phase { get; private set; }
         public int LogoIndex { get; private set; } = -1;
         public bool Skipped => skipRequested;
+        public UnityEvent OnTeamLogoShown => onTeamLogoShown;
+        public UnityEvent OnGameLogoShown => onGameLogoShown;
+        public UnityEvent OnWhiteFadeStarted => onWhiteFadeStarted;
         public UnityEvent CompletedEvent => completed;
 
         public void Configure(GameStartSequenceConfig sequenceConfig, GameObject overlayRoot, Image blackScreen,
@@ -68,6 +93,7 @@ namespace MushroomSurvival
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
+            StageStarted = null;
             Completed = null;
             HasCompleted = false;
         }
@@ -128,38 +154,85 @@ namespace MushroomSurvival
                 var logo = config.Logos[index];
                 LogoIndex = index;
                 HideLogo();
-                yield return Run(GameStartStage.Black, logo.blackBefore, null);
+                yield return Run(GameStartPhase.Black, logo.blackBefore, null);
+                if (skipRequested)
+                    break;
                 ShowLogo(logo);
-                yield return Run(GameStartStage.LogoFadeIn, logo.fadeIn, SetLogoAlpha);
-                yield return Run(GameStartStage.LogoHold, logo.hold, null);
+                BeginStage(logo.stage, logo.sound);
+                yield return Run(GameStartPhase.LogoFadeIn, logo.fadeIn, SetLogoAlpha);
+                yield return Run(GameStartPhase.LogoHold, logo.hold, null);
                 if (logo.fadeOut > 0f)
-                    yield return Run(GameStartStage.LogoFadeOut, logo.fadeOut, t => SetLogoAlpha(1f - t));
+                    yield return Run(GameStartPhase.LogoFadeOut, logo.fadeOut, t => SetLogoAlpha(1f - t));
             }
 
             // From here a skip would only cut the transition the skip itself leads to.
             canSkip = false;
-            yield return Run(GameStartStage.WhiteFadeIn, config.WhiteFadeIn, t => SetAlpha(white, t));
+            BeginStage(GameStartStage.WhiteFade, config.WhiteFadeSound);
+            yield return Run(GameStartPhase.WhiteFadeIn, config.WhiteFadeIn, t => SetAlpha(white, t));
             black.enabled = false;
             HideLogo();
-            yield return Run(GameStartStage.WhiteHold, config.WhiteHold, null);
-            yield return Run(GameStartStage.Reveal, config.Reveal, t => SetAlpha(white, 1f - t));
+            yield return Run(GameStartPhase.WhiteHold, config.WhiteHold, null);
+            yield return Run(GameStartPhase.Reveal, config.Reveal, t => SetAlpha(white, 1f - t));
         }
 
-        // Advances one stage, passing its progress from 0 to 1. A skip ends the logo stages where they are.
-        private IEnumerator Run(GameStartStage stage, float seconds, Action<float> apply)
+        // Advances one phase, passing its progress from 0 to 1. A skip ends the logo phases where they are.
+        private IEnumerator Run(GameStartPhase phase, float seconds, Action<float> apply)
         {
-            bool skippableStage = canSkip;
-            if (skippableStage && skipRequested)
+            bool skippablePhase = canSkip;
+            if (skippablePhase && skipRequested)
                 yield break;
-            Stage = stage;
+            Phase = phase;
             for (float elapsed = 0f; elapsed < seconds; elapsed += Mathf.Min(Time.unscaledDeltaTime, LongestStep))
             {
                 apply?.Invoke(elapsed / seconds);
                 yield return null;
-                if (skippableStage && skipRequested)
+                if (skippablePhase && skipRequested)
                     yield break;
             }
             apply?.Invoke(1f);
+        }
+
+        // Handler failures are logged here: thrown out of the coroutine they would leave the overlay up for good.
+        private void BeginStage(GameStartStage stage, AudioClip sound)
+        {
+            int bit = 1 << (int)stage;
+            bool repeated = (startedStages & bit) != 0;
+            startedStages |= bit;
+            PlaySound(sound);
+            // Several unnamed logos may play, but they share no event that could be raised twice.
+            if (repeated)
+                return;
+            Debug.Log($"MUSHROOM_START_SEQUENCE_STAGE {stage} at {Time.realtimeSinceStartup:F1}s");
+            try
+            {
+                StageStarted?.Invoke(stage);
+                StageEvent(stage)?.Invoke();
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception, this);
+            }
+        }
+
+        private UnityEvent StageEvent(GameStartStage stage) => stage switch
+        {
+            GameStartStage.TeamLogo => onTeamLogoShown,
+            GameStartStage.GameLogo => onGameLogoShown,
+            GameStartStage.WhiteFade => onWhiteFadeStarted,
+            _ => null
+        };
+
+        // One source for every stage; a sound still ringing is not cut off by the next one.
+        private void PlaySound(AudioClip sound)
+        {
+            if (sound == null)
+                return;
+            if (audioSource == null && !TryGetComponent(out audioSource))
+            {
+                audioSource = gameObject.AddComponent<AudioSource>();
+                audioSource.playOnAwake = false;
+            }
+            audioSource.PlayOneShot(sound);
         }
 
         private void ShowLogo(GameStartSequenceConfig.Logo logo)
@@ -195,7 +268,7 @@ namespace MushroomSurvival
 
         private void Complete(string how)
         {
-            Stage = GameStartStage.Done;
+            Phase = GameStartPhase.Done;
             if (HasCompleted)
                 return;
             HasCompleted = true;

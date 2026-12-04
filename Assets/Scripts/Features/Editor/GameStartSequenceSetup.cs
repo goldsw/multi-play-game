@@ -91,12 +91,12 @@ namespace MushroomSurvival.Editor
                 {
                     new GameStartSequenceConfig.Logo
                     {
-                        name = "Team", placeholderText = "팀 이름", size = new Vector2(1200f, 400f),
+                        name = "Team", stage = GameStartStage.TeamLogo, placeholderText = "팀 이름", size = new Vector2(1200f, 400f),
                         blackBefore = 0.6f, fadeIn = 0.6f, hold = 1.2f, fadeOut = 0.5f
                     },
                     new GameStartSequenceConfig.Logo
                     {
-                        name = GameLogoName, image = gameLogo, size = new Vector2(1500f, 750f),
+                        name = GameLogoName, stage = GameStartStage.GameLogo, image = gameLogo, size = new Vector2(1500f, 750f),
                         blackBefore = 0.3f, fadeIn = 0.7f, hold = 1.6f, fadeOut = 0f
                     }
                 });
