@@ -30,6 +30,12 @@ namespace MushroomSurvival
             var spawner = FindFirstObjectByType<NetworkPlayerSpawner>();
             var players = network.SpawnManager.SpawnedObjectsList.Where(item => item.IsPlayerObject)
                 .OrderBy(item => item.OwnerClientId).ToArray();
+            var state = FindFirstObjectByType<SessionNetworkState>();
+            if (state != null && state.IsSpawned && state.PlayerCount < LobbySettings.PlayerCount)
+            {
+                Debug.Log($"MUSHROOM_SPAWN_SKIPPED peer={network.LocalClientId} a player already left the match.");
+                yield break;
+            }
             if (spawner == null || players.Length != LobbySettings.PlayerCount)
             {
                 Fail($"expected a spawner and {LobbySettings.PlayerCount} players, found {players.Length}.");

@@ -141,10 +141,13 @@ namespace MushroomSurvival
                     if (fuse != null)
                         fuse.enabled = false;
                 }
-                // The movement and contact probes relocate players at once; every other run checks the start positions.
+                // The movement, contact and fuse probes relocate players at once and the return run empties the match, so
+                // those skip the start position check.
                 if (expectedPlayers == LobbySettings.PlayerCount &&
                     Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-move") < 0 &&
-                    Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-contact-impulse") < 0)
+                    Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-contact-impulse") < 0 &&
+                    Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-fuse-match") < 0 &&
+                    Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-ingame-return") < 0)
                     gameObject.AddComponent<SpawnPositionSmokeProbe>().Initialize(network);
                 if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-move") >= 0)
                     gameObject.AddComponent<MovementSmokeProbe>().Initialize(network);
