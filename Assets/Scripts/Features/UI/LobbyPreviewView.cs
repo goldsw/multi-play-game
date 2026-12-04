@@ -13,6 +13,10 @@ namespace MushroomSurvival
         public Text characterName;
         public GameObject hostMark;
         public GameObject localMark;
+        [Tooltip("The slot's place on the floor and the question mark shown over it while nobody stands there.")]
+        public Transform spot;
+        public RectTransform emptyMark;
+        public float emptyMarkHeight = 0.65f;
     }
 
     /// <summary>
@@ -63,6 +67,7 @@ namespace MushroomSurvival
         {
             shownState = state;
             EnsureSlotModelStorage();
+            ShowEmptyMarks(state);
             if (lobbySlots == null)
                 return;
 
@@ -104,6 +109,28 @@ namespace MushroomSurvival
             }
         }
 
+        private void ShowEmptyMarks(SessionData state)
+        {
+            var slots = state?.Status == SessionStatus.Lobby ? state.Slots : null;
+            for (int index = 0; index < tags.Length; index++)
+            {
+                if (tags[index]?.emptyMark == null)
+                    continue;
+                tags[index].emptyMark.gameObject.SetActive(
+                    slots == null || index >= slots.Count || !slots[index].Occupied);
+                PlaceEmptyMark(index);
+            }
+        }
+
+        private void PlaceEmptyMark(int index)
+        {
+            var tag = tags[index];
+            if (viewCamera == null || tag?.spot == null || tag.emptyMark == null)
+                return;
+            var screen = viewCamera.WorldToScreenPoint(tag.spot.position + Vector3.up * tag.emptyMarkHeight);
+            tag.emptyMark.position = new Vector3(screen.x, screen.y, 0f);
+        }
+
         private void ShowTag(int index, bool occupied, LobbySlotData slot)
         {
             if (index >= tags.Length || tags[index]?.root == null)
@@ -127,7 +154,10 @@ namespace MushroomSurvival
         private void LateUpdate()
         {
             for (int index = 0; index < tags.Length; index++)
+            {
                 PlaceTag(index);
+                PlaceEmptyMark(index);
+            }
         }
 
         private static bool IsLocal(LobbySlotData slot)
@@ -146,9 +176,10 @@ namespace MushroomSurvival
             if (renderer == null)
                 return;
             var bounds = renderer.bounds;
-            var head = new Vector3(bounds.center.x, bounds.max.y, bounds.center.z);
-            var screen = viewCamera.WorldToScreenPoint(head);
-            tags[index].root.position = new Vector3(screen.x, screen.y, 0f);
+            var screen = viewCamera.WorldToScreenPoint(new Vector3(bounds.center.x, bounds.max.y, bounds.center.z));
+            // The camera looks down, so the far top edge of a wide model reaches higher on screen than its centre.
+            var farTop = viewCamera.WorldToScreenPoint(new Vector3(bounds.center.x, bounds.max.y, bounds.max.z));
+            tags[index].root.position = new Vector3(screen.x, Mathf.Max(screen.y, farTop.y), 0f);
         }
 
         // The slot's own mesh only: models hanging under the slot are aligned by themselves.
