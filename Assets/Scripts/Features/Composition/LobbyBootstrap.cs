@@ -28,7 +28,7 @@ namespace MushroomSurvival
             var slots = new SlotManager();
             networkState.Initialize(slots);
             gameObject.AddComponent<LobbyConnectionGate>().Initialize(networkManager, networkState, slots);
-            ISessionConnector connector = new RelaySessionConnector();
+            ISessionConnector connector = new RelaySessionConnector("default" + LocalInstance.Suffix);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             var smokeTest = LobbySmokeRunner.TryGetRole(out var smokeHost, out var smokeRelay, out var smokeCode);
             if (smokeTest)

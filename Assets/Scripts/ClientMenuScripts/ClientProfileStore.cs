@@ -33,7 +33,8 @@ namespace MushroomSurvival.ClientUI
     /// <summary>프로필을 CSV로 저장하고 불러옵니다. Unity UI 오브젝트는 다루지 않습니다.</summary>
     public sealed class ClientProfileStore
     {
-        private const string FileName = "client-profile.csv";
+        // Development copies running side by side on one PC each keep their own file.
+        private static string FileName => "client-profile" + MushroomSurvival.LocalInstance.Suffix + ".csv";
         private ClientMenuCatalog catalog;
         public ClientProfile Profile { get; private set; }
         public static string SaveFilePath => Path.Combine(Application.persistentDataPath, FileName);
