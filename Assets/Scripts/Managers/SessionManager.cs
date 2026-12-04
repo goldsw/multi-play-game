@@ -15,6 +15,7 @@ namespace MushroomSurvival
             "방에 참가하지 못했습니다. 방 번호를 확인해 주세요. 이미 경기 중이거나 가득 찬 방일 수 있습니다.";
         private const string StartFailedMessage = "경기를 시작하지 못했습니다.";
         private const string LoadFailedMessage = "경기 화면을 불러오지 못했습니다.";
+        private const string ReturnFailedMessage = "로비로 돌아가지 못해 새 방을 열었습니다.";
 
         [SerializeField, Min(0f), Tooltip("Seconds the winner is shown in the match scene before the Result scene loads.")]
         private float winnerCelebrationSeconds = 3f;
@@ -36,9 +37,15 @@ namespace MushroomSurvival
         private bool inGameLoaded;
         private IReadOnlyList<MatchResultEntry> pendingResults;
         private double pendingResultAt;
+        private bool returningToLobby;
+        // Grows with every new connection, so work that awaits can tell that its room is gone.
+        private int connection;
 
         public SessionData State { get; private set; } = new(SessionStatus.Offline);
         public event Action<SessionData> StateChanged;
+        // Host only: the result is shown and the whole room can go back to its lobby.
+        public bool CanReturnToLobby => !busy && !returningToLobby && networkManager != null && networkManager.IsHost &&
+            networkState.IsSpawned && networkState.Status == SessionStatus.Result;
 
         public void Initialize(
             NetworkManager network,
@@ -88,6 +95,7 @@ namespace MushroomSurvival
             if (busy || destroyed)
                 return;
             busy = true;
+            connection++;
             SetState(SessionStatus.Connecting);
             try
             {
@@ -250,6 +258,45 @@ namespace MushroomSurvival
             networkState.PublishStatus(SessionStatus.Result);
             if (!resultLoader.TryLoad(out var error))
                 FailSession(LoadFailedMessage, error);
+        }
+
+        // Host only. Takes everyone in the room from the result back to its lobby. The session, the slots and the
+        // picked characters stay; the match scene takes its fuse and eliminations with it.
+        public async Task ReturnToLobbyAsync()
+        {
+            if (!CanReturnToLobby)
+                return;
+            returningToLobby = true;
+            int room = connection;
+            try
+            {
+                DetachMatchState();
+                // The match scene is normally gone already; it is only left over if the result has just appeared.
+                bool unloaded = await sceneLoader.UnloadForAllAsync() && await resultLoader.UnloadForAllAsync();
+                if (destroyed || room != connection)
+                    return;
+                if (!unloaded)
+                {
+                    FailSession(ReturnFailedMessage, "A scene could not be unloaded for every player.");
+                    return;
+                }
+                matchResults.Clear();
+                networkState.PublishWinner(default);
+                matchParticipants = Array.Empty<ulong>();
+                pendingResults = null;
+                arena = null;
+                inGameLoaded = false;
+                networkState.PublishStatus(SessionStatus.Lobby);
+            }
+            catch (Exception exception)
+            {
+                if (!destroyed && room == connection)
+                    FailSession(ReturnFailedMessage, exception.ToString());
+            }
+            finally
+            {
+                returningToLobby = false;
+            }
         }
 
         private void DetachMatchState()

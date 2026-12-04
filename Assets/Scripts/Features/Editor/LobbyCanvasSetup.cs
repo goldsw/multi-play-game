@@ -39,8 +39,13 @@ namespace MushroomSurvival.Editor
         {
             var root = CreateOverlayCanvas(parent, name);
             var leave = CreateRoomButton(root.transform, "방 나가기", BuiltinFont(), ControlResources());
-            controller.Configure(root, leave);
+            controller.Configure(root, leave, CreateLobbyReturnButton(root.transform));
         }
+
+        // Next to the room button: back to the lobby of the same room.
+        public static Button CreateLobbyReturnButton(Transform canvas) =>
+            CreateButton(canvas, "Lobby Return", "로비로", new Vector2(0, 0), new Vector2(204, 20),
+                new Vector2(172, 50), BuiltinFont(), ControlResources());
 
         private static GameObject CreateOverlayCanvas(Transform parent, string name)
         {

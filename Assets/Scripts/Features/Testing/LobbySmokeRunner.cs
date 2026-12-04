@@ -186,6 +186,12 @@ namespace MushroomSurvival
                     verifyingReturn = true; // the probe quits with 0 itself; reaching quitAt means it never finished
                     quitAt = Time.realtimeSinceStartup + 90f;
                 }
+                if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-rematch") >= 0)
+                {
+                    gameObject.AddComponent<RematchSmokeProbe>().Initialize(session, network);
+                    verifyingReturn = true; // the probe quits with 0 itself; reaching quitAt means it never finished
+                    quitAt = Time.realtimeSinceStartup + 200f;
+                }
                 if (rules != null)
                 {
                     verifyingReturn = true; // the probe quits with 0 itself; reaching quitAt means it never finished

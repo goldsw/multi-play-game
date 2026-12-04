@@ -57,9 +57,14 @@ namespace MushroomSurvival.Editor
         {
             if (!root.TryGetComponent<ResultSceneController>(out var controller))
                 controller = root.AddComponent<ResultSceneController>();
-            if (root.transform.Find(ResultCanvasName) != null)
+            var canvas = root.transform.Find(ResultCanvasName);
+            if (canvas == null)
+                LobbyCanvasSetup.CreateResultCanvas(root.transform, ResultCanvasName, controller);
+            else if (canvas.Find("Lobby Return") == null)
+                controller.Configure(canvas.gameObject, canvas.Find("Room Action").GetComponent<UnityEngine.UI.Button>(),
+                    LobbyCanvasSetup.CreateLobbyReturnButton(canvas));
+            else
                 return;
-            LobbyCanvasSetup.CreateResultCanvas(root.transform, ResultCanvasName, controller);
             EditorUtility.SetDirty(controller);
         }
 

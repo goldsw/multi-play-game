@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using MushroomSurvival.ClientUI;
 using UnityEngine;
@@ -17,24 +18,29 @@ namespace MushroomSurvival
 
         [SerializeField] private GameObject canvas;
         [SerializeField] private Button leaveButton;
+        [SerializeField] private Button lobbyButton;
         [SerializeField] private ResultSceneDirector director;
         [SerializeField] private ResultCameraIntro cameraIntro;
         [SerializeField] private ResultRankLabels rankLabels;
         [SerializeField] private ResultCoinPayout payout;
         [SerializeField] private ClientMenuCatalog menuCatalog;
 
+        private SessionManager session;
+        private Text lobbyLabel;
         private float waited;
         private Transform labelled;
 
+        public Button LobbyButton => lobbyButton;
         public ResultCameraIntro CameraIntro => cameraIntro;
         public ResultRankLabels RankLabels => rankLabels;
         public ResultSceneDirector Director => director;
         public ResultCoinPayout Payout => payout;
 
-        public void Configure(GameObject resultCanvas, Button leave)
+        public void Configure(GameObject resultCanvas, Button leave, Button lobby)
         {
             canvas = resultCanvas;
             leaveButton = leave;
+            lobbyButton = lobby;
         }
 
         public void ConfigurePresentation(ResultSceneDirector podiumDirector, ResultCameraIntro intro,
@@ -50,20 +56,49 @@ namespace MushroomSurvival
         private void Start()
         {
             rankLabels.Hide();
-            var session = FindFirstObjectByType<SessionManager>();
+            session = FindFirstObjectByType<SessionManager>();
+            lobbyLabel = lobbyButton.GetComponentInChildren<Text>();
             if (session == null)
             {
                 Debug.LogWarning("ResultSceneController: SessionManager not found.");
                 leaveButton.interactable = false;
+                lobbyButton.interactable = false;
                 return;
             }
 
             ApplyKoreanFont(canvas);
             leaveButton.onClick.AddListener(() => RequestLeave(session));
+            lobbyButton.onClick.AddListener(RequestReturnToLobby);
+            RefreshLobbyButton();
+        }
+
+        // Only the host moves the room, so the others see whom they are waiting for.
+        private void RefreshLobbyButton()
+        {
+            if (session == null)
+                return;
+            lobbyButton.interactable = session.CanReturnToLobby;
+            string label = session.State.LocalIsHost ? "로비로" : "방장 대기 중";
+            if (lobbyLabel.text != label)
+                lobbyLabel.text = label;
+        }
+
+        private async void RequestReturnToLobby()
+        {
+            lobbyButton.interactable = false;
+            try
+            {
+                await session.ReturnToLobbyAsync();
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+            }
         }
 
         private void Update()
         {
+            RefreshLobbyButton();
             var placements = director.Placements;
             if (placements.Count == 0)
                 return;

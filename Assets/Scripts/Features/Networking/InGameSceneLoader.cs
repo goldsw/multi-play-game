@@ -80,6 +80,8 @@ namespace MushroomSurvival
             }
         }
 
+        public Task<bool> UnloadForAllAsync() => NetworkSceneUnload.ForAllAsync(_network, SceneName);
+
         public void Dispose()
         {
             if (_observedSceneManager == null)
