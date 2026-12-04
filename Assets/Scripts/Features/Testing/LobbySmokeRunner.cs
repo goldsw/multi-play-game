@@ -206,9 +206,10 @@ namespace MushroomSurvival
                     verifyingReturn = true; // the probe quits with 0 itself; reaching quitAt means it never finished
                     quitAt = Time.realtimeSinceStartup + 200f;
                 }
-                // The match has to be running still when the late player has been turned away.
+                // The match has to be running still when the late player has been turned away. The host leaves last, so no
+                // guest loses it just before its own check.
                 if (LateJoinSmokeProbe.IsAwaited)
-                    quitAt = Time.realtimeSinceStartup + 60f;
+                    quitAt = Time.realtimeSinceStartup + (network.IsServer ? 66f : 60f);
                 if (rules != null)
                 {
                     verifyingReturn = true; // the probe quits with 0 itself; reaching quitAt means it never finished

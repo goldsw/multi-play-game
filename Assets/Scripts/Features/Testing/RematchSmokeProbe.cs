@@ -55,6 +55,9 @@ namespace MushroomSurvival
                          $"winner={state.Winner.IsActive} result={results.IsReady} slots={Slots()}.");
                     yield break;
                 }
+                // The runner checks the start positions of the first match only.
+                if (match > 1)
+                    gameObject.AddComponent<SpawnPositionSmokeProbe>().Initialize(network);
                 if (network.IsServer)
                 {
                     yield return new WaitForSeconds(3f); // the guests check the fresh match first
