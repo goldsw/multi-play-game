@@ -108,7 +108,9 @@ namespace MushroomSurvival
                     break;
 
                 NetworkObject player = networkManager.ConnectedClients[clientId].PlayerObject;
-                if (player == null || !player.IsSpawned)
+                // An eliminated body no longer blocks or moves anyone.
+                if (player == null || !player.IsSpawned
+                    || (player.TryGetComponent(out CharacterStateMachine character) && character.IsEliminated))
                     continue;
 
                 PlayerState state = GetOrTrack(player);

@@ -26,7 +26,7 @@ namespace MushroomSurvival
             response.Approved = canJoin;
             response.CreatePlayerObject = false;
             response.Pending = false;
-            response.Reason = canJoin ? "" : "The session is full or the match has already started.";
+            response.Reason = canJoin ? "" : "방이 가득 찼거나 이미 경기를 시작했습니다.";
         }
 
         private void OnDestroy()

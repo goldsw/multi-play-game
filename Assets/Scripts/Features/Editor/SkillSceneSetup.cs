@@ -22,11 +22,11 @@ namespace MushroomSurvival.Editor
         private const string TaggerSkillPath = "Assets/Resources/test_Skills/SK006.asset";
 
         public static GameObject PrepareFish() =>
-            PrepareProjectile<FishProjectile>(FishPath, FishSkillPath, new Vector3(0.23f, 0.20f, 0.55f));
+            PrepareProjectile<FishProjectile>(FishPath, FishSkillPath, new Vector3(0.42f, 0.36f, 0.95f));
 
         public static GameObject PrepareDog() =>
             PrepareProjectile<DogProjectile>("Assets/Prefabs/DogProjectile.prefab", DogSkillPath,
-                new Vector3(0.31f, 0.31f, 0.31f));
+                new Vector3(0.55f, 0.55f, 0.55f));
 
         private static GameObject PrepareProjectile<T>(string path, string skillPath, Vector3 scale)
             where T : SkillProjectile
@@ -60,12 +60,12 @@ namespace MushroomSurvival.Editor
 
         public static GameObject PrepareEgg() =>
             PrepareTrap<DuckEgg>(EggPath, SkillPath, EggMaterialPath, new Color(1f, 0.93f, 0.73f),
-                new Vector3(0.34f, 0.48f, 0.34f));
+                new Vector3(0.55f, 0.76f, 0.55f));
 
         public static GameObject PrepareTaggerTrap() =>
             PrepareTrap<TaggerTrap>("Assets/Prefabs/TaggerTrap.prefab", TaggerSkillPath,
-                "Assets/Resources/test_Skills/TaggerTrap.mat", new Color(0.45f, 0.69f, 0.82f),
-                new Vector3(0.85f, 0.08f, 0.85f));
+                "Assets/Resources/test_Skills/TaggerTrap.mat", new Color(0.62f, 0.2f, 0.85f),
+                new Vector3(1.2f, 0.14f, 1.2f));
 
         private static GameObject PrepareTrap<T>(string path, string skillPath, string materialPath,
             Color color, Vector3 scale) where T : DuckEgg

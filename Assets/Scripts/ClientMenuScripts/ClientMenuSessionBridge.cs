@@ -51,9 +51,14 @@ namespace MushroomSurvival.ClientUI
             OnSessionStateChanged(sessionManager.State);
         }
 
-        private void OnRoomJoinRequested(string code)
+        private async void OnRoomJoinRequested(string code)
         {
-            if (sessionManager != null) _ = sessionManager.JoinAsync(code);
+            if (sessionManager == null) return;
+            await sessionManager.JoinAsync(code);
+            // A failed join ends back in the own room, and its message is replaced by the next room update.
+            if (menu != null && sessionManager != null && (sessionManager.State.LocalIsHost ||
+                sessionManager.State.Status == MushroomSurvival.SessionStatus.Failed))
+                menu.PresentRoomJoinFailure();
         }
 
         private void OnHostRetryRequested()

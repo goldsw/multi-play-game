@@ -150,7 +150,7 @@ namespace MushroomSurvival.ClientUI.Editor
                 if (menu == null) throw new System.InvalidOperationException("ClientMenuController was not found in MultiplayerLobby.");
 
                 ConfigureBridge(menu, lobby);
-                ConfigureRoomFlow(menu, lobby);
+                EnsureSettingsQuitButton(lobby);
                 ConfigureSessionComposition(lobby);
                 ClientLobbyLayoutSetup.Apply(lobby);
 
@@ -169,43 +169,6 @@ namespace MushroomSurvival.ClientUI.Editor
                 Debug.LogException(exception);
                 EditorUtility.DisplayDialog("Client UI Connection Failed", exception.Message, "OK");
             }
-        }
-
-        private static void ConfigureRoomFlow(ClientMenuController menu, Scene lobby)
-        {
-            var inputRoot = FindNamedObject(lobby, "Icon_Lobby_07");
-            var joinRoot = FindNamedObject(lobby, "Icon_Lobby_09");
-            var createStartRoot = FindNamedObject(lobby, "Button_Start");
-            var leaveRoot = FindNamedObject(lobby, "Button_Leave");
-            var messageRoot = FindNamedObject(lobby, "Button_Message");
-            var createStartLabel = FindNamedObject(lobby, "Label_Start")?.GetComponent<Text>();
-
-            if (inputRoot == null || joinRoot == null || createStartRoot == null || leaveRoot == null || messageRoot == null || createStartLabel == null)
-                throw new System.InvalidOperationException("A required room control was not found in the scene-authored menu.");
-
-            var serialized = new SerializedObject(menu);
-            serialized.FindProperty("menuCanvasRoot").objectReferenceValue = FindNamedObject(lobby, "LocalMenuCanvas");
-            serialized.FindProperty("roomCodeEntryRoot").objectReferenceValue = inputRoot;
-            serialized.FindProperty("roomJoinButtonRoot").objectReferenceValue = joinRoot;
-            serialized.FindProperty("startButtonRoot").objectReferenceValue = createStartRoot;
-            serialized.FindProperty("startButtonLabel").objectReferenceValue = createStartLabel;
-            serialized.FindProperty("roomLeaveButtonRoot").objectReferenceValue = leaveRoot;
-            serialized.FindProperty("roomMessageButtonRoot").objectReferenceValue = messageRoot;
-            serialized.ApplyModifiedPropertiesWithoutUndo();
-
-            SetAction(createStartRoot, ClientMenuActionType.StartMatch);
-            createStartLabel.text = "시작";
-            SetObjectActive(inputRoot, true);
-            SetObjectActive(joinRoot, true);
-            SetObjectActive(createStartRoot, false);
-            SetObjectActive(leaveRoot, false);
-            SetObjectActive(messageRoot, false);
-
-            var roomCodeText = FindNamedObject(lobby, "Text_RoomNumber");
-            SetObjectActive(roomCodeText, false);
-            EnsureSettingsQuitButton(lobby);
-            EditorUtility.SetDirty(menu);
-            EditorUtility.SetDirty(createStartLabel);
         }
 
         private static void EnsureSettingsQuitButton(Scene lobby)
@@ -271,24 +234,6 @@ namespace MushroomSurvival.ClientUI.Editor
             var composition = FindInScene<ClientMenuSessionComposition>(lobby);
             if (composition != null)
                 Undo.DestroyObjectImmediate(composition.gameObject);
-        }
-
-        private static void SetAction(GameObject target, ClientMenuActionType action)
-        {
-            var menuAction = target != null ? target.GetComponent<ClientMenuAction>() : null;
-            if (menuAction == null) throw new System.InvalidOperationException($"ClientMenuAction was not found on {target?.name}.");
-            Undo.RecordObject(menuAction, "Configure Room Button Action");
-            menuAction.action = action;
-            menuAction.index = 0;
-            EditorUtility.SetDirty(menuAction);
-        }
-
-        private static void SetObjectActive(GameObject target, bool active)
-        {
-            if (target == null || target.activeSelf == active) return;
-            Undo.RecordObject(target, "Set Room Menu Visibility");
-            target.SetActive(active);
-            EditorUtility.SetDirty(target);
         }
 
         private static void ConfigureBridge(ClientMenuController menu, Scene lobby)

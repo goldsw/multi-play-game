@@ -15,6 +15,8 @@ namespace MushroomSurvival
 
         private SessionNetworkState state;
         private SkillCaster localCaster;
+        private CharacterStateMachine localCharacter;
+        private int shownSurvivors = -1;
 
         public void Configure(GameObject statusCanvas, Text statusHeading, Text count, Button leave)
         {
@@ -46,9 +48,9 @@ namespace MushroomSurvival
 
         private void LateUpdate()
         {
-            // The local role changes without a session state change.
+            // The local role, elimination and survivor count change without a session state change.
             if (state != null && state.IsSpawned && state.Status == SessionStatus.Playing)
-                heading.text = MatchHeading();
+                RenderMatch();
         }
 
         private void Render()
@@ -59,17 +61,31 @@ namespace MushroomSurvival
             if (!shown)
             {
                 localCaster = null;
+                localCharacter = null;
                 return;
             }
 
-            heading.text = state.Status switch
-            {
-                SessionStatus.LoadingInGame => "경기장 로딩 중",
-                SessionStatus.Starting => "플레이어 준비 중",
-                _ => MatchHeading()
-            };
-            playerCount.text = $"인원  {state.PlayerCount} / {LobbySettings.PlayerCount}";
             leaveButton.interactable = state.Status == SessionStatus.Playing;
+            shownSurvivors = -1;
+            if (state.Status == SessionStatus.Playing)
+            {
+                RenderMatch();
+                return;
+            }
+
+            heading.text = state.Status == SessionStatus.LoadingInGame ? "경기장 로딩 중" : "플레이어 준비 중";
+            playerCount.text = $"인원  {state.PlayerCount} / {LobbySettings.PlayerCount}";
+        }
+
+        private void RenderMatch()
+        {
+            heading.text = MatchHeading();
+            int survivors = CountSurvivors();
+            if (survivors == shownSurvivors)
+                return;
+
+            shownSurvivors = survivors;
+            playerCount.text = $"생존  {survivors} / {LobbySettings.PlayerCount}";
         }
 
         private string MatchHeading()
@@ -78,11 +94,32 @@ namespace MushroomSurvival
             {
                 var player = state.NetworkManager.LocalClient?.PlayerObject;
                 if (player != null)
+                {
                     localCaster = player.GetComponent<SkillCaster>();
+                    localCharacter = player.GetComponent<CharacterStateMachine>();
+                }
             }
             if (localCaster == null)
                 return "경기 중";
+            if (localCharacter != null && localCharacter.IsEliminated)
+                return $"탈락 · {localCharacter.Elimination.Rank}위";
+            // The tag is cleared when the winner is decided.
+            if (state.Winner.IsActive)
+                return "경기 종료";
             return localCaster.IsTagger ? "경기 중 · 술래" : "경기 중 · 도망자";
+        }
+
+        // Counts the replicated player objects, so every peer reads the same number.
+        private int CountSurvivors()
+        {
+            int count = 0;
+            foreach (var player in state.NetworkManager.SpawnManager.SpawnedObjectsList)
+            {
+                if (player != null && player.IsPlayerObject && player.gameObject.scene == gameObject.scene &&
+                    player.TryGetComponent<CharacterStateMachine>(out var character) && !character.IsEliminated)
+                    count++;
+            }
+            return count;
         }
 
         protected override void OnDestroy()

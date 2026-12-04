@@ -46,6 +46,7 @@ namespace MushroomSurvival
 
         public override void OnNetworkSpawn()
         {
+            ReadabilityOutline.Apply(transform);
             if (IsServer)
                 startedAt = NetworkManager.ServerTime.Time;
         }
