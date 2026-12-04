@@ -101,20 +101,6 @@ MonoBehaviour:
     - character: 3
       active: {fileID: 21300000, guid: a878e1588da919f4aac891055ca5ca35, type: 3}
       inactive: {fileID: 21300000, guid: 2fff3bf689364644eb39c4521eeb7ba6, type: 3}
-  - id: skin_autumn
-    kind: 0
-    character: 4
-    displayName: "\uAC00\uC744 \uD48D\uACBD \uC2A4\uD0A8"
-    description: "\uC784\uC2DC \uC0C1\uC810 \uC2DC\uC5F0 \uC0C1\uD488"
-    price: 400
-    icon: {fileID: 0}
-    previewSprite: {fileID: 0}
-    previewAudio: {fileID: 0}
-    characterAudio: {fileID: 0}
-    victoryPoseIndex: -1
-    materialOverrides: []
-    tint: {r: 0.94, g: 0.52, b: 0.18, a: 1}
-    badges: []
   - id: voice_playful
     kind: 1
     character: 4

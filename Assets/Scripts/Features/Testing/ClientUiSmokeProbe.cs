@@ -228,8 +228,8 @@ namespace MushroomSurvival
                 "a locked skin must stay locked: " + CardPrice("SkinCard_1"));
             CheckIcon("SkinCard_0", false, true);
             CheckIcon("SkinCard_1", true, false);
-            Check(CardState("SkinCard_2").StartsWith("잠김") && !Part("SkinCard_2", "Badge").activeSelf,
-                "a skin without icons keeps its text card");
+            Check(!Find("SkinCard_2").activeSelf && !Find("SkinCard_3").activeSelf,
+                "the skin row holds only the default skin and skin 1");
             yield return Shot("skin-row-locked.png");
 
             yield return Click("Button_Shop");
@@ -250,24 +250,24 @@ namespace MushroomSurvival
             yield return Shot("shop-bought.png");
             yield return Click("Button_Equip");
             yield return Click("Icon_Shop_13");
-            CheckBuy(true, "400");
+            CheckBuy(true, "150");
             yield return Click("Button_Purchase");
-            Check(PlayerWallet.Balance == 350, "buying the autumn skin");
+            Check(PlayerWallet.Balance == 600, "buying the playful voice");
+            Check(!Find("Icon_Shop_15").activeSelf, "the shop lists more than two skins and two voices");
 
             yield return Click("Button_VictoryMotion");
             yield return Click("Icon_Shop_13");
             CheckBuy(false, "코인 부족");
             Check(!Find("Button_Equip").GetComponent<Button>().interactable, "equip enabled for an item not owned");
             yield return Shot("shop-not-enough.png");
-            Check(PlayerWallet.Balance == 350, "coins changed without a purchase");
+            Check(PlayerWallet.Balance == 600, "coins changed without a purchase");
 
             yield return Click("Button_×");
             Check(presenter.ShownModel == null, "the preview stays on after the shop closed");
             CheckIcon("SkinCard_0", false, false);
             CheckIcon("SkinCard_1", false, true);
-            Check(!Part("SkinCard_1", "Price").activeSelf && CardState("SkinCard_2") == "보유중",
-                "skin row: " + CardState("SkinCard_2"));
-            Check(Text("Text_Currency").Contains("350"), "lobby balance: " + Text("Text_Currency"));
+            Check(!Part("SkinCard_1", "Price").activeSelf, "an owned skin still shows its price");
+            Check(Text("Text_Currency").Contains("600"), "lobby balance: " + Text("Text_Currency"));
             yield return Shot("skin-row.png");
 
             yield return Click("Button_OpenVictoryMotion");
@@ -310,8 +310,6 @@ namespace MushroomSurvival
         }
 
         private static GameObject Part(string slot, string name) => Find(slot).transform.Find(name).gameObject;
-
-        private static string CardState(string card) => Part(card, "State").GetComponent<Text>().text;
 
         private static string CardPrice(string card) => Part(card, "Price").GetComponent<Text>().text;
 
