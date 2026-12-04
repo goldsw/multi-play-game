@@ -80,6 +80,14 @@ namespace MushroomSurvival
             spawned.Add(model);
             placements.Add((entry, model.transform));
 
+            // The crown is placed from the standing pose, before the motion starts.
+            if (entry.Rank == 1)
+            {
+                var crown = WinnerCrown.PlaceOn(model.transform);
+                if (crown != null)
+                    spawned.Add(crown.gameObject);
+            }
+
             var clip = ResolveClip(entry.Rank, definition);
             if (!model.AddComponent<ResultMotionPlayer>().Play(clip))
                 Debug.LogWarning($"ResultSceneDirector: no motion for rank {entry.Rank}; staying idle.");

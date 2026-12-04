@@ -71,6 +71,13 @@ namespace MushroomSurvival
                 yield break;
             }
 
+            var crowns = FindObjectsByType<WinnerCrown>(FindObjectsSortMode.None);
+            if (crowns.Length != 1 || !crowns[0].IsAbove(targetObject.transform))
+            {
+                Fail($"Peer {network.LocalClientId}: expected one crown above the winner, saw {crowns.Length}.");
+                yield break;
+            }
+
             var camera = follow.GetComponent<Camera>();
             if (camera.orthographic && camera.orthographicSize > 6f)
             {
