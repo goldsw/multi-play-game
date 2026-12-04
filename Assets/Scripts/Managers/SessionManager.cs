@@ -51,8 +51,8 @@ namespace MushroomSurvival
         // Why the host refused the last join, for the player to read. "" when it was not refused for a known reason.
         public string JoinRejection { get; private set; } = "";
         // Host only: the result is shown and the whole room can go back to its lobby.
-        public bool CanReturnToLobby => !busy && !returningToLobby && networkManager != null && networkManager.IsHost &&
-            networkState.IsSpawned && networkState.Status == SessionStatus.Result;
+        public bool CanReturnToLobby => !busy && !failing && !returningToLobby && networkManager != null &&
+            networkManager.IsHost && networkState.IsSpawned && networkState.Status == SessionStatus.Result;
 
         public void Initialize(
             NetworkManager network,
@@ -305,7 +305,8 @@ namespace MushroomSurvival
                 }
                 SetRoomJoinable(true);
                 await roomAccess;
-                if (destroyed || room != connection || !networkState.IsSpawned)
+                // A failure reported meanwhile is about to replace this room.
+                if (destroyed || failing || room != connection || !networkState.IsSpawned)
                     return;
                 matchResults.Clear();
                 networkState.PublishWinner(default);
