@@ -12,6 +12,7 @@ namespace MushroomSurvival
         [SerializeField] private Transform[] spawnPoints;
 
         public MatchPlayerStateManager MatchState => GetComponent<MatchPlayerStateManager>();
+        public IReadOnlyList<Transform> SpawnPoints => spawnPoints;
 
         public void Configure(NetworkObject prefab, Transform[] positions)
         {

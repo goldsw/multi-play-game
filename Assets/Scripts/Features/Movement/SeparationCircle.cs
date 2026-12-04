@@ -21,6 +21,9 @@ namespace MushroomSurvival
         private Vector3 lastPosition;
         private bool hasLast;
         private const float TeleportSpeed = 25f;
+        private const float VelocitySmoothing = 20f;
+        /// <summary>Seconds <see cref="Velocity"/> runs behind the motion it is estimated from.</summary>
+        public const float VelocityLag = 1f / VelocitySmoothing;
         private readonly Vector2[] trail = new Vector2[6];
         private int trailNext;
 
@@ -28,6 +31,8 @@ namespace MushroomSurvival
         public float Radius => radius;
         public Vector2 Center => new Vector2(transform.position.x, transform.position.z) + offset;
         public Vector2 Velocity { get; private set; }
+        /// <summary>The network object this body belongs to, if any.</summary>
+        public NetworkObject NetworkObject => networkObject;
         /// <summary>Velocity about 0.12 s ago: a contact is seen late on the host, the approach speed is what it was just before.</summary>
         public Vector2 TrailVelocity => trail[trailNext];
         public bool IsActive => isActiveAndEnabled && (character == null || !character.IsEliminated);
@@ -71,7 +76,7 @@ namespace MushroomSurvival
                 if (instant.sqrMagnitude > TeleportSpeed * TeleportSpeed)
                     Velocity = Vector2.zero; // a teleport, not a motion
                 else
-                    Velocity = Vector2.Lerp(Velocity, instant, 1f - Mathf.Exp(-20f * Time.deltaTime));
+                    Velocity = Vector2.Lerp(Velocity, instant, 1f - Mathf.Exp(-VelocitySmoothing * Time.deltaTime));
             }
             lastPosition = position;
             hasLast = true;

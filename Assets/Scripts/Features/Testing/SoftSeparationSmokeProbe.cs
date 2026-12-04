@@ -22,6 +22,7 @@ namespace MushroomSurvival
         private const float Settle = 3.5f;
         private const float Window = 1.5f;
         private const float Tolerance = 0.97f;
+        private const float Hold = 6f;
 
         private NetworkManager network;
         private ItemBox[] boxes = Array.Empty<ItemBox>();
@@ -111,6 +112,8 @@ namespace MushroomSurvival
 
             float began = Time.realtimeSinceStartup;
             int lastLogged = -1;
+            bool windowOpen = false;
+            var arrived = new bool[4];
             Debug.Log("MUSHROOM_SOFT_SEPARATION_TRACE before " + string.Join(" ", players.Select(p => p.position.ToString("F2"))));
             while (Time.realtimeSinceStartup - began < Settle + Window)
             {
@@ -123,15 +126,18 @@ namespace MushroomSurvival
                 for (int index = 0; index < 4; index++)
                 {
                     Vector3 position = players[index].position;
-                    if (elapsed > 0.6f) // replicated teleports land within a few frames
+                    // A teleport over Relay can take a while to show; travel counts once the body was seen at its target.
+                    arrived[index] |= Planar(position - start[index]).magnitude < 1.5f;
+                    if (elapsed > 0.6f && arrived[index])
                         maxTravel = Mathf.Max(maxTravel, Planar(position - start[index]).magnitude);
                     if (elapsed < Settle)
                         continue;
-                    if (elapsed - Time.deltaTime < Settle)
+                    if (!windowOpen)
                         windowMin[index] = windowMax[index] = position;
                     windowMin[index] = Vector3.Min(windowMin[index], position);
                     windowMax[index] = Vector3.Max(windowMax[index], position);
                 }
+                windowOpen = elapsed >= Settle;
                 yield return null;
             }
 
@@ -191,7 +197,10 @@ namespace MushroomSurvival
                 $"walker={walkerDistance:F3} maxTravel={maxTravel:F2}");
             if (keyboard != null)
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState());
-            yield return DriveIntoEachOther(ids, me);
+            yield return DriveIntoEachOther(ids, me, 0);
+            if (failed)
+                yield break;
+            yield return DriveIntoEachOther(ids, me, 2);
             if (failed)
                 yield break;
             Debug.Log("MUSHROOM_SOFT_SEPARATION_DRIVE_PASSED peer=" + me);
@@ -200,26 +209,29 @@ namespace MushroomSurvival
         }
 
 
-        // D) players 0 and 1 hold input straight at each other. The old host sweep froze both at the first contact;
-        // now the circles must hold them apart while they keep answering input, and the host must not rewind anyone.
-        private IEnumerator DriveIntoEachOther(ulong[] ids, ulong me)
+        // D) two players hold input straight at each other: first the host and a guest (0, 1), then two guests (2, 3),
+        // whose view of each other is delayed twice. The circles must hold them apart on their own sides for as long
+        // as they push, and they must keep answering input.
+        private IEnumerator DriveIntoEachOther(ulong[] ids, ulong me, int first)
         {
-            yield return new WaitForSeconds(10f); // slower peers are still inside their own A-C windows
+            yield return new WaitForSeconds(first == 0 ? 10f : 4f); // slower peers are still inside their earlier windows
             float y = players[0].position.y;
-            var spots = new[] { new Vector3(-2f, y, 3f), new Vector3(2f, y, 3f) };
+            int second = first + 1;
+            var spots = new[] { new Vector3(-2.5f, y, 3f), new Vector3(2.5f, y, 3f) };
             uint sequenceBefore = 0;
-            bool driver = me == ids[0] || me == ids[1];
+            bool driver = me == ids[first] || me == ids[second];
+            int mine = me == ids[first] ? 0 : 1;
+            if (keyboard != null)
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
             if (driver)
             {
-                int index = me == ids[0] ? 0 : 1;
-                Teleport(spots[index]);
+                Teleport(spots[mine]);
                 keyboard ??= InputSystem.AddDevice<Keyboard>();
-                InputSystem.QueueStateEvent(keyboard, new KeyboardState(index == 0 ? Key.D : Key.A));
             }
 
             float until = Time.realtimeSinceStartup + 15f;
-            while (Planar(players[0].position - spots[0]).magnitude > 0.5f ||
-                   Planar(players[1].position - spots[1]).magnitude > 0.5f)
+            while (Planar(players[first].position - spots[0]).magnitude > 0.5f ||
+                   Planar(players[second].position - spots[1]).magnitude > 0.5f)
             {
                 if (Time.realtimeSinceStartup > until)
                 {
@@ -228,39 +240,46 @@ namespace MushroomSurvival
                 }
                 yield return null;
             }
+            yield return new WaitForSeconds(1f); // the other driver must see me standing at my spot too
+            if (driver)
+            {
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(mine == 0 ? Key.D : Key.A));
+                sequenceBefore = players[mine == 0 ? first : second].GetComponent<PlayerPositionCorrection>().LastAppliedSequence;
+            }
 
             float began = Time.realtimeSinceStartup;
-            if (driver)
-                sequenceBefore = players[me == ids[0] ? 0 : 1].GetComponent<PlayerPositionCorrection>().LastAppliedSequence;
             float minDistance = float.MaxValue;
-            while (Time.realtimeSinceStartup - began < 3f)
+            float minSide = float.MaxValue; // x of the right player minus x of the left one: negative once they pass
+            while (Time.realtimeSinceStartup - began < Hold)
             {
-                minDistance = Mathf.Min(minDistance, Planar(players[0].position - players[1].position).magnitude);
+                minDistance = Mathf.Min(minDistance, Planar(players[first].position - players[second].position).magnitude);
+                minSide = Mathf.Min(minSide, players[second].position.x - players[first].position.x);
                 yield return null;
             }
-            Vector3 heldA = players[0].position;
-            Vector3 heldB = players[1].position;
-            float heldDistance = Planar(heldA - heldB).magnitude;
+            float heldDistance = Planar(players[first].position - players[second].position).magnitude;
             if (driver)
             {
-                int index = me == ids[0] ? 0 : 1;
-                InputSystem.QueueStateEvent(keyboard, new KeyboardState(index == 0 ? Key.A : Key.D));
-                uint sequence = players[index].GetComponent<PlayerPositionCorrection>().LastAppliedSequence;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(mine == 0 ? Key.A : Key.D));
+                uint sequence = players[mine == 0 ? first : second].GetComponent<PlayerPositionCorrection>().LastAppliedSequence;
                 if (sequence != sequenceBefore)
                     Debug.LogWarning($"MUSHROOM_SOFT_SEPARATION_CORRECTED peer={me} min={minDistance:F3} held={heldDistance:F3}");
             }
             yield return new WaitForSeconds(1.5f);
-            float opened = Planar(players[0].position - players[1].position).magnitude;
+            float opened = Planar(players[first].position - players[second].position).magnitude;
             if (driver)
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState());
-            Debug.Log($"MUSHROOM_SOFT_SEPARATION_DRIVE peer={me} min={minDistance:F3} held={heldDistance:F3} opened={opened:F3}");
-            if (minDistance < 0.3f)
-                Fail($"D: pushing into each other reached depth {minDistance:F3} (< 0.3).");
+            Debug.Log($"MUSHROOM_SOFT_SEPARATION_DRIVE peer={me} pair={first}-{second} min={minDistance:F3} " +
+                $"side={minSide:F3} held={heldDistance:F3} opened={opened:F3}");
+            if (minSide <= 0f)
+                Fail($"D{first}: players passed through each other (side {minSide:F3}).");
+            else if (minDistance < 0.3f)
+                Fail($"D{first}: pushing into each other reached depth {minDistance:F3} (< 0.3).");
             else if (heldDistance < 0.55f || heldDistance > 1.0f)
-                Fail($"D: held distance {heldDistance:F3} outside 0.55..1.0.");
+                Fail($"D{first}: held distance {heldDistance:F3} outside 0.55..1.0.");
             else if (opened < heldDistance + 2.5f)
-                Fail($"D: players did not answer the reversed input (distance {heldDistance:F2} -> {opened:F2}).");
+                Fail($"D{first}: players did not answer the reversed input (distance {heldDistance:F2} -> {opened:F2}).");
         }
+
         private bool Find()
         {
             boxes = FindObjectsByType<ItemBox>(FindObjectsSortMode.None)

@@ -141,6 +141,15 @@ namespace MushroomSurvival
                     if (fuse != null)
                         fuse.enabled = false;
                 }
+                // The movement, contact, fuse and skill icon probes relocate players at once and the return run empties the
+                // match, so those skip the start position check.
+                if (expectedPlayers == LobbySettings.PlayerCount &&
+                    Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-move") < 0 &&
+                    Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-contact-impulse") < 0 &&
+                    Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-fuse-match") < 0 &&
+                    Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-ingame-return") < 0 &&
+                    Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-skill-icons") < 0)
+                    gameObject.AddComponent<SpawnPositionSmokeProbe>().Initialize(network);
                 if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-move") >= 0)
                     gameObject.AddComponent<MovementSmokeProbe>().Initialize(network);
                 if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-spectator-cycle") >= 0)
@@ -172,7 +181,7 @@ namespace MushroomSurvival
                 {
                     gameObject.AddComponent<SoftSeparationSmokeProbe>().Initialize(network);
                     verifyingReturn = true; // the probe quits with 0 itself; reaching quitAt means it never finished
-                    quitAt = Time.realtimeSinceStartup + 90f;
+                    quitAt = Time.realtimeSinceStartup + 120f;
                 }
                 if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-contact-impulse") >= 0)
                 {
