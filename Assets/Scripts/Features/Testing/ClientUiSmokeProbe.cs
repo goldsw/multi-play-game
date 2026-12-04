@@ -15,9 +15,10 @@ namespace MushroomSurvival
     /// <summary>
     /// --smoke-client-ui &lt;dir&gt; (rendering mode only): checks the client menu in the lobby and saves game view screenshots.
     /// With the 4 peer smoke roles the match is not started: every peer checks the host mark, its own mark and the
-    /// floor line, and the host also walks through skins, the shop and the victory motions. Give every peer its own
-    /// --wallet-profile, and use a fresh one: the walk through expects the starting balance. Without a smoke role it
-    /// only checks that the app opened its own room.
+    /// floor line and the room and play buttons; the host also walks through the room search popup, skins, the shop and
+    /// the victory motions, and guest 3 leaves with the room button. Give every peer its own --wallet-profile, and
+    /// use a fresh one: the walk through expects the starting balance. Without a smoke role it checks that the app
+    /// opened its own room, the empty spots and a room search for an unknown code.
     /// </summary>
     public sealed class ClientUiSmokeProbe : MonoBehaviour
     {
@@ -60,8 +61,13 @@ namespace MushroomSurvival
             {
                 Check(session.State.LocalIsHost && Text("Text_RoomNumber").Contains(session.State.JoinCode),
                     "the app did not open its own room on start");
+                CheckEmptySpots(1);
+                CheckButtons("방 찾기", "play (1/4)", LobbySettings.MinimumPlayersToStart <= 1);
+                CheckNoOverlap();
                 yield return Shot("lobby-autohost.png");
-                Finish($"auto host; code shown={Text("Text_RoomNumber")}");
+                var shownCode = Text("Text_RoomNumber");
+                yield return SearchUnknownRoom();
+                Finish($"auto host and room search; code shown={shownCode}");
                 yield break;
             }
 
@@ -70,12 +76,24 @@ namespace MushroomSurvival
             yield return Shot($"lobby-peer{id}.png");
             if (id != NetworkManager.ServerClientId)
             {
-                yield return new WaitForSeconds(2f);
-                Finish("lobby marks and floor line");
+                yield return new WaitForSeconds(4f);
+                if (id != 3)
+                {
+                    Finish("lobby marks, floor line and buttons");
+                    yield break;
+                }
+                // Leaving another player's room. The local test transport cannot reopen an own room beside the host,
+                // so only the departure itself is checked.
+                yield return Click("Button_Room");
+                yield return Wait("leaving the room", 20f, () => session.State.Status != SessionStatus.Leaving &&
+                    (session.State.Status != SessionStatus.Lobby || session.State.LocalIsHost));
+                Check(!Find("RoomSearchPopup").activeSelf, "leaving opened the room search");
+                Finish("leaving the room with the room button");
                 yield break;
             }
+            yield return SearchRoomPopup();
             yield return WalkThroughMenu();
-            Finish("skins, shop and victory motions");
+            Finish("room search popup, skins, shop and victory motions");
         }
 
         private void CheckLobby(ulong id)
@@ -106,14 +124,93 @@ namespace MushroomSurvival
             Check(Find("Text_Currency").transform.GetSiblingIndex() >
                 Find("CurrencyPanel").transform.GetSiblingIndex(), "the coin panel covers the coin label");
             bool host = id == NetworkManager.ServerClientId;
-            Check(Find("Button_Start").activeInHierarchy == host, "start button visibility");
-            Check(Find("Icon_Lobby_07").activeInHierarchy == host, "join code input visibility");
-            Check(Find("Button_Leave").activeInHierarchy, "leave button missing");
-            Check(Text("Text_RoomNumber").Contains(session.State.JoinCode), "room number missing");
-            Check(Text("Text_PlayerCount").Contains("4 / 4"), "player count: " + Text("Text_PlayerCount"));
+            CheckEmptySpots(slots.Count);
+            CheckButtons(host ? "방 찾기" : "방 나가기", "play (4/4)", host);
+            CheckNoOverlap();
+            Check(Text("Text_RoomNumber") == "방 코드 : " + session.State.JoinCode,
+                "room code: " + Text("Text_RoomNumber"));
             var buttons = Find("CharacterRow").GetComponentsInChildren<Button>();
             Check(buttons.Length == 4 && buttons.All(button => !button.interactable),
                 "with four players every character button is taken or selected");
+        }
+
+        private void CheckEmptySpots(int players)
+        {
+            for (int index = 0; index < LobbySettings.PlayerCount; index++)
+                Check(Find("EmptyMark_" + index).activeInHierarchy == (index >= players),
+                    $"question mark wrong on spot {index} with {players} players");
+        }
+
+        private void CheckButtons(string room, string play, bool canPlay)
+        {
+            Check(Find("Button_Room").activeInHierarchy && Text("Label_Room") == room,
+                $"room button: '{Text("Label_Room")}', expected '{room}'");
+            var start = Find("Button_Start");
+            Check(start.activeInHierarchy && Text("Label_Start") == play &&
+                start.GetComponent<Button>().interactable == canPlay,
+                $"play button: '{Text("Label_Start")}' enabled={start.GetComponent<Button>().interactable}, " +
+                $"expected '{play}' {canPlay}");
+            Check(!Find("RoomSearchPopup").activeSelf, "the room search is open by itself");
+        }
+
+        // The bottom controls must not cover each other, whatever the window shape.
+        private void CheckNoOverlap()
+        {
+            var names = new[]
+            {
+                "Button_Room", "ChatPreview", "Button_Message", "CharacterRow", "SkinRow", "Button_Start",
+                "Button_OpenVictoryMotion"
+            };
+            var areas = names.Select(name =>
+            {
+                var corners = new Vector3[4];
+                ((RectTransform)Find(name).transform).GetWorldCorners(corners);
+                return Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y);
+            }).ToArray();
+            for (int first = 0; first < areas.Length; first++)
+            {
+                Check(areas[first].xMin >= 0f && areas[first].xMax <= Screen.width && areas[first].yMin >= 0f,
+                    names[first] + " leaves the screen");
+                for (int second = first + 1; second < areas.Length; second++)
+                    Check(!areas[first].Overlaps(areas[second]), names[first] + " overlaps " + names[second]);
+            }
+        }
+
+        private IEnumerator SearchRoomPopup()
+        {
+            yield return Click("Button_Room");
+            Check(Find("RoomSearchPopup").activeInHierarchy, "the room search did not open");
+            yield return Shot("room-search.png");
+            yield return Click("Button_ConfirmRoomCode");
+            Check(Find("RoomSearchPopup").activeInHierarchy && Text("Hint").Length > 0,
+                "an empty room code must keep the popup open with a hint");
+            yield return Click("Button_CloseRoomSearch");
+            Check(!Find("RoomSearchPopup").activeSelf, "the close button did not close the room search");
+        }
+
+        private IEnumerator SearchUnknownRoom()
+        {
+            yield return SearchRoomPopup();
+            string requested = null;
+            FindFirstObjectByType<ClientMenuController>().RoomJoinRequested += code => requested = code;
+            yield return Click("Button_Room");
+            var input = Find("Input_RoomCode").GetComponent<InputField>();
+            input.text = " zz-00 가00! ";
+            Check(input.text == "ZZ0000", $"the input kept '{input.text}', expected 'ZZ0000'");
+            yield return Shot("room-search-typed.png");
+            yield return Click("Button_ConfirmRoomCode");
+            Check(requested == "ZZ0000" && !Find("RoomSearchPopup").activeSelf,
+                $"confirming sent '{requested}'");
+            // The real service answers in its own time; the popup comes back once the own room is open again.
+            yield return Wait("the room search to report its failure", 45f, () => Find("RoomSearchPopup").activeSelf);
+            yield return new WaitForSeconds(2f);
+            Debug.Log($"MUSHROOM_CLIENT_UI_UNKNOWN_ROOM status={session.State.Status}");
+            Check(session.State.Status == SessionStatus.Lobby && session.State.LocalIsHost &&
+                session.State.JoinCode != requested,
+                "a failed search must end in the own room: " + session.State.Status);
+            Check(Find("RoomSearchPopup").activeInHierarchy && Text("Hint").Contains("들어가지 못했습니다"),
+                "a failed search must say so");
+            yield return Shot("room-search-unknown.png");
         }
 
         private IEnumerator WalkThroughMenu()

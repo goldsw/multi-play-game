@@ -16,6 +16,17 @@ namespace MushroomSurvival.ClientUI.Editor
         private const string LobbyScenePath = "Assets/Scenes/MultiplayerLobby.unity";
         private static readonly Color Ink = new(0.13f, 0.13f, 0.11f);
         private static readonly Color Paper = new(0.97f, 0.97f, 0.95f, 0.88f);
+        private static readonly Color SpotShadow = new(0.27f, 0.31f, 0.27f);
+        private const string SpotMaterialPath = "Assets/ClientUI/Materials/LobbySpotShadow.mat";
+        private static readonly Vector2 TopLeft = new(0f, 1f);
+        private static readonly Vector2 TopRight = new(1f, 1f);
+        private static readonly Vector2 BottomLeft = new(0f, 0f);
+        private static readonly Vector2 BottomRight = new(1f, 0f);
+        // Screen order left to right: front, back, front, back. Back spots stand farther from the camera.
+        private static readonly Vector3[] Spots =
+        {
+            new(-2.25f, 0f, 0f), new(-1.05f, 0f, 2f), new(0.8f, 0f, 0f), new(3.15f, 0f, 2f)
+        };
 
         [MenuItem("Tools/Client UI/Setup Lobby Layout")]
         public static void Run()
@@ -40,6 +51,7 @@ namespace MushroomSurvival.ClientUI.Editor
             if (menu == null)
                 throw new System.InvalidOperationException("ClientMenuController was not found in MultiplayerLobby.");
             var serialized = new SerializedObject(menu);
+            SetupCanvas(lobby);
             SetupHeader(lobby, serialized);
             SetupRoomFlow(lobby, serialized);
             SetupLineup(lobby);
@@ -48,33 +60,55 @@ namespace MushroomSurvival.ClientUI.Editor
             SetupShop(lobby, serialized);
             SetupPreview(lobby, serialized);
             SetupVictoryWindow(lobby, serialized);
+            SetupRoomSearchPopup(lobby, serialized);
             serialized.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(menu);
         }
 
-        // Coins top left; room number, player count and session messages under the top right icons.
+        // The canvas never gets smaller than 1920x1080, so the bottom controls do not run into each other on 4:3.
+        private static void SetupCanvas(Scene lobby)
+        {
+            var scaler = Find(lobby, "LocalMenuCanvas").GetComponent<CanvasScaler>();
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            EditorUtility.SetDirty(scaler);
+        }
+
+        // Coin icon and balance top left; shop, notice and settings icons top right with the room code under them.
         private static void SetupHeader(Scene lobby, SerializedObject menu)
         {
             var page = Find(lobby, "Page_0_Lobby").transform;
 
-            var coinPanel = Panel(page, "CurrencyPanel", -790f, 481f, 260f, 62f, Paper);
+            var coinPanel = Panel(page, "CurrencyPanel", 0f, 0f, 0f, 0f, Paper);
+            Dock((RectTransform)coinPanel.transform, TopLeft, 40f, -36f, 280f, 80f);
+            ClientLobbyArt.Round(coinPanel.GetComponent<Image>(), Paper, 40f);
+            var coinIcon = Picture(coinPanel.transform, "CoinIcon", -98f, 0f, 62f, ClientLobbyArt.Coin, Color.white);
+            coinIcon.transform.SetAsLastSibling();
             var coins = Find(lobby, "Text_Currency").GetComponent<Text>();
-            Place(coins.rectTransform, -790f, 481f, 240f, 54f);
-            Style(coins, 30, TextAnchor.MiddleCenter, Ink);
+            Dock(coins.rectTransform, TopLeft, 128f, -36f, 176f, 80f);
+            Style(coins, 40, TextAnchor.MiddleLeft, Ink);
+            coins.fontStyle = FontStyle.Bold;
             // The label is drawn over its panel, however often this runs.
             coinPanel.transform.SetAsLastSibling();
             coins.transform.SetAsLastSibling();
 
-            var info = Panel(page, "RoomInfoPanel", 700f, 382f, 360f, 106f, Paper);
+            IconButton(lobby, "Button_Shop", -240f, ClientLobbyArt.Shop);
+            IconButton(lobby, "Icon_Lobby_05", -140f, ClientLobbyArt.Bell);
+            IconButton(lobby, "Button_Settings", -40f, ClientLobbyArt.Gear);
+
+            var info = Panel(page, "RoomInfoPanel", 0f, 0f, 0f, 0f, Paper);
+            Dock((RectTransform)info.transform, TopRight, -40f, -138f, 400f, 68f);
+            ClientLobbyArt.Round(info.GetComponent<Image>(), Paper, 34f);
             var code = Find(lobby, "Text_RoomNumber").GetComponent<Text>();
             code.transform.SetParent(info.transform, false);
             code.gameObject.SetActive(true);
-            Place(code.rectTransform, 0f, 21f, 340f, 46f);
+            Place(code.rectTransform, 0f, 0f, 380f, 56f);
             Style(code, 32, TextAnchor.MiddleCenter, Ink);
-            var count = Label(info.transform, "Text_PlayerCount", 0f, -24f, 340f, 36f, 24, TextAnchor.MiddleCenter, Ink);
+            code.text = "방 코드 : —";
+            Remove(lobby, "Text_PlayerCount");
             info.SetActive(false);
 
-            var status = Label(page, "Text_SessionMessage", 580f, 270f, 600f, 100f, 22, TextAnchor.UpperRight, Color.white);
+            var status = Label(page, "Text_SessionMessage", 0f, 0f, 0f, 0f, 22, TextAnchor.UpperRight, Color.white);
+            Dock(status.rectTransform, TopRight, -44f, -220f, 600f, 100f);
             var outline = status.GetComponent<Outline>();
             if (outline == null) outline = status.gameObject.AddComponent<Outline>();
             outline.effectColor = new Color(0f, 0f, 0f, 0.7f);
@@ -82,24 +116,64 @@ namespace MushroomSurvival.ClientUI.Editor
             Set(menu, "currencyLabel", coins);
             Set(menu, "roomInfoRoot", info);
             Set(menu, "roomCodeLabel", code);
-            Set(menu, "playerCountLabel", count);
             Set(menu, "lobbyStatus", status);
         }
 
-        // The app opens its own room on start, so there is no "create room" button: the same button only starts the
-        // match, or retries after a failed start.
+        private static void IconButton(Scene lobby, string name, float x, Sprite sprite)
+        {
+            var root = Find(lobby, name);
+            Dock((RectTransform)root.transform, TopRight, x, -36f, 84f, 84f);
+            ClientLobbyArt.Paint(root.GetComponent<Button>(), Paper, Paper, 28f);
+            foreach (var label in root.GetComponentsInChildren<Text>(true))
+                label.gameObject.SetActive(false);
+            Picture(root.transform, "Icon", 0f, 0f, 54f, sprite, Ink);
+        }
+
+        // Bottom left: the last chat line with the speech bubble button, and under it the room button. Bottom right:
+        // the play button. The app opens its own room on start, so there is no "create room" button.
         private static void SetupRoomFlow(Scene lobby, SerializedObject menu)
         {
+            var page = Find(lobby, "Page_0_Lobby").transform;
+
+            var chat = Panel(page, "ChatPreview", 0f, 0f, 0f, 0f, Paper);
+            Dock((RectTransform)chat.transform, BottomLeft, 40f, 168f, 376f, 76f);
+            ClientLobbyArt.Round(chat.GetComponent<Image>(), Paper, 24f);
+            var line = Label(chat.transform, "Text_ChatPreview", 0f, 0f, 340f, 56f, 26, TextAnchor.MiddleLeft, Ink);
+            chat.SetActive(false);
+
+            var message = Find(lobby, "Button_Message");
+            Dock((RectTransform)message.transform, BottomLeft, 428f, 168f, 76f, 76f);
+            ClientLobbyArt.Paint(message.GetComponent<Button>(), Paper, Paper, 24f);
+            foreach (var label in message.GetComponentsInChildren<Text>(true))
+                label.gameObject.SetActive(false);
+            Picture(message.transform, "Icon", 0f, 0f, 52f, ClientLobbyArt.Chat, Ink);
+            message.SetActive(false);
+
+            Rename(lobby, "Button_Leave", "Button_Room");
+            Rename(lobby, "Label_Leave", "Label_Room");
+            var room = Find(lobby, "Button_Room");
+            Dock((RectTransform)room.transform, BottomLeft, 40f, 40f, 376f, 108f);
+            ClientLobbyArt.Paint(room.GetComponent<Button>(), ClientLobbyArt.Green, ClientLobbyArt.Green, 52f);
+            var roomLabel = Find(lobby, "Label_Room").GetComponent<Text>();
+            BigLabel(roomLabel, "방 찾기", 360f, 90f, 44);
+            Configure(room, ClientMenuActionType.OpenRoomSearch);
+            room.SetActive(false);
+
             var start = Find(lobby, "Button_Start");
-            var label = Find(lobby, "Label_Start").GetComponent<Text>();
-            label.text = "시작";
-            var action = start.GetComponent<ClientMenuAction>();
-            action.action = ClientMenuActionType.StartMatch;
+            Dock((RectTransform)start.transform, BottomRight, -40f, 40f, 400f, 124f);
+            ClientLobbyArt.Paint(start.GetComponent<Button>(), ClientLobbyArt.Red, ClientLobbyArt.Pink, 60f);
+            var startLabel = Find(lobby, "Label_Start").GetComponent<Text>();
+            BigLabel(startLabel, "play (1/4)", 380f, 100f, 48);
+            Configure(start, ClientMenuActionType.StartMatch);
             start.SetActive(false);
+
+            Set(menu, "chatPreviewRoot", chat);
+            Set(menu, "chatPreviewLabel", line);
+            Set(menu, "roomMessageButtonRoot", message);
+            Set(menu, "roomButtonRoot", room);
+            Set(menu, "roomButtonLabel", roomLabel);
             Set(menu, "startButtonRoot", start);
-            Set(menu, "startButtonLabel", label);
-            EditorUtility.SetDirty(action);
-            EditorUtility.SetDirty(label);
+            Set(menu, "startButtonLabel", startLabel);
 
             var bootstrap = lobby.GetRootGameObjects()
                 .Select(root => root.GetComponent<MushroomSurvival.LobbyBootstrap>())
@@ -110,24 +184,101 @@ namespace MushroomSurvival.ClientUI.Editor
             EditorUtility.SetDirty(bootstrap);
         }
 
-        // The four characters stand in the middle of the screen. Each has a tag with its name, the host mark every
-        // player sees, and the green triangle over the local player's own character.
+        private static void BigLabel(Text label, string text, float width, float height, int size)
+        {
+            label.text = text;
+            Place(label.rectTransform, 0f, 0f, width, height);
+            Style(label, size, TextAnchor.MiddleCenter, Color.white);
+            label.fontStyle = FontStyle.Bold;
+        }
+
+        private static void Configure(GameObject button, ClientMenuActionType type)
+        {
+            var action = button.GetComponent<ClientMenuAction>();
+            if (action == null) action = button.AddComponent<ClientMenuAction>();
+            action.action = type;
+            action.index = 0;
+            EditorUtility.SetDirty(action);
+        }
+
+        // The "find a room" popup: a title, the room code input, a confirm button and a close button.
+        private static void SetupRoomSearchPopup(Scene lobby, SerializedObject menu)
+        {
+            var page = Find(lobby, "Page_0_Lobby").transform;
+            var popup = Panel(page, "RoomSearchPopup", 0f, 0f, 0f, 0f, new Color(0f, 0f, 0f, 0.55f));
+            Stretch((RectTransform)popup.transform);
+            popup.GetComponent<Image>().raycastTarget = true;
+            popup.transform.SetAsLastSibling();
+
+            var window = Panel(popup.transform, "RoomSearchWindow", 0f, 0f, 800f, 480f, Color.white);
+            ClientLobbyArt.Round(window.GetComponent<Image>(), Color.white, 40f);
+            window.GetComponent<Image>().raycastTarget = true;
+            var title = Label(window.transform, "Title", 0f, 130f, 700f, 60f, 38, TextAnchor.MiddleCenter, Ink);
+            title.text = MushroomSurvival.RoomCodeInputRule.Title;
+            title.fontStyle = FontStyle.Bold;
+
+            Rename(lobby, "Icon_Lobby_07", "Input_RoomCode");
+            var input = Find(lobby, "Input_RoomCode");
+            input.transform.SetParent(window.transform, false);
+            input.SetActive(true);
+            Place((RectTransform)input.transform, 0f, 25f, 620f, 92f);
+            ClientLobbyArt.Round(input.GetComponent<Image>(), new Color(0.92f, 0.92f, 0.9f), 24f);
+            var field = input.GetComponent<InputField>();
+            foreach (var text in input.GetComponentsInChildren<Text>(true))
+            {
+                Place(text.rectTransform, 0f, 0f, 580f, 70f);
+                Style(text, 32, TextAnchor.MiddleCenter, text == field.placeholder ? new Color(0.45f, 0.45f, 0.43f) : Ink);
+                text.supportRichText = false;
+            }
+            ((Text)field.placeholder).text = MushroomSurvival.RoomCodeInputRule.Placeholder;
+
+            var hint = Label(window.transform, "Hint", 0f, -50f, 700f, 40f, 24, TextAnchor.MiddleCenter,
+                ClientLobbyArt.Red);
+
+            Rename(lobby, "Icon_Lobby_09", "Button_ConfirmRoomCode");
+            var confirm = Find(lobby, "Button_ConfirmRoomCode");
+            confirm.transform.SetParent(window.transform, false);
+            confirm.SetActive(true);
+            Place((RectTransform)confirm.transform, 0f, -140f, 320f, 96f);
+            ClientLobbyArt.Paint(confirm.GetComponent<Button>(), ClientLobbyArt.Green, ClientLobbyArt.Green, 46f);
+            BigLabel(confirm.GetComponentInChildren<Text>(true), "확인", 300f, 80f, 40);
+            Configure(confirm, ClientMenuActionType.JoinRoomPreview);
+
+            var close = TextButton(window.transform, "Button_CloseRoomSearch", "X", 335f, 175f, 72f, 72f,
+                ClientMenuActionType.CloseRoomSearch, 0);
+            ClientLobbyArt.Paint(close.GetComponent<Button>(), new Color(0.9f, 0.9f, 0.88f),
+                new Color(0.9f, 0.9f, 0.88f), 36f);
+            var cross = close.GetComponentInChildren<Text>(true);
+            Style(cross, 34, TextAnchor.MiddleCenter, Ink);
+            cross.fontStyle = FontStyle.Bold;
+            popup.SetActive(false);
+
+            Set(menu, "roomCodeInput", field);
+            Set(menu, "roomSearchPopup", popup);
+            Set(menu, "roomSearchHint", hint);
+        }
+
+        // Four spots in the middle of the screen, two in front and two behind, each with a shadow on the floor. A
+        // free spot shows a question mark. A player's tag has the character name, the host mark every player sees,
+        // and the green triangle over the local player's own character.
         private static void SetupLineup(Scene lobby)
         {
             var presentation = Find(lobby, "LobbyPresentation");
             var camera = presentation.GetComponentInChildren<Camera>(true);
-            camera.transform.SetPositionAndRotation(new Vector3(0f, 0.9f, -5.2f), Quaternion.identity);
+            camera.transform.SetPositionAndRotation(new Vector3(0f, 1.9f, -4.6f), Quaternion.Euler(12f, 0f, 0f));
             EditorUtility.SetDirty(camera.transform);
 
             var preview = lobby.GetRootGameObjects()
                 .Select(root => root.GetComponent<MushroomSurvival.LobbyPreviewView>())
                 .First(component => component != null);
-            for (int index = 0; index < MushroomSurvival.LobbySettings.PlayerCount; index++)
+            var shadow = SpotMaterial();
+            var spots = new Transform[MushroomSurvival.LobbySettings.PlayerCount];
+            for (int index = 0; index < spots.Length; index++)
             {
                 var slot = preview.transform.Find("Lobby Slot " + index);
-                // One row at one depth, on the floor: perspective cannot shift one character's feet against another's.
-                slot.localPosition = new Vector3(-2.7f + index * 1.8f, 0.5f, 0f);
+                slot.localPosition = Spots[index] + Vector3.up * 0.5f;
                 EditorUtility.SetDirty(slot);
+                spots[index] = Spot(presentation.transform, "LobbySpot_" + index, Spots[index], shadow);
             }
 
             var oldHostLabel = TryFind(lobby, "RoomHostIndicator");
@@ -135,27 +286,78 @@ namespace MushroomSurvival.ClientUI.Editor
                 Object.DestroyImmediate(oldHostLabel);
 
             var page = Find(lobby, "Page_0_Lobby").transform;
-            var tags = new MushroomSurvival.LobbySlotTag[MushroomSurvival.LobbySettings.PlayerCount];
+            var tags = new MushroomSurvival.LobbySlotTag[spots.Length];
             for (int index = 0; index < tags.Length; index++)
             {
+                bool back = Spots[index].z > 0f;
+                var empty = Label(page, "EmptyMark_" + index, 0f, 0f, 140f, 180f, back ? 110 : 140,
+                    TextAnchor.MiddleCenter, Color.white);
+                empty.text = "?";
+                empty.fontStyle = FontStyle.Bold;
+                var edge = empty.GetComponent<Outline>();
+                if (edge == null) edge = empty.gameObject.AddComponent<Outline>();
+                edge.effectColor = new Color(0f, 0f, 0f, 0.55f);
+                edge.effectDistance = new Vector2(3f, -3f);
+                empty.transform.SetSiblingIndex(index);
+
                 var root = (RectTransform)Child(page, "SlotTag_" + index, typeof(RectTransform)).transform;
                 Place(root, 0f, 0f, 0f, 0f);
-                root.SetSiblingIndex(index);
-                var name = Label(root, "CharacterName", 0f, 24f, 200f, 36f, 24, TextAnchor.MiddleCenter, Ink);
+                root.SetSiblingIndex(index * 2 + 1);
+                var name = Label(root, "CharacterName", 0f, 24f, 200f, 36f, 26, TextAnchor.MiddleCenter, Color.white);
+                name.fontStyle = FontStyle.Bold;
+                Shade(name);
                 var local = Label(root, "LocalMark", 0f, 70f, 80f, 52f, 44, TextAnchor.MiddleCenter,
-                    new Color(0.16f, 0.75f, 0.25f));
+                    ClientLobbyArt.Green);
                 local.text = "▼";
-                var host = Panel(root, "HostMark", 0f, 122f, 96f, 38f, new Color(1f, 0.78f, 0.18f, 0.96f));
+                var host = Panel(root, "HostMark", 0f, 122f, 96f, 38f, Color.white);
+                ClientLobbyArt.Round(host.GetComponent<Image>(), new Color(1f, 0.78f, 0.18f, 0.96f), 19f);
                 var hostText = Label(host.transform, "Label", 0f, 0f, 96f, 38f, 24, TextAnchor.MiddleCenter, Ink);
                 hostText.text = "방장";
                 root.gameObject.SetActive(false);
                 tags[index] = new MushroomSurvival.LobbySlotTag
                 {
-                    root = root, characterName = name, hostMark = host, localMark = local.gameObject
+                    root = root, characterName = name, hostMark = host, localMark = local.gameObject,
+                    spot = spots[index], emptyMark = empty.rectTransform
                 };
             }
             preview.ConfigureTags(camera, tags);
             EditorUtility.SetDirty(preview);
+        }
+
+        // A flattened cylinder reads as an ellipse from the lobby camera.
+        private static Transform Spot(Transform parent, string name, Vector3 position, Material material)
+        {
+            var spot = parent.Find(name);
+            if (spot == null)
+            {
+                var disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                disc.name = name;
+                Object.DestroyImmediate(disc.GetComponent<Collider>());
+                spot = disc.transform;
+                spot.SetParent(parent, false);
+            }
+            spot.position = position + Vector3.up * 0.004f;
+            spot.localScale = new Vector3(1.55f, 0.003f, 1.25f);
+            var renderer = spot.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            EditorUtility.SetDirty(spot);
+            EditorUtility.SetDirty(renderer);
+            return spot;
+        }
+
+        private static Material SpotMaterial()
+        {
+            var material = AssetDatabase.LoadAssetAtPath<Material>(SpotMaterialPath);
+            if (material != null)
+                return material;
+            var shader = Shader.Find("Universal Render Pipeline/Unlit")
+                ?? throw new System.InvalidOperationException("The URP Unlit shader was not found.");
+            material = new Material(shader);
+            material.SetColor("_BaseColor", SpotShadow);
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(SpotMaterialPath));
+            AssetDatabase.CreateAsset(material, SpotMaterialPath);
+            return material;
         }
 
         // The character row sits at the bottom of the main screen with that character's skin row under it.
@@ -174,6 +376,7 @@ namespace MushroomSurvival.ClientUI.Editor
                 var label = Find(lobby, "Label_" + ids[index]).GetComponent<Text>();
                 Place(label.rectTransform, 0f, 0f, 146f, 64f);
                 Style(label, 28, TextAnchor.MiddleCenter, Color.white);
+                ClientLobbyArt.Round(button.GetComponent<Image>(), button.GetComponent<Image>().color, 26f);
                 var icon = button.Find("CharacterIcon");
                 if (icon != null) icon.gameObject.SetActive(false);
                 slots.GetArrayElementAtIndex(index).FindPropertyRelative("label").objectReferenceValue = label;
@@ -182,15 +385,19 @@ namespace MushroomSurvival.ClientUI.Editor
             Remove(lobby, "Button_CharacterSelect");
             Remove(lobby, "Button_Skin");
 
-            var title = Label(page, "SkinRowTitle", 0f, -383f, 600f, 36f, 24, TextAnchor.MiddleCenter, Ink);
+            var title = Label(page, "SkinRowTitle", 0f, -383f, 600f, 36f, 24, TextAnchor.MiddleCenter, Color.white);
+            Shade(title);
             var skinRow = (RectTransform)Child(page, "SkinRow", typeof(RectTransform)).transform;
             Place(skinRow, 0f, -462f, 800f, 108f);
             var skinSlots = menu.FindProperty("skinSlots");
             skinSlots.arraySize = 4;
             for (int index = 0; index < skinSlots.arraySize; index++)
-                SetSlot(skinSlots.GetArrayElementAtIndex(index),
-                    Card(skinRow, "SkinCard_" + index, -297f + index * 198f, 0f, 186f, 108f,
-                        ClientMenuActionType.SelectSkin, index));
+            {
+                var card = Card(skinRow, "SkinCard_" + index, -297f + index * 198f, 0f, 186f, 108f,
+                    ClientMenuActionType.SelectSkin, index);
+                ClientLobbyArt.Round(card.button.GetComponent<Image>(), card.button.GetComponent<Image>().color, 18f);
+                SetSlot(skinSlots.GetArrayElementAtIndex(index), card);
+            }
 
             Set(menu, "skinRowTitle", title);
             Set(menu, "lobbyPreview", lobby.GetRootGameObjects()
@@ -411,9 +618,10 @@ namespace MushroomSurvival.ClientUI.Editor
             Set(menu, "victoryPoseStatus", status);
 
             var lobbyPage = Find(lobby, "Page_0_Lobby").transform;
-            TextButton(lobbyPage, "Button_OpenVictoryMotion", "승리 모션", 780f, -470f, 270f, 76f,
+            var open = TextButton(lobbyPage, "Button_OpenVictoryMotion", "승리 모션", 0f, 0f, 270f, 76f,
                 ClientMenuActionType.OpenPage, 1);
-            Place((RectTransform)Find(lobby, "Button_Start").transform, 780f, -380f, 270f, 76f);
+            Dock((RectTransform)open.transform, BottomRight, -105f, 188f, 270f, 76f);
+            ClientLobbyArt.Paint(open.GetComponent<Button>(), Ink, Ink, 38f);
 
             var presenter = new SerializedObject((ClientCharacterPresenter)menu.FindProperty("characterPresenter")
                 .objectReferenceValue);
@@ -500,6 +708,41 @@ namespace MushroomSurvival.ClientUI.Editor
             if (found == null)
                 throw new System.InvalidOperationException("Missing serialized field " + property);
             found.objectReferenceValue = value;
+        }
+
+        // Position and size measured inwards from a corner of the parent, so screen corners hold at any aspect ratio.
+        private static void Dock(RectTransform rect, Vector2 corner, float x, float y, float width, float height)
+        {
+            rect.anchorMin = rect.anchorMax = rect.pivot = corner;
+            rect.anchoredPosition = new Vector2(x, y);
+            rect.sizeDelta = new Vector2(width, height);
+            rect.localScale = Vector3.one;
+        }
+
+        private static GameObject Picture(Transform parent, string name, float x, float y, float size, Sprite sprite,
+            Color color)
+        {
+            var picture = Panel(parent, name, x, y, size, size, color);
+            picture.GetComponent<Image>().sprite = sprite;
+            return picture;
+        }
+
+        // A dark edge keeps white text readable over the floor and the sky.
+        private static void Shade(Text label)
+        {
+            var edge = label.GetComponent<Outline>();
+            if (edge == null) edge = label.gameObject.AddComponent<Outline>();
+            edge.effectColor = new Color(0f, 0f, 0f, 0.65f);
+            edge.effectDistance = new Vector2(1.5f, -1.5f);
+        }
+
+        private static void Rename(Scene scene, string from, string to)
+        {
+            var found = TryFind(scene, from);
+            if (found == null || TryFind(scene, to) != null)
+                return;
+            found.name = to;
+            EditorUtility.SetDirty(found);
         }
 
         // Position and size around the parent's centre, in the 1920x1080 reference of the menu canvas.

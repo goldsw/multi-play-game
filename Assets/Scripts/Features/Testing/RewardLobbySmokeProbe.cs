@@ -66,10 +66,11 @@ namespace MushroomSurvival
             yield return new WaitForSeconds(1.5f);
 
             string shown = expected.ToString("N0");
+            string coinText = expected.ToString();
             var coins = Find("Text_Currency");
-            if (!coins.activeInHierarchy || !coins.GetComponent<Text>().text.Contains(shown))
+            if (!coins.activeInHierarchy || coins.GetComponent<Text>().text != coinText)
             {
-                Fail($"peer={peer} lobby balance reads '{coins.GetComponent<Text>().text}', expected {shown}.");
+                Fail($"peer={peer} lobby balance reads '{coins.GetComponent<Text>().text}', expected {coinText}.");
                 yield break;
             }
             yield return Shot(Path.Combine(directory, $"reward-lobby-peer{peer}.png"));

@@ -43,6 +43,8 @@ namespace MushroomSurvival.ClientUI
         // 외부 로컬 코드가 메시지 제출 미리보기를 구독하는 이벤트입니다.
         public event Action<string> MessageSubmittedPreview;
 
+        private const int ChatPreviewLength = 15;
+
         // 데이터 에셋, Presenter 및 씬에 미리 만든 페이지·슬롯 참조입니다.
         [Header("Data and empty page groups")]
         [SerializeField] private ClientMenuCatalog catalog;
@@ -84,18 +86,21 @@ namespace MushroomSurvival.ClientUI
         [SerializeField] private Image cosmeticPreviewImage;
         [SerializeField] private Text lobbyStatus;
         [SerializeField] private Text roomCodeLabel;
-        [Tooltip("방 번호와 인원을 담는 오른쪽 위 영역입니다. 방에 있을 때만 표시합니다.")]
+        [Tooltip("방 코드를 담는 오른쪽 위 영역입니다. 방에 있을 때만 표시합니다.")]
         [SerializeField] private GameObject roomInfoRoot;
-        [SerializeField] private Text playerCountLabel;
         [Header("Existing room flow controls")]
-        [SerializeField] private GameObject roomCodeEntryRoot;
-        [SerializeField] private GameObject roomJoinButtonRoot;
+        [Tooltip("왼쪽 아래 방 버튼입니다. 내 방에서는 방 찾기, 다른 사람의 방에서는 방 나가기입니다.")]
+        [SerializeField] private GameObject roomButtonRoot;
+        [SerializeField] private Text roomButtonLabel;
+        [SerializeField] private GameObject roomSearchPopup;
+        [SerializeField] private Text roomSearchHint;
+        [SerializeField] private GameObject chatPreviewRoot;
+        [SerializeField] private Text chatPreviewLabel;
         [Tooltip("방장의 경기 시작 버튼입니다. 방 열기에 실패하면 재시도 버튼이 됩니다.")]
         [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("roomCreateStartButtonRoot")]
         private GameObject startButtonRoot;
         [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("roomCreateStartButtonLabel")]
         private Text startButtonLabel;
-        [SerializeField] private GameObject roomLeaveButtonRoot;
         [SerializeField] private GameObject roomMessageButtonRoot;
         [SerializeField] private Text messageHistory;
 
@@ -172,6 +177,8 @@ namespace MushroomSurvival.ClientUI
             BindExistingButtons();
             BindExistingSliders();
             BindLanguageDropdown();
+            ConfigureRoomCodeInput();
+            ShowChatPreview(null);
             ShowPage(0);
             RefreshAll();
         }
@@ -243,6 +250,35 @@ namespace MushroomSurvival.ClientUI
             languageDropdown.onValueChanged.AddListener(languageListener);
         }
 
+        // 입력 제한과 안내 문구는 RoomCodeInputRule 한 곳에서 정합니다.
+        private void ConfigureRoomCodeInput()
+        {
+            if (roomCodeInput == null) return;
+            roomCodeInput.characterLimit = MushroomSurvival.RoomCodeInputRule.MaxLength;
+            roomCodeInput.keyboardType = TouchScreenKeyboardType.ASCIICapable;
+            roomCodeInput.onValidateInput = (_, __, added) => MushroomSurvival.RoomCodeInputRule.Filter(added);
+            if (roomCodeInput.placeholder is Text placeholder)
+                placeholder.text = MushroomSurvival.RoomCodeInputRule.Placeholder;
+        }
+
+        private void OpenRoomSearch()
+        {
+            if (roomSearchPopup == null) return;
+            if (roomCodeInput != null) roomCodeInput.SetTextWithoutNotify(string.Empty);
+            if (roomSearchHint != null) roomSearchHint.text = string.Empty;
+            roomSearchPopup.SetActive(true);
+        }
+
+        private void CloseRoomSearch() => SetActiveIfAssigned(roomSearchPopup, false);
+
+        // 참가에 실패하면 팝업을 다시 열어 이유를 알려 줍니다. 로비 메인 화면에 있을 때만 엽니다.
+        public void PresentRoomJoinFailure()
+        {
+            if (!lobbyUiVisible || currentPage != 0) return;
+            OpenRoomSearch();
+            if (roomSearchHint != null) roomSearchHint.text = "방에 들어가지 못했습니다. 코드를 확인해 주세요.";
+        }
+
         // 버튼에 지정된 동작 종류에 따라 해당 처리 메서드를 호출합니다.
         private void Dispatch(ClientMenuActionType action, int index)
         {
@@ -266,6 +302,8 @@ namespace MushroomSurvival.ClientUI
                 case ClientMenuActionType.LeaveRoomPreview: LeaveRoom(); break;
                 case ClientMenuActionType.StartMatch: RequestMatchStart(); break;
                 case ClientMenuActionType.QuitGame: QuitGame(); break;
+                case ClientMenuActionType.OpenRoomSearch: OpenRoomSearch(); break;
+                case ClientMenuActionType.CloseRoomSearch: CloseRoomSearch(); break;
             }
         }
 
@@ -274,6 +312,7 @@ namespace MushroomSurvival.ClientUI
         {
             if (pages == null || index < 0 || index >= pages.Length) return;
             currentPage = index;
+            CloseRoomSearch();
             if (index == 1) previewPose = null;
             // 상점은 왼쪽에 큰 미리보기를 두므로 로비를 뒤에 남기지 않습니다.
             var keepLobbyBehindWindow = index == 1 || index == 3 || index == 7;
@@ -487,15 +526,15 @@ namespace MushroomSurvival.ClientUI
         // 입력한 방 코드로 참가를 요청합니다.
         private void RequestJoin()
         {
-            var code = roomCodeInput != null ? roomCodeInput.text.Trim() : string.Empty;
+            var code = MushroomSurvival.RoomCodeInputRule.Normalize(roomCodeInput != null ? roomCodeInput.text : null);
             if (code.Length == 0)
             {
-                if (lobbyStatus != null) lobbyStatus.text = "참가할 방 번호를 입력하세요.";
+                if (roomSearchHint != null) roomSearchHint.text = "참가할 방 코드를 입력하세요.";
                 return;
             }
+            CloseRoomSearch();
             if (RoomJoinRequested != null) RoomJoinRequested(code);
             else if (lobbyStatus != null) lobbyStatus.text = $"방 코드 {code} 참가 요청 미리보기";
-            roomCodeInput.SetTextWithoutNotify(string.Empty);
         }
 
         // 실제 방 나가기는 네트워크 브리지가 처리하며, 연결되지 않은 미리보기에서는 안내만 표시합니다.
@@ -534,9 +573,7 @@ namespace MushroomSurvival.ClientUI
 
             var inRoom = state.Status == MushroomSurvival.SessionStatus.Lobby && !string.IsNullOrWhiteSpace(state.JoinCode);
             SetActiveIfAssigned(roomInfoRoot, inRoom);
-            if (roomCodeLabel != null) roomCodeLabel.text = inRoom ? $"방 번호: {state.JoinCode}" : string.Empty;
-            if (playerCountLabel != null)
-                playerCountLabel.text = $"인원 {state.PlayerCount} / {MushroomSurvival.LobbySettings.PlayerCount}";
+            if (roomCodeLabel != null) roomCodeLabel.text = inRoom ? $"방 코드 : {state.JoinCode}" : string.Empty;
 
             // 방 안에서는 알릴 내용이 있을 때만 문구를 남기고, 그 밖의 연결 상태는 항상 알려 줍니다.
             var statusText = state.Status switch
@@ -554,33 +591,36 @@ namespace MushroomSurvival.ClientUI
             var isOffline = state.Status == MushroomSurvival.SessionStatus.Offline ||
                             state.Status == MushroomSurvival.SessionStatus.Failed;
             var isLobby = state.Status == MushroomSurvival.SessionStatus.Lobby;
-            // 방장은 자기 방에 있으면서도 다른 방 번호를 입력해 참가할 수 있습니다.
-            var canJoin = isOffline || (isLobby && state.LocalIsHost);
-            SetActiveIfAssigned(roomCodeEntryRoot, canJoin);
-            SetActiveIfAssigned(roomJoinButtonRoot, canJoin);
-            SetActiveIfAssigned(roomLeaveButtonRoot, isLobby);
+            // 내 방(또는 방이 없을 때)에서는 다른 방을 찾고, 다른 사람의 방에서는 나갑니다.
+            var inOtherRoom = isLobby && !state.LocalIsHost;
+            var canSearch = isOffline || (isLobby && state.LocalIsHost);
+            if (!canSearch) CloseRoomSearch();
+            SetActiveIfAssigned(roomButtonRoot, isOffline || isLobby);
+            SetAction(roomButtonRoot, inOtherRoom
+                ? ClientMenuActionType.LeaveRoomPreview : ClientMenuActionType.OpenRoomSearch);
+            if (roomButtonLabel != null) roomButtonLabel.text = inOtherRoom ? "방 나가기" : "방 찾기";
             SetActiveIfAssigned(roomMessageButtonRoot, isLobby);
+            SetActiveIfAssigned(chatPreviewRoot, isLobby);
             SetActiveIfAssigned(shopLeaveButtonRoot, isLobby);
             SetActiveIfAssigned(shopChatButtonRoot, isLobby);
 
             // 방은 앱 실행 시 자동으로 열립니다. 이 버튼은 방장의 시작, 또는 실패했을 때의 재시도입니다.
-            var canStartMatch = isLobby && state.LocalIsHost;
+            // 게스트에게는 인원만 보여 주고 누를 수 없습니다.
             var hasEnoughPlayers = state.PlayerCount >= MushroomSurvival.LobbySettings.MinimumPlayersToStart;
-            SetActiveIfAssigned(startButtonRoot, isOffline || canStartMatch);
-            if (startButtonRoot != null)
-            {
-                var action = startButtonRoot.GetComponent<ClientMenuAction>();
-                if (action != null)
-                    action.action = canStartMatch ? ClientMenuActionType.StartMatch : ClientMenuActionType.RetryHost;
-
-                var button = startButtonRoot.GetComponent<Button>();
-                if (button != null)
-                    button.interactable = isOffline || (canStartMatch && hasEnoughPlayers);
-            }
+            SetActiveIfAssigned(startButtonRoot, isOffline || isLobby);
+            SetAction(startButtonRoot, isOffline ? ClientMenuActionType.RetryHost : ClientMenuActionType.StartMatch);
+            if (startButtonRoot != null && startButtonRoot.TryGetComponent<Button>(out var startButton))
+                startButton.interactable = isOffline || (isLobby && state.LocalIsHost && hasEnoughPlayers);
             if (startButtonLabel != null)
-                startButtonLabel.text = canStartMatch
-                    ? $"{(hasEnoughPlayers ? "시작" : "인원 부족")} ({state.PlayerCount}/{MushroomSurvival.LobbySettings.PlayerCount})"
-                    : "다시 시도";
+                startButtonLabel.text = isOffline
+                    ? "다시 시도"
+                    : $"play ({state.PlayerCount}/{MushroomSurvival.LobbySettings.PlayerCount})";
+        }
+
+        private static void SetAction(GameObject target, ClientMenuActionType type)
+        {
+            if (target != null && target.TryGetComponent<ClientMenuAction>(out var action))
+                action.action = type;
         }
 
         // LobbySceneController decides when the lobby menu is on screen.
@@ -620,7 +660,22 @@ namespace MushroomSurvival.ClientUI
             recentMessages.Add(message);
             if (recentMessages.Count > 6) recentMessages.RemoveAt(0);
             if (messageHistory != null) messageHistory.text = string.Join("\n", recentMessages);
+            ShowChatPreview(message);
             if (messageInput != null) messageInput.text = string.Empty;
+        }
+
+        // 로비 왼쪽 아래에는 마지막 메시지 한 줄만 보여 줍니다.
+        private void ShowChatPreview(string message)
+        {
+            if (chatPreviewLabel == null) return;
+            if (string.IsNullOrEmpty(message))
+            {
+                chatPreviewLabel.text = "채팅 메시지가 없습니다.";
+                return;
+            }
+            var line = $"{catalog.FindCharacter(SelectedCharacter)?.displayName} : {message.Replace('\n', ' ')}";
+            chatPreviewLabel.text = line.Length > ChatPreviewLength
+                ? line.Substring(0, ChatPreviewLength) + "..." : line;
         }
 
         private static void QuitGame()
@@ -657,9 +712,9 @@ namespace MushroomSurvival.ClientUI
         // 현재 로컬 재화 표시를 갱신합니다.
         private void RefreshCurrency()
         {
-            var balance = $"{MushroomSurvival.PlayerWallet.Balance:N0} 잎";
-            if (currencyLabel != null) currencyLabel.text = balance;
-            if (shopCurrencyLabel != null) shopCurrencyLabel.text = "보유 " + balance;
+            // 로비는 코인 아이콘 옆에 숫자만 씁니다.
+            if (currencyLabel != null) currencyLabel.text = MushroomSurvival.PlayerWallet.Balance.ToString();
+            if (shopCurrencyLabel != null) shopCurrencyLabel.text = $"보유 {MushroomSurvival.PlayerWallet.Balance:N0} 잎";
         }
 
         // 선택 캐릭터 정보와 슬롯, 초상화 및 모델 미리보기를 갱신합니다.
