@@ -1,4 +1,5 @@
 // Cel shading for the main light, with received shadows and an optional rim.
+// The outline lives in ToonOutline.hlsl and is drawn by the "Outline" pass below (inverted hull).
 Shader "Mushroom/Toon Lit"
 {
     Properties
@@ -18,6 +19,11 @@ Shader "Mushroom/Toon Lit"
         _RimStrength ("Strength (0 = off)", Range(0, 1)) = 0
         _RimColor ("Color", Color) = (1, 1, 1, 1)
         _RimWidth ("Width", Range(0, 1)) = 0.35
+
+        [Header(Outline)]
+        _OutlineWidth ("Width in pixels at 1080p (0 = off)", Range(0, 8)) = 0
+        _OutlineColor ("Color", Color) = (0.12, 0.1, 0.16, 1)
+        [Toggle] _OutlineBox ("Box Mesh (primitive cubes)", Float) = 0
 
         [Header(Advanced)]
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
@@ -124,6 +130,24 @@ Shader "Mushroom/Toon Lit"
                 // Opaque materials always write full alpha: the lobby preview renders into a transparent texture.
                 return half4(color, _Surface > 0.5 ? albedo.a : 1.0h);
             }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "Outline"
+            Tags { "LightMode" = "SRPDefaultUnlit" }
+
+            Cull Front
+            ZWrite On
+
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex OutlineVert
+            #pragma fragment OutlineFrag
+            #pragma multi_compile_fog
+            #pragma multi_compile_instancing
+            #include "ToonOutline.hlsl"
             ENDHLSL
         }
 
