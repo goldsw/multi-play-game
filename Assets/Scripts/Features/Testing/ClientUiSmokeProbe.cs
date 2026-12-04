@@ -93,7 +93,7 @@ namespace MushroomSurvival
             }
             yield return SearchRoomPopup();
             yield return WalkThroughMenu();
-            Finish("room search popup, skins, shop and victory motions");
+            Finish("room search popup, skins, shop, victory motions and settings");
         }
 
         private void CheckLobby(ulong id)
@@ -267,6 +267,12 @@ namespace MushroomSurvival
             yield return Shot("victory-motion-no-clip.png");
             yield return Click("Button_Close");
             Check(presenter.ShownModel == null && menu.isActiveAndEnabled, "closing the victory window");
+
+            yield return Click("Button_Settings");
+            Check(Find("SettingsModal").activeInHierarchy, "the settings window did not open");
+            yield return Shot("settings.png");
+            yield return Click("Button_Leave_2");
+            Check(!Find("SettingsModal").activeInHierarchy, "the settings window did not close");
         }
 
         private void CheckBuy(bool enabled, string label)
