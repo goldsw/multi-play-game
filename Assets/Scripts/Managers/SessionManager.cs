@@ -21,8 +21,12 @@ namespace MushroomSurvival
         private MatchPlayerStateManager matchState;
         private ISessionConnector connector;
         private SlotManager slotManager;
+        // The host's own shutdown waits up to 5 s for its guests.
+        private const float ShutdownTimeoutSeconds = 10f;
         private bool busy;
         private bool destroyed;
+        private bool failing;
+        private Task cleanup;
         private string joinCode = "";
         private ulong[] matchParticipants = Array.Empty<ulong>();
         private float startDeadline;
@@ -180,7 +184,7 @@ namespace MushroomSurvival
 
         private void Update()
         {
-            if (busy || networkManager == null || !networkManager.IsHost || !networkState.IsSpawned)
+            if (busy || failing || networkManager == null || !networkManager.IsHost || !networkState.IsSpawned)
                 return;
             if (pendingResults != null)
             {
@@ -299,9 +303,29 @@ namespace MushroomSurvival
 
         private void OnTransportFailure() => FailSession("The network connection failed.");
 
-        private async void FailSession(string message) => await ConnectAsync(true, "", message);
+        // Often called from inside a NetworkManager callback, possibly in the middle of its shutdown. A new session
+        // opened right there is torn apart by the rest of that shutdown, so it waits a frame. When the shutdown comes
+        // from quitting there is no next frame, and only OnDestroy cleans up.
+        private async void FailSession(string message)
+        {
+            if (busy || failing || destroyed)
+                return;
+            failing = true;
+            await Task.Yield();
+            failing = false;
+            if (!destroyed)
+                await ConnectAsync(true, "", message);
+        }
 
-        private async Task CleanUpAsync()
+        // One cleanup at a time: a second request (OnDestroy during a running one) shares it.
+        private Task CleanUpAsync()
+        {
+            if (cleanup == null || cleanup.IsCompleted)
+                cleanup = RunCleanUpAsync();
+            return cleanup;
+        }
+
+        private async Task RunCleanUpAsync()
         {
             try
             {
@@ -316,8 +340,16 @@ namespace MushroomSurvival
             {
                 if (networkManager != null && networkManager.IsListening && !networkManager.ShutdownInProgress)
                     networkManager.Shutdown();
+                var shutdownDeadline = Time.realtimeSinceStartup + ShutdownTimeoutSeconds;
                 while (!destroyed && networkManager != null && networkManager.ShutdownInProgress)
+                {
+                    if (Time.realtimeSinceStartup >= shutdownDeadline)
+                    {
+                        Debug.LogWarning("Session cleanup: networking did not finish shutting down.");
+                        break;
+                    }
                     await Task.Yield();
+                }
                 DetachMatchState();
                 if (!destroyed)
                 {
