@@ -16,6 +16,7 @@ namespace MushroomSurvival
         private int expectedPlayers;
         private bool succeeded;
         private bool verifyingReturn;
+        private bool lateJoinChecked;
         private float deadline;
         private float quitAt;
         private SessionRulesSmokeProbe rules;
@@ -206,10 +207,12 @@ namespace MushroomSurvival
                     verifyingReturn = true; // the probe quits with 0 itself; reaching quitAt means it never finished
                     quitAt = Time.realtimeSinceStartup + 200f;
                 }
-                // The match has to be running still when the late player has been turned away. The host leaves last, so no
-                // guest loses it just before its own check.
+                // The match has to be running still when the late player has been turned away.
                 if (LateJoinSmokeProbe.IsAwaited)
-                    quitAt = Time.realtimeSinceStartup + (network.IsServer ? 66f : 60f);
+                {
+                    verifyingReturn = true; // cleared by the check below
+                    quitAt = Time.realtimeSinceStartup + 60f;
+                }
                 if (rules != null)
                 {
                     verifyingReturn = true; // the probe quits with 0 itself; reaching quitAt means it never finished
@@ -222,15 +225,18 @@ namespace MushroomSurvival
                     _ = VerifyInGameReturnAsync();
                 }
             }
+            // Every peer checks the match well before the first one quits, which the others would see as a loss.
+            if (succeeded && LateJoinSmokeProbe.IsAwaited && !lateJoinChecked &&
+                Time.realtimeSinceStartup >= quitAt - 8f)
+            {
+                lateJoinChecked = true;
+                verifyingReturn = session.State.Status != SessionStatus.Playing ||
+                    session.State.PlayerCount != expectedPlayers;
+                if (!verifyingReturn)
+                    Debug.Log($"MUSHROOM_LATE_JOIN_MATCH_UNHARMED peer={network.LocalClientId}");
+            }
             if (succeeded && Time.realtimeSinceStartup >= quitAt)
             {
-                if (LateJoinSmokeProbe.IsAwaited)
-                {
-                    verifyingReturn = session.State.Status != SessionStatus.Playing ||
-                        session.State.PlayerCount != expectedPlayers;
-                    if (!verifyingReturn)
-                        Debug.Log($"MUSHROOM_LATE_JOIN_MATCH_UNHARMED peer={network.LocalClientId}");
-                }
                 if (verifyingReturn)
                     Debug.LogError("MUSHROOM_SMOKE_FAILED InGame return timed out.");
                 Application.Quit(verifyingReturn ? 1 : 0);
