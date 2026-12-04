@@ -16,13 +16,16 @@ namespace MushroomSurvival
 
         public CooldownSlot SkillSlot { get; private set; }
         public CooldownSlot ItemSlot { get; private set; }
+        public SkillIconView SkillIcon { get; private set; }
 
         public void Configure(NetworkManager manager, SessionNetworkState state)
         {
             network = manager;
             sessionState = state;
-            canvas = CooldownHudLayout.Create(transform, RequestSkill, RequestItem, out var skill, out var item, out itemView);
+            canvas = CooldownHudLayout.Create(transform, RequestSkill, RequestItem, out var skill, out var item,
+                out var skillIcon, out itemView);
             SkillSlot = skill;
+            SkillIcon = skillIcon;
             ItemSlot = item;
             canvas.SetActive(false);
         }
@@ -35,6 +38,7 @@ namespace MushroomSurvival
                 if (canvas.activeSelf)
                 {
                     SkillSlot.Unequip();
+                    SkillIcon.Bind(null);
                     ItemSlot.Unequip();
                     itemView.Bind(null);
                     caster = null;
@@ -61,11 +65,12 @@ namespace MushroomSurvival
             {
                 boundSkill = currentSkill;
                 SkillSlot.Init(currentSkill?.SkillIcon);
+                SkillIcon.Bind(currentSkill);
             }
 
             double now = network.ServerTime.Time;
             if (currentSkill != null)
-                RenderSkillGauge(currentSkill, now);
+                SkillIcon.Render(caster, now);
 
             ItemSlot.Timer.Render(now);
             itemView.Render();
@@ -81,29 +86,6 @@ namespace MushroomSurvival
         {
             if (!ItemSlot.IsLocked)
                 itemView.RequestUse();
-        }
-
-        private void RenderSkillGauge(SkillDefinition skill, double now)
-        {
-            bool active = skill.CooldownAfterEffect && caster.ActiveEndsAt > now;
-            if (active)
-            {
-                float remaining = (float)((caster.ActiveEndsAt - now) / skill.Effect.DurationSeconds);
-                SkillSlot.Timer.SetSkillGauge(remaining, true);
-                return;
-            }
-
-            if (skill.Charges > 1)
-            {
-                SkillSlot.Timer.SetChargeGauge(caster.GetReadyChargeCount(now), skill.Charges);
-                return;
-            }
-
-            double rechargeRemaining = caster.GetRechargeEnd(0) - now;
-            float progress = skill.CooldownSeconds > 0f
-                ? 1f - Mathf.Clamp01((float)(rechargeRemaining / skill.CooldownSeconds))
-                : 1f;
-            SkillSlot.Timer.SetSkillGauge(progress, false);
         }
     }
 }
