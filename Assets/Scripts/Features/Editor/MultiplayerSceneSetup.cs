@@ -76,6 +76,7 @@ namespace MushroomSurvival.Editor
                 LobbyCanvasSetup.Configure(loadedScene);
                 InGameSceneSetup.Configure(loadedScene, cachedPrefab.GetComponent<NetworkObject>());
                 SceneControllerSetup.ConfigureLobby(loadedScene);
+                GameStartSequenceSetup.Configure(loadedScene);
                 var existingState = loadedScene.GetRootGameObjects()
                     .SelectMany(root => root.GetComponentsInChildren<SessionNetworkState>()).Single();
                 if (!existingState.TryGetComponent<MatchResultStore>(out _))
@@ -177,6 +178,7 @@ namespace MushroomSurvival.Editor
             EditorSceneManager.SaveScene(scene, ScenePath);
             InGameSceneSetup.Configure(scene, playerPrefab.GetComponent<NetworkObject>());
             SceneControllerSetup.ConfigureLobby(scene);
+            GameStartSequenceSetup.Configure(scene);
             ResultSceneSetup.Configure();
 
             EditorSceneManager.SaveScene(scene, ScenePath);
