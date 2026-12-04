@@ -8,10 +8,16 @@ namespace MushroomSurvival
     [RequireComponent(typeof(CharacterStateMachine))]
     public sealed class CharacterVisibility : MonoBehaviour
     {
+        private const float DefaultFadeSeconds = 0.5f;
         [SerializeField] private VisibilityEffectDefinition definition;
+        [SerializeField, Range(0.05f, 1f), Tooltip("Opacity of an eliminated body, on every peer.")]
+        private float eliminatedOpacity = 0.35f;
+        [SerializeField, Tooltip("Colour an eliminated body is washed towards.")]
+        private Color eliminatedTint = new(0.75f, 0.75f, 0.78f, 1f);
         private readonly List<(Renderer Renderer, Material[] Originals, Material[] Transparent)> materials = new();
         private CharacterStateMachine state;
         private float opacity = 1f;
+        private bool ghost;
         private float fadeFrom = 1f;
         private float fadeTo = 1f;
         private double fadeStartedAt;
@@ -32,19 +38,20 @@ namespace MushroomSurvival
 
         private void Update()
         {
-            if (definition == null)
-                return;
-
-            bool invisible = state.IsSpawned && (state.Effects & CharacterEffects.Invisible) != 0;
-            float target = invisible ? (state.IsOwner ? definition.OwnerOpacity : 0f) : 1f;
+            bool eliminated = state.IsSpawned && state.IsEliminated;
+            bool invisible = definition != null && state.IsSpawned && (state.Effects & CharacterEffects.Invisible) != 0;
+            float target = eliminated ? eliminatedOpacity
+                : invisible ? (state.IsOwner ? definition.OwnerOpacity : 0f) : 1f;
             double now = Time.unscaledTimeAsDouble;
-            if (target != fadeTo)
+            if (target != fadeTo || eliminated != ghost)
             {
+                ghost = eliminated;
                 fadeFrom = opacity;
                 fadeTo = target;
                 fadeStartedAt = now;
             }
-            float progress = Mathf.Clamp01((float)((now - fadeStartedAt) / Mathf.Max(0.01f, definition.FadeSeconds)));
+            float fadeSeconds = definition != null ? definition.FadeSeconds : DefaultFadeSeconds;
+            float progress = Mathf.Clamp01((float)((now - fadeStartedAt) / Mathf.Max(0.01f, fadeSeconds)));
             float next = Mathf.Lerp(fadeFrom, fadeTo, progress);
             if (next == opacity)
                 return;
@@ -79,6 +86,8 @@ namespace MushroomSurvival
                         continue;
 
                     var color = originals[slot].GetColor("_BaseColor");
+                    if (ghost)
+                        color = Color.Lerp(color, eliminatedTint * new Color(1f, 1f, 1f, color.a), 0.65f);
                     color.a *= opacity;
                     transparent[slot].SetColor("_BaseColor", color);
                 }
@@ -105,6 +114,7 @@ namespace MushroomSurvival
 
         private void OnDisable()
         {
+            ghost = false;
             opacity = fadeFrom = fadeTo = 1f;
             ApplyOpacity();
         }

@@ -529,9 +529,13 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.MushroomTaggerVisual
   mushroomPrefab: {fileID: 0}
-  localPosition: {x: 0.45, y: 0.9, z: 0}
-  localEulerAngles: {x: 0, y: 0, z: -15}
-  localScale: {x: 0.25, y: 0.25, z: 0.25}
+  markerSize: 1.2
+  headGap: 0.3
+  bobHeight: 0.12
+  bobFrequency: 1.2
+  swayDegrees: 8
+  ringRadius: 0.95
+  markerColor: {r: 0.9, g: 0.1, b: 0.08, a: 1}
 --- !u!114 &1592001175662904300
 MonoBehaviour:
   m_ObjectHideFlags: 0
