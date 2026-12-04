@@ -20,6 +20,7 @@ namespace MushroomSurvival.Editor
         private const string CatalogPath = AssetFolder + "ItemCatalog.asset";
         private const string BoxPrefabPath = PrefabFolder + "ItemBox.prefab";
         private const string BoxRootName = "ItemBoxes";
+        private const string CrateModelPath = "Assets/Resources/Models/Maps/Item_Box.fbx";
 
         // Placed boxes in the InGame arena (18 x 14, floor top at y = 0). Designers may move them afterwards.
         private static readonly Vector3[] BoxPositions =
@@ -35,6 +36,7 @@ namespace MushroomSurvival.Editor
 
             var catalog = PrepareCatalog();
             PrepareBox(catalog);
+            UpgradeBody();
             SoftSeparationSetup.ConfigureBoxPrefab(BoxPrefabPath);
 
             var bucket = PrepareVisual<ItemWorldObject>("WaterBucket", PrimitiveType.Cylinder,
@@ -179,6 +181,42 @@ namespace MushroomSurvival.Editor
 
             PrefabUtility.SaveAsPrefabAsset(root, BoxPrefabPath);
             Object.DestroyImmediate(root);
+        }
+
+        // The crate art stands in for the placeholder body at the same size. It is a single mesh without a lid of its
+        // own, so the flipping Lid stays as it was.
+        private static void UpgradeBody()
+        {
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(CrateModelPath);
+            if (model == null)
+                throw new System.InvalidOperationException("The item box model is missing: " + CrateModelPath);
+            var crate = model.GetComponentInChildren<MeshFilter>();
+            var contents = PrefabUtility.LoadPrefabContents(BoxPrefabPath);
+            try
+            {
+                var body = contents.transform.Find("Body");
+                if (body == null || body.GetComponent<MeshFilter>().sharedMesh == crate.sharedMesh)
+                    return;
+
+                // The model is z up with its pivot on the bottom face.
+                var bounds = crate.sharedMesh.bounds;
+                var scale = new Vector3(0.8f / bounds.size.x, 0.8f / bounds.size.y, 0.5f / bounds.size.z);
+                body.localRotation = crate.transform.rotation;
+                body.localScale = scale;
+                body.localPosition = new Vector3(0f, -bounds.min.z * scale.z, 0f);
+                body.GetComponent<MeshFilter>().sharedMesh = crate.sharedMesh;
+                body.GetComponent<Renderer>().sharedMaterial =
+                    ToonMaterialSetup.LoadOrCreate(ToonMaterialSetup.ItemCratePath, Color.white);
+                var outline = CreateCube("Body Outline", contents.transform, new Vector3(0f, 0.25f, 0f),
+                    new Vector3(0.8f, 0.5f, 0.8f), ToonMaterialSetup.LoadOrCreate(
+                        ToonMaterialSetup.ItemCrateOutlinePath, Color.white));
+                outline.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                PrefabUtility.SaveAsPrefabAsset(contents, BoxPrefabPath);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(contents);
+            }
         }
 
         // Touches only the GachaPanelAnchor subtree so collider/physics edits on the prefab root are left alone.

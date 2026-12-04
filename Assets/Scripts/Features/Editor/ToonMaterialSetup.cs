@@ -15,10 +15,13 @@ namespace MushroomSurvival.Editor
         public const string ShaderPath = Folder + "/Shaders/ToonLit.shader";
         public const string ResultStepPath = Folder + "/ResultStep.mat";
         public const string ArenaWallPath = Folder + "/ArenaWall.mat";
-        public const string FoliagePath = Folder + "/MapFoliage.mat";
-        public const string WoodPath = Folder + "/MapWood.mat";
-        public const string StonePath = Folder + "/MapStone.mat";
-        public const string FlowerPath = Folder + "/MapFlower.mat";
+        public const string MapGroundPath = Folder + "/MapGround.mat";
+        public const string MapPropsPath = Folder + "/MapProps.mat";
+        public const string ItemCratePath = Folder + "/ItemCrate.mat";
+        public const string ItemCrateOutlinePath = Folder + "/ItemCrateOutline.mat";
+        private const string GroundTexturePath = "Assets/Resources/Models/Maps/Map_BaseColor.png";
+        // The shared atlas the prop models and the crate are unwrapped on.
+        private const string PropTexturePath = "Assets/Resources/Models/Maps/Ob_low_DefaultMaterial_BaseColor.png";
         public const string CubePlayerPath = "Assets/Resources/Models/Characters/CubePlayer.mat";
         public const string ArenaPath = "Assets/Resources/Models/Maps/Arena.mat";
         public static readonly Color ArenaColor = new(0.66f, 0.8f, 0.54f);
@@ -26,20 +29,21 @@ namespace MushroomSurvival.Editor
         public static readonly Color ArenaWallColor = new(0.9f, 0.76f, 0.54f);
         public static readonly Color BackgroundColor = new(0.76f, 0.89f, 0.96f);
 
-        // New materials of this folder and their flat colour.
-        private static readonly (string Path, Color Color)[] OwnMaterials =
+        // New materials of this folder: their colour and, for the map art, the texture it tints.
+        private static readonly (string Path, Color Color, string Texture)[] OwnMaterials =
         {
-            (ResultStepPath, ResultStepColor),
-            (ArenaWallPath, ArenaWallColor),
-            (FoliagePath, new Color(0.38f, 0.66f, 0.33f)),
-            (WoodPath, new Color(0.67f, 0.47f, 0.3f)),
-            (StonePath, new Color(0.68f, 0.7f, 0.74f)),
-            (FlowerPath, new Color(0.96f, 0.6f, 0.66f)),
+            (ResultStepPath, ResultStepColor, null),
+            (ArenaWallPath, ArenaWallColor, null),
+            (MapGroundPath, Color.white, GroundTexturePath),
+            (MapPropsPath, Color.white, PropTexturePath),
+            (ItemCratePath, Color.white, PropTexturePath),
+            (ItemCrateOutlinePath, Color.white, null),
         };
 
         private const string LitName = "Universal Render Pipeline/Lit";
         private const string OutlinePass = "SRPDefaultUnlit";
         private const float ShadowStrength = 0.75f;
+        private static readonly string[] SurfacePasses = { "UniversalForward", "ShadowCaster", "DepthOnly", "DepthNormals" };
 
         // Folders whose URP Lit materials are map art. Anything added there later is converted by the menu command.
         private static readonly string[] MapFolders =
@@ -53,9 +57,12 @@ namespace MushroomSurvival.Editor
             public readonly bool Box;
             public readonly float Rim;
             public readonly int Bands;
+            public readonly bool OutlineOnly;
 
-            public Style(float outlineWidth = 0f, bool box = false, float rim = 0f, int bands = 2)
+            public Style(float outlineWidth = 0f, bool box = false, float rim = 0f, int bands = 2,
+                bool outlineOnly = false)
             {
+                OutlineOnly = outlineOnly;
                 OutlineWidth = outlineWidth;
                 Box = box;
                 Rim = rim;
@@ -68,6 +75,10 @@ namespace MushroomSurvival.Editor
         private static readonly Style ModelCharacter = new(2.5f, rim: 0.25f);
         private static readonly Style Prop = new(2f, box: true, bands: 3);
         private static readonly Style Block = new(1.5f, box: true, bands: 3);
+        private static readonly Style Crate = new(bands: 3);
+        // The crate is a frame with recessed planks, which an inverted hull of its own mesh draws stray lines across.
+        // A plain box of the same size draws only this outline around it.
+        private static readonly Style CrateOutline = new(2f, box: true, outlineOnly: true);
 
         private static readonly Dictionary<string, Style> Materials = new()
         {
@@ -79,10 +90,10 @@ namespace MushroomSurvival.Editor
             { "Assets/Data/Result/ResultFloor.mat", Map },
             { ResultStepPath, Block },
             { ArenaWallPath, Block },
-            { FoliagePath, Map },
-            { WoodPath, Map },
-            { StonePath, Map },
-            { FlowerPath, Map },
+            { MapGroundPath, Map },
+            { MapPropsPath, Map },
+            { ItemCratePath, Crate },
+            { ItemCrateOutlinePath, CrateOutline },
         };
 
         public static Shader ToonShader
@@ -106,6 +117,10 @@ namespace MushroomSurvival.Editor
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             material = new Material(ToonShader);
             material.SetColor("_BaseColor", color);
+            var own = OwnMaterials.FirstOrDefault(item => item.Path == path);
+            if (own.Texture != null)
+                material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(own.Texture)
+                    ?? throw new System.InvalidOperationException("A map texture is missing: " + own.Texture));
             ApplyStyle(material, Materials.TryGetValue(path, out var style) ? style : Map);
             AssetDatabase.CreateAsset(material, path);
             return material;
@@ -138,7 +153,7 @@ namespace MushroomSurvival.Editor
         [MenuItem("Tools/Mushroom Survival/Toon/Apply Toon Materials")]
         public static void ApplyAll()
         {
-            foreach (var (path, color) in OwnMaterials)
+            foreach (var (path, color, _) in OwnMaterials)
                 LoadOrCreate(path, color);
             foreach (var entry in Materials)
                 Convert(AssetDatabase.LoadAssetAtPath<Material>(entry.Key), entry.Value);
@@ -164,6 +179,8 @@ namespace MushroomSurvival.Editor
                 // Colour and texture use the same property names in both shaders.
                 material.shader = lit;
                 material.SetShaderPassEnabled(OutlinePass, true);
+                foreach (var pass in SurfacePasses)
+                    material.SetShaderPassEnabled(pass, true);
                 EditorUtility.SetDirty(material);
             }
             AssetDatabase.SaveAssets();
@@ -197,6 +214,8 @@ namespace MushroomSurvival.Editor
         {
             material.SetFloat("_OutlineWidth", style.OutlineWidth);
             material.SetFloat("_OutlineBox", style.Box ? 1f : 0f);
+            foreach (var pass in SurfacePasses)
+                material.SetShaderPassEnabled(pass, !style.OutlineOnly);
             material.SetFloat("_RimStrength", style.Rim);
             material.SetFloat("_Bands", style.Bands);
             // With three bands the thresholds separate the top, the front and the far side of a box.

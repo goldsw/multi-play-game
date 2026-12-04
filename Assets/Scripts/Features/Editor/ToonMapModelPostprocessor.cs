@@ -5,14 +5,14 @@ using UnityEngine;
 namespace MushroomSurvival.Editor
 {
     // The map models carry no materials of their own and import with the default URP Lit material. This swaps that
-    // fallback for a toon material at import without touching the models' .meta files, so a material remapped there
+    // fallback for the toon material holding their texture at import without touching the models' .meta files, so a material remapped there
     // by an artist still wins.
     internal sealed class ToonMapModelPostprocessor : AssetPostprocessor
     {
         private const string ModelFolder = "Assets/Resources/Models/Maps";
         private const string FallbackPrefix = "Packages/com.unity.render-pipelines.universal/";
 
-        public override uint GetVersion() => 1;
+        public override uint GetVersion() => 2;
 
         public static void Reimport()
         {
@@ -25,8 +25,6 @@ namespace MushroomSurvival.Editor
             if (!assetPath.StartsWith(ModelFolder + "/"))
                 return;
             var materialPath = MaterialFor(Path.GetFileNameWithoutExtension(assetPath));
-            if (materialPath == null)
-                return;
 
             context.DependsOnArtifact(materialPath);
             var toon = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
@@ -46,15 +44,8 @@ namespace MushroomSurvival.Editor
             }
         }
 
-        private static string MaterialFor(string model) => model switch
-        {
-            // The mushroom is the tagger marker; its look is tuned with the match visuals.
-            "Mushroom" => null,
-            "Tree001" or "Tree002" or "Grass001" or "Grass002" => ToonMaterialSetup.FoliagePath,
-            "Tree003" or "Tree004" or "Tree005" or "Item_Box" => ToonMaterialSetup.WoodPath,
-            "Stone001" or "Stone002" or "Stone003" => ToonMaterialSetup.StonePath,
-            "Flower" => ToonMaterialSetup.FlowerPath,
-            _ => ToonMaterialSetup.ArenaPath
-        };
+        // The ground has its own painting; every other model is unwrapped on the shared prop atlas.
+        private static string MaterialFor(string model) =>
+            model == "Map" ? ToonMaterialSetup.MapGroundPath : ToonMaterialSetup.MapPropsPath;
     }
 }

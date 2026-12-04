@@ -7,7 +7,7 @@ Material:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: MapFlower
+  m_Name: ItemCrateOutline
   m_Shader: {fileID: 4800000, guid: ee2e40406b88c194286725daac0b5e32, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
@@ -19,7 +19,10 @@ Material:
   m_CustomRenderQueue: -1
   stringTagMap: {}
   disabledShaderPasses:
-  - SRPDEFAULTUNLIT
+  - UniversalForward
+  - SHADOWCASTER
+  - DepthOnly
+  - DepthNormals
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
@@ -34,9 +37,9 @@ Material:
     - _Bands: 2
     - _Cull: 2
     - _DstBlend: 0
-    - _MidThreshold: 0.6
-    - _OutlineBox: 0
-    - _OutlineWidth: 0
+    - _MidThreshold: 0.65
+    - _OutlineBox: 1
+    - _OutlineWidth: 2
     - _RimStrength: 0
     - _RimWidth: 0.35
     - _ShadeThreshold: 0.1
@@ -45,7 +48,7 @@ Material:
     - _Surface: 0
     - _ZWrite: 1
     m_Colors:
-    - _BaseColor: {r: 0.96, g: 0.6, b: 0.66, a: 1}
+    - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _OutlineColor: {r: 0.11999995, g: 0.09999997, b: 0.15999997, a: 1}
     - _RimColor: {r: 1, g: 1, b: 1, a: 1}
     - _ShadowColor: {r: 0.65999997, g: 0.68, b: 0.8399999, a: 1}
