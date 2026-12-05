@@ -9,8 +9,8 @@ namespace MushroomSurvival.ClientUI
         // 이 장착 정보가 속한 캐릭터입니다.
         public ClientCharacterId character;
         // 장착한 스킨, 음성, 승리 포즈의 카탈로그 ID입니다.
-        public string equippedSkinId = "skin_default";
-        public string equippedVoiceId = "voice_default";
-        public string equippedVictoryPoseId = "pose_default";
+        public string equippedSkinId = ClientMenuCatalog.DefaultSkinId;
+        public string equippedVoiceId = ClientMenuCatalog.DefaultVoiceId;
+        public string equippedVictoryPoseId = ClientMenuCatalog.DefaultVictoryPoseId;
     }
 }

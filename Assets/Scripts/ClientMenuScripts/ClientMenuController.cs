@@ -92,12 +92,16 @@ namespace MushroomSurvival.ClientUI
         [SerializeField] private MushroomSurvival.LobbyPreviewView lobbyPreview;
         [SerializeField] private ClientMenuCosmeticSlot[] victoryPoseSlots = Array.Empty<ClientMenuCosmeticSlot>();
         [SerializeField] private Text victoryPoseStatus;
+        [Tooltip("승리 모션 창에 구매할 모션이 하나도 없을 때 켜는 안내입니다.")]
+        [SerializeField] private Text victoryEmptyNotice;
         [SerializeField] private ClientMenuCosmeticSlot[] cosmeticSlots = Array.Empty<ClientMenuCosmeticSlot>();
         [Tooltip("상점 구매 버튼에 붙은 기존 Text를 런타임에 갱신합니다.")]
         [SerializeField] private Button purchaseButton;
         [SerializeField] private Text purchaseButtonLabel;
         [SerializeField] private Button equipButton;
         [SerializeField] private Text shopCurrencyLabel;
+        [Tooltip("상점 탭에 상품이 아직 없는 분류가 있을 때 켜는 안내입니다.")]
+        [SerializeField] private Text shopEmptyNotice;
         [Tooltip("상점 왼쪽 큰 미리보기 위의 이름표입니다.")]
         [SerializeField] private Text shopPreviewTitle;
         [Tooltip("분류 번호(ClientCosmeticKind) 순서의 상점 탭 버튼입니다. 없는 분류는 비워 둡니다.")]
@@ -857,6 +861,8 @@ namespace MushroomSurvival.ClientUI
                         (item.character == ClientCharacterId.Any || item.character == character))
                         visibleVictoryPoses.Add(item);
 
+            PresentEmptyNotice(victoryEmptyNotice,
+                HasProduct(ClientCosmeticKind.VictoryPose) ? null : "새 승리 모션 준비 중");
             var equippedId = profiles.Profile.LoadoutFor(character)?.equippedVictoryPoseId;
             for (var i = 0; i < victoryPoseSlots.Length; i++)
             {
@@ -953,6 +959,7 @@ namespace MushroomSurvival.ClientUI
                         : CanAfford(item) ? skin.affordableText : skin.expensiveText;
                 }
             }
+            PresentEmptyNotice(shopEmptyNotice, EmptyShopMessage());
             if (selectedCosmetic != null && !visibleCosmetics.Contains(selectedCosmetic)) selectedCosmetic = null;
             RefreshSelectedCosmetic();
             for (var i = 0; i < shopTabButtons.Length; i++)
@@ -983,6 +990,30 @@ namespace MushroomSurvival.ClientUI
             if (shopCategoryFilter == (int)ClientCosmeticKind.Skin)
                 return kind == ClientCosmeticKind.Skin || kind == ClientCosmeticKind.Voice;
             return (int)kind == shopCategoryFilter;
+        }
+
+        // 열린 탭이 다루는 분류 가운데 살 수 있는 상품이 없는 것을 알려 줍니다. 무료 기본 상품은 세지 않습니다.
+        private string EmptyShopMessage()
+        {
+            if (shopCategoryFilter == (int)ClientCosmeticKind.VictoryPose)
+                return HasProduct(ClientCosmeticKind.VictoryPose) ? null : "새 승리 모션 준비 중";
+            return HasProduct(ClientCosmeticKind.Voice) ? null : "음성 상품 준비 중";
+        }
+
+        // 선택 캐릭터가 쓸 수 있는 유료 상품이 카탈로그에 있는지 확인합니다.
+        private bool HasProduct(ClientCosmeticKind kind)
+        {
+            if (catalog.cosmetics == null || profiles == null) return false;
+            var character = profiles.Profile.selectedCharacter;
+            return catalog.cosmetics.Exists(item => item != null && item.kind == kind && item.price > 0 &&
+                (item.character == ClientCharacterId.Any || item.character == character));
+        }
+
+        private static void PresentEmptyNotice(Text label, string message)
+        {
+            if (label == null) return;
+            if (message != null) label.text = message;
+            label.gameObject.SetActive(message != null);
         }
 
         // 선택 상품의 상세 설명과 미리보기 이미지를 갱신합니다.

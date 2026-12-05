@@ -73,6 +73,27 @@ namespace MushroomSurvival.ClientUI.Editor
             Debug.Log("CLIENT_UI_SELECTION_ICONS_READY");
         }
 
+        // Adds only the "coming soon" lines of the shop and the victory motion window.
+        [MenuItem("Tools/Client UI/Setup Empty Shelf Notices")]
+        public static void RunEmptyNotices()
+        {
+            var lobby = SceneManager.GetSceneByPath(LobbyScenePath);
+            if (!lobby.IsValid() || !lobby.isLoaded)
+                lobby = EditorSceneManager.OpenScene(LobbyScenePath, OpenSceneMode.Single);
+            var menu = lobby.GetRootGameObjects()
+                .Select(root => root.GetComponentInChildren<ClientMenuController>(true))
+                .First(component => component != null);
+            var serialized = new SerializedObject(menu);
+            SetupEmptyNotices(lobby, serialized);
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(menu);
+            EditorSceneManager.MarkSceneDirty(lobby);
+            if (!EditorSceneManager.SaveScene(lobby))
+                throw new System.InvalidOperationException("Unity could not save MultiplayerLobby.");
+            AssetDatabase.SaveAssets();
+            Debug.Log("CLIENT_UI_EMPTY_NOTICES_READY");
+        }
+
         internal static void Apply(Scene lobby)
         {
             var menu = lobby.GetRootGameObjects()
@@ -91,6 +112,7 @@ namespace MushroomSurvival.ClientUI.Editor
             SetupShopBadges(lobby, serialized);
             SetupPreview(lobby, serialized);
             SetupVictoryWindow(lobby, serialized);
+            SetupEmptyNotices(lobby, serialized);
             SetupRoomSearchPopup(lobby, serialized);
             serialized.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(menu);
@@ -717,6 +739,25 @@ namespace MushroomSurvival.ClientUI.Editor
             presenter.FindProperty("victoryPreviewImage").objectReferenceValue =
                 Preview(window, "VictoryPreview", -300f, -40f, 500f, 750f);
             presenter.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        // Shown by the menu while a category has nothing to buy: below the shop's first card row, and under the
+        // default motion in the victory window.
+        private static void SetupEmptyNotices(Scene lobby, SerializedObject menu)
+        {
+            Notice(Find(lobby, "ShopPanel").transform, "ShopEmptyNotice", 0f, -150f, 700f, "shopEmptyNotice", menu);
+            Notice(Find(lobby, "VictoryWindow").transform, "VictoryEmptyNotice", 280f, 125f, 500f,
+                "victoryEmptyNotice", menu);
+        }
+
+        private static void Notice(Transform parent, string name, float x, float y, float width, string property,
+            SerializedObject menu)
+        {
+            var label = Label(parent, name, x, y, width, 70f, 30, TextAnchor.MiddleCenter, ClientUiArtSkin.Brown);
+            label.fontStyle = FontStyle.Bold;
+            label.text = "준비 중";
+            label.gameObject.SetActive(false);
+            Set(menu, property, label);
         }
 
         private static GameObject Placeholder(Transform root)

@@ -105,6 +105,9 @@ namespace MushroomSurvival.ClientUI
     {
         // 캐릭터 선택 줄은 이 스킨의 아이콘으로 캐릭터를 보여 줍니다.
         public const string DefaultSkinId = "skin_default";
+        // 기본 음성은 상품이 따로 없고, 기본 승리 포즈는 클립 없는 무료 상품입니다.
+        public const string DefaultVoiceId = "voice_default";
+        public const string DefaultVictoryPoseId = "pose_default";
 
         // 처음 실행할 때 지갑에 들어가는 잎입니다. 경기 보상량은 Result 씬이 정합니다.
         [Header("Economy defaults (also configured in ClientMenuCatalog.asset)")]

@@ -16,7 +16,7 @@ namespace MushroomSurvival.ClientUI.Editor
         private const string LobbyScenePath = "Assets/Scenes/MultiplayerLobby.unity";
         private const string Folder = "Assets/Art/UI/";
         private static readonly Color Ink = new(0.13f, 0.13f, 0.11f);
-        private static readonly Color Brown = new(0.36f, 0.2f, 0.07f);
+        internal static readonly Color Brown = new(0.36f, 0.2f, 0.07f);
         private static readonly Color Cream = new(1f, 0.96f, 0.86f);
 
         [MenuItem("Tools/Client UI/Apply UI Art")]
