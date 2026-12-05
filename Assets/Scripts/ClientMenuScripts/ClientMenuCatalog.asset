@@ -13,11 +13,6 @@ MonoBehaviour:
   m_Name: ClientMenuCatalog
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.ClientUI.ClientMenuCatalog
   startingCurrency: 1000
-  rankRewards:
-  - 1000
-  - 700
-  - 500
-  - 300
   characters:
   - id: 0
     displayName: "\uAC15\uC544\uC9C0"
@@ -39,15 +34,50 @@ MonoBehaviour:
     description: 
     portrait: {fileID: 0}
     hasAssignedSkill: 1
-  - id: 4
-    displayName: "\uB2E4\uB78C\uC950"
-    description: ""
-    portrait: {fileID: 0}
-    hasAssignedSkill: 1
   cosmetics:
+  - id: skin_default
+    kind: 0
+    character: 4
+    displayName: "\uAE30\uBCF8 \uC2A4\uD0A8"
+    description: 
+    price: 0
+    icon: {fileID: 0}
+    previewSprite: {fileID: 0}
+    previewAudio: {fileID: 0}
+    characterAudio: {fileID: 0}
+    victoryPoseIndex: -1
+    materialOverrides: []
+    tint: {r: 0, g: 0, b: 0, a: 0}
+    badges:
+    - character: 0
+      active: {fileID: 21300000, guid: e9a33e939fae61a42a7c4c29c092a4f2, type: 3}
+      inactive: {fileID: 21300000, guid: b6a8ba654ef4431429861ec0e26d2232, type: 3}
+    - character: 1
+      active: {fileID: 21300000, guid: 94be3e78c17301d409902225534bdac0, type: 3}
+      inactive: {fileID: 21300000, guid: d19165781e7e5c54485cc9baa0f17cc2, type: 3}
+    - character: 2
+      active: {fileID: 21300000, guid: afca62506636da64584b190a300206b2, type: 3}
+      inactive: {fileID: 21300000, guid: 75e79e27d478d1f489ff9bc23b480bba, type: 3}
+    - character: 3
+      active: {fileID: 21300000, guid: 89d8695b0ed066c469fa5fa2e6e376da, type: 3}
+      inactive: {fileID: 21300000, guid: b92533e68af49534587b3e5399c16cb4, type: 3}
+  - id: pose_default
+    kind: 2
+    character: 4
+    displayName: "\uAE30\uBCF8 \uD3EC\uC988"
+    description: 
+    price: 0
+    icon: {fileID: 0}
+    previewSprite: {fileID: 0}
+    previewAudio: {fileID: 0}
+    characterAudio: {fileID: 0}
+    victoryPoseIndex: -1
+    materialOverrides: []
+    tint: {r: 0, g: 0, b: 0, a: 0}
+    badges: []
   - id: skin_forest
     kind: 0
-    character: 5
+    character: 4
     displayName: "\uC232 \uC0B0\uCC45 \uC2A4\uD0A8"
     description: "\uC784\uC2DC \uC0C1\uC810 \uC2DC\uC5F0 \uC0C1\uD488"
     price: 250
@@ -55,68 +85,22 @@ MonoBehaviour:
     previewSprite: {fileID: 0}
     previewAudio: {fileID: 0}
     characterAudio: {fileID: 0}
-    animatorState: ""
+    victoryPoseIndex: -1
     materialOverrides: []
-  - id: skin_autumn
-    kind: 0
-    character: 5
-    displayName: "\uAC00\uC744 \uD48D\uACBD \uC2A4\uD0A8"
-    description: "\uC784\uC2DC \uC0C1\uC810 \uC2DC\uC5F0 \uC0C1\uD488"
-    price: 400
-    icon: {fileID: 0}
-    previewSprite: {fileID: 0}
-    previewAudio: {fileID: 0}
-    characterAudio: {fileID: 0}
-    animatorState: ""
-    materialOverrides: []
-  - id: voice_playful
-    kind: 1
-    character: 5
-    displayName: "\uC7A5\uB09C\uC2A4\uB7F0 \uC74C\uC131"
-    description: "\uC784\uC2DC \uC0C1\uC810 \uC2DC\uC5F0 \uC0C1\uD488"
-    price: 150
-    icon: {fileID: 0}
-    previewSprite: {fileID: 0}
-    previewAudio: {fileID: 0}
-    characterAudio: {fileID: 0}
-    animatorState: ""
-    materialOverrides: []
-  - id: voice_bold
-    kind: 1
-    character: 5
-    displayName: "\uC6A9\uAC10\uD55C \uC74C\uC131"
-    description: "\uC784\uC2DC \uC0C1\uC810 \uC2DC\uC5F0 \uC0C1\uD488"
-    price: 300
-    icon: {fileID: 0}
-    previewSprite: {fileID: 0}
-    previewAudio: {fileID: 0}
-    characterAudio: {fileID: 0}
-    animatorState: ""
-    materialOverrides: []
-  - id: pose_victory
-    kind: 2
-    character: 5
-    displayName: "\uB2F9\uB2F9\uD55C \uC2B9\uB9AC \uD3EC\uC988"
-    description: "\uC784\uC2DC \uC0C1\uC810 \uC2DC\uC5F0 \uC0C1\uD488"
-    price: 500
-    icon: {fileID: 0}
-    previewSprite: {fileID: 0}
-    previewAudio: {fileID: 0}
-    characterAudio: {fileID: 0}
-    animatorState: ""
-    materialOverrides: []
-  - id: pose_dance
-    kind: 2
-    character: 5
-    displayName: "\uC2E0\uB098\uB294 \uB304\uC2A4 \uD3EC\uC988"
-    description: "\uC784\uC2DC \uC0C1\uC810 \uC2DC\uC5F0 \uC0C1\uD488"
-    price: 700
-    icon: {fileID: 0}
-    previewSprite: {fileID: 0}
-    previewAudio: {fileID: 0}
-    characterAudio: {fileID: 0}
-    animatorState: ""
-    materialOverrides: []
+    tint: {r: 0.32, g: 0.72, b: 0.36, a: 1}
+    badges:
+    - character: 0
+      active: {fileID: 21300000, guid: 04fa2efa99a16004c94747991a50de1c, type: 3}
+      inactive: {fileID: 21300000, guid: 5e889180c54324d49985bbbcb74d742b, type: 3}
+    - character: 1
+      active: {fileID: 21300000, guid: d56638142cb707c47901d06514f7a734, type: 3}
+      inactive: {fileID: 21300000, guid: 5dff9f011d7ce5046bea7a5b2fe32d9d, type: 3}
+    - character: 2
+      active: {fileID: 21300000, guid: dc670e4316fbc6046a8527c47cffe885, type: 3}
+      inactive: {fileID: 21300000, guid: e9e8b88e595a45e40981f9e028c8154a, type: 3}
+    - character: 3
+      active: {fileID: 21300000, guid: a878e1588da919f4aac891055ca5ca35, type: 3}
+      inactive: {fileID: 21300000, guid: 2fff3bf689364644eb39c4521eeb7ba6, type: 3}
   items:
   - itemId: 001
     displayName: "\uBB3C\uC6C5\uB369\uC774"

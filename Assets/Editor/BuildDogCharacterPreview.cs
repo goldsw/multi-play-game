@@ -33,20 +33,7 @@ public static class BuildDogCharacterPreview
             return;
         }
 
-        var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-        if (shader == null)
-        {
-            Debug.LogError("Could not find a compatible Lit shader for the dog preview material.");
-            return;
-        }
-
-        var material = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath);
-        if (material == null)
-        {
-            material = new Material(shader) { name = "DogPreviewMaterial" };
-            AssetDatabase.CreateAsset(material, MaterialPath);
-        }
-        material.shader = shader;
+        var material = MushroomSurvival.Editor.ToonMaterialSetup.LoadOrCreate(MaterialPath, Color.white);
         material.mainTexture = texture;
         if (material.HasProperty("_BaseMap")) material.SetTexture("_BaseMap", texture);
         EditorUtility.SetDirty(material);

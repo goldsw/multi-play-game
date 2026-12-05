@@ -17,8 +17,7 @@ public static class ClientCharacterPreviewSetup
         ClientCharacterId.Dog,
         ClientCharacterId.Cat,
         ClientCharacterId.Rabbit,
-        ClientCharacterId.Duck,
-        ClientCharacterId.Squirrel
+        ClientCharacterId.Duck
     };
 
     [MenuItem("Tools/Client UI/Setup Lobby Character Models")]

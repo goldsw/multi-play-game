@@ -10,11 +10,13 @@ namespace MushroomSurvival
         private readonly RaycastHit[] hits = new RaycastHit[16];
         private BoxCollider box;
         private Rigidbody body;
+        private SoftSeparation separation;
 
         private void Awake()
         {
             box = GetComponent<BoxCollider>();
             body = GetComponent<Rigidbody>();
+            separation = GetComponent<SoftSeparation>();
         }
 
         public override void OnNetworkSpawn()
@@ -29,6 +31,10 @@ namespace MushroomSurvival
 
         public Vector3 LimitHorizontalVelocity(Vector3 velocity)
         {
+            // Player against player is handled by the soft separation circles, which let the OBBs touch first.
+            if (separation != null)
+                return velocity;
+
             var planar = new Vector3(velocity.x, 0f, velocity.z);
             float distance = planar.magnitude * Time.fixedDeltaTime;
             if (distance <= 0f)

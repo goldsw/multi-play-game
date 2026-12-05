@@ -7,7 +7,7 @@ using UnityEngine.SceneManagement;
 namespace MushroomSurvival
 {
     // Host-driven InGame -> Result transition through the NGO scene manager.
-    public sealed class ResultSceneLoader : IDisposable
+    public sealed class ResultSceneLoader : IResultSceneLoader
     {
         public const string SceneName = "Result";
 
@@ -50,6 +50,8 @@ namespace MushroomSurvival
             operation.completed += _ => completion.TrySetResult(true);
             await completion.Task;
         }
+
+        public Task<bool> UnloadForAllAsync() => NetworkSceneUnload.ForAllAsync(_network, SceneName);
 
         public void Dispose()
         {

@@ -9,11 +9,15 @@ namespace MushroomSurvival
     public sealed class MatchResultStore : NetworkBehaviour
     {
         private NetworkList<MatchResultEntry> entries;
+        // Declared before ready so it has arrived by the time a peer sees the result as ready.
+        private readonly NetworkVariable<long> resultId = new();
         private readonly NetworkVariable<bool> ready = new();
         private readonly List<MatchResultEntry> snapshot = new();
 
         public IReadOnlyList<MatchResultEntry> Entries => snapshot;
         public bool IsReady => IsSpawned && ready.Value;
+        // Identifies one published result, so a peer can tell a new match from one it has already handled.
+        public long ResultId => resultId.Value;
 
         // Raised when the result becomes ready or is cleared.
         public event Action Changed;
@@ -48,6 +52,7 @@ namespace MushroomSurvival
             entries.Clear();
             foreach (var entry in result)
                 entries.Add(entry);
+            resultId.Value = BitConverter.ToInt64(Guid.NewGuid().ToByteArray(), 0);
             ready.Value = true;
         }
 

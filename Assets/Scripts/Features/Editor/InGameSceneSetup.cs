@@ -40,6 +40,8 @@ namespace MushroomSurvival.Editor
 
             ConfigureGameSpawns(lobby, game, playerPrefab);
             ConfigureGameCamera(game);
+            MultiplayerSceneSetup.ApplyAmbientLight(game);
+            ToonMaterialSetup.ApplySceneLook(game);
             EditorSceneManager.SaveScene(game, ScenePath);
             if (!EditorBuildSettings.scenes.Any(scene => scene.path == ScenePath && scene.enabled))
             {
@@ -73,9 +75,6 @@ namespace MushroomSurvival.Editor
                     Object.DestroyImmediate(collider);
             }
 
-            var preview = lobby.GetRootGameObjects().SelectMany(item => item.GetComponentsInChildren<LobbyPreviewView>())
-                .Single();
-            preview.ConfigurePresentation(root);
             return root;
         }
 
@@ -106,8 +105,14 @@ namespace MushroomSurvival.Editor
             spawner.Configure(playerPrefab, points);
             SkillSceneSetup.ConfigureScene(game, root);
             ItemSceneSetup.ConfigureScene(game, root);
+            SceneControllerSetup.ConfigureInGame(root);
+            if (!root.TryGetComponent<ContactImpulseManager>(out _))
+                root.AddComponent<ContactImpulseManager>();
             if (!root.TryGetComponent<PlayerCollisionManager>(out _))
                 root.AddComponent<PlayerCollisionManager>();
+            if (!root.TryGetComponent<MushroomMatchRoundController>(out _))
+                root.AddComponent<MushroomMatchRoundController>().Configure(
+                    AssetDatabase.LoadAssetAtPath<MovementEffectDefinition>("Assets/Resources/test_Items/AppleStun.asset"));
 
             if (oldSpawner != null)
             {

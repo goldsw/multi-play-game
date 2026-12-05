@@ -7,6 +7,7 @@ namespace MushroomSurvival
     {
         private const int MaxPlayers = LobbySettings.PlayerCount;
         private const float ContactSkin = 0.002f;
+        private const float TeleportStep = 1f;
         private const float StaticPenetrationTolerance = 0.01f;
         private const float CorrectionToleranceSquared = 0.000001f;
         private const float CorrectionRetryInterval = 0.15f;
@@ -21,6 +22,8 @@ namespace MushroomSurvival
             public Vector3 Observed;
             public Vector3 CenterOffset;
             public Vector3 HalfExtents;
+            public Vector3 PairHalfExtents;
+            public bool Soft;
             public Vector3 Delta;
             public Vector3 Normal;
             public Vector3 LastCorrection;
@@ -58,6 +61,7 @@ namespace MushroomSurvival
 
             GatherPlayers();
             ResolvePlayerContacts();
+            SeparateSoftPairs();
             bool accept = CanAcceptPositions();
             float now = Time.fixedTime;
             sequence++;
@@ -104,7 +108,9 @@ namespace MushroomSurvival
                     break;
 
                 NetworkObject player = networkManager.ConnectedClients[clientId].PlayerObject;
-                if (player == null || !player.IsSpawned)
+                // An eliminated body no longer blocks or moves anyone.
+                if (player == null || !player.IsSpawned
+                    || (player.TryGetComponent(out CharacterStateMachine character) && character.IsEliminated))
                     continue;
 
                 PlayerState state = GetOrTrack(player);
@@ -151,6 +157,15 @@ namespace MushroomSurvival
                 HalfExtents = Vector3.Scale(box.size * 0.5f,
                     new Vector3(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z)))
             };
+            state.PairHalfExtents = state.HalfExtents;
+            if (player.TryGetComponent(out SoftSeparation separation) && separation.Settings != null
+                && player.TryGetComponent(out SeparationCircle circle))
+            {
+                // Soft separation owns shallow overlaps; the host only steps in below a fraction of the circle.
+                float half = circle.Radius * separation.Settings.SafetyDepth;
+                state.PairHalfExtents = new Vector3(half, state.HalfExtents.y, half);
+                state.Soft = true;
+            }
             tracked[freeSlot] = state;
             return state;
         }
@@ -170,10 +185,12 @@ namespace MushroomSurvival
                     for (int j = i + 1; j < activeCount; j++)
                     {
                         PlayerState second = active[j];
+                        if (first.Soft && second.Soft)
+                            continue; // resolved by SeparateSoftPairs, without clipping the motion
                         if (PlayerCollisionSweep.TryHit(
                             first.Accepted + first.CenterOffset, first.Delta,
                             second.Accepted + second.CenterOffset, second.Delta,
-                            first.HalfExtents + second.HalfExtents, out float time, out Vector3 normal)
+                            first.PairHalfExtents + second.PairHalfExtents, out float time, out Vector3 normal)
                             && time < earliest)
                         {
                             earliest = time;
@@ -196,6 +213,61 @@ namespace MushroomSurvival
             // Keep the accepted baseline if a set of contacts does not settle within the pass limit.
             for (int i = 0; i < activeCount; i++)
                 active[i].Delta = Vector3.zero;
+        }
+
+        // Soft separation keeps shallow overlaps. A pair that still overlaps beyond the safety squares, or that walked
+        // through them, is moved apart on the side it came from (the axis of least penetration if it had none);
+        // nobody is rewound to the last accepted position, so pushing never freezes.
+        private void SeparateSoftPairs()
+        {
+            for (int pass = 0; pass < MaxPlayers; pass++)
+            {
+                bool moved = false;
+                for (int i = 0; i < activeCount; i++)
+                {
+                    PlayerState first = active[i];
+                    for (int j = i + 1; j < activeCount; j++)
+                    {
+                        PlayerState second = active[j];
+                        if (!first.Soft || !second.Soft)
+                            continue;
+
+                        Vector3 before = first.Accepted + first.CenterOffset - (second.Accepted + second.CenterOffset);
+                        Vector3 difference = before + first.Delta - second.Delta;
+                        Vector3 extent = first.PairHalfExtents + second.PairHalfExtents;
+                        if (Mathf.Abs(difference.y) >= extent.y)
+                            continue;
+
+                        float overlapX = extent.x - Mathf.Abs(difference.x);
+                        float overlapZ = extent.z - Mathf.Abs(difference.z);
+                        bool overlapping = overlapX > 0f && overlapZ > 0f;
+                        // The axis the accepted baseline was clear on tells which side each body came from.
+                        float clearX = Mathf.Abs(before.x) - extent.x;
+                        float clearZ = Mathf.Abs(before.z) - extent.z;
+                        bool hadSide = Mathf.Max(clearX, clearZ) >= -ContactSkin;
+                        bool alongX = hadSide ? clearX >= clearZ : overlapX < overlapZ;
+                        float component = alongX ? difference.x : difference.z;
+                        float origin = hadSide ? (alongX ? before.x : before.z) : component;
+                        float sign = origin != 0f ? Mathf.Sign(origin) : (i < j ? 1f : -1f);
+                        // Walked clean through within one step: on the far side now, level on the other axis.
+                        bool crossed = hadSide && component * sign < 0f && (alongX ? overlapZ : overlapX) > 0f &&
+                            (first.Delta - second.Delta).sqrMagnitude < TeleportStep * TeleportStep;
+                        if (!overlapping && !crossed)
+                            continue;
+
+                        Vector3 normal = alongX ? new Vector3(sign, 0f, 0f) : new Vector3(0f, 0f, sign);
+                        float depth = (alongX ? extent.x : extent.z) - component * sign;
+                        float push = depth * 0.5f + ContactSkin;
+                        first.Delta += normal * push;
+                        first.Normal = normal;
+                        second.Delta -= normal * push;
+                        second.Normal = -normal;
+                        moved = true;
+                    }
+                }
+                if (!moved)
+                    return;
+            }
         }
 
         private static void ClipInwardMotion(PlayerState player, Vector3 normal, float time)
@@ -222,10 +294,12 @@ namespace MushroomSurvival
                 for (int j = i + 1; j < activeCount; j++)
                 {
                     PlayerState second = active[j];
+                    if (first.Soft && second.Soft)
+                        continue;
                     if (PlayerCollisionSweep.Overlaps(
                         position + first.CenterOffset,
                         second.Accepted + second.Delta + second.CenterOffset,
-                        first.HalfExtents + second.HalfExtents))
+                        first.PairHalfExtents + second.PairHalfExtents))
                         return false;
                 }
             }

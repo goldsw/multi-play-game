@@ -9,35 +9,56 @@ namespace MushroomSurvival
 {
     public sealed class SessionManager : MonoBehaviour
     {
+        // Shown to players; technical details only go to the log.
+        private const string CreateFailedMessage = "방을 만들지 못했습니다. 네트워크를 확인하고 다시 시도해 주세요.";
+        private const string JoinFailedMessage =
+            "방에 참가하지 못했습니다. 방 번호를 확인해 주세요. 이미 경기 중이거나 가득 찬 방일 수 있습니다.";
+        private const string StartFailedMessage = "경기를 시작하지 못했습니다.";
+        private const string LoadFailedMessage = "경기 화면을 불러오지 못했습니다.";
+        private const string ReturnFailedMessage = "로비로 돌아가지 못해 새 방을 열었습니다.";
+
         [SerializeField, Min(0f), Tooltip("Seconds the winner is shown in the match scene before the Result scene loads.")]
         private float winnerCelebrationSeconds = 3f;
 
         private NetworkManager networkManager;
         private SessionNetworkState networkState;
-        private NetworkPlayerSpawner playerSpawner;
-        private InGameSceneLoader sceneLoader;
-        private ResultSceneLoader resultLoader;
+        private IMatchArena arena;
+        private IMatchSceneLoader sceneLoader;
+        private IResultSceneLoader resultLoader;
         private MatchResultStore matchResults;
         private MatchPlayerStateManager matchState;
         private ISessionConnector connector;
         private SlotManager slotManager;
+        // The host's own shutdown waits up to 5 s for its guests.
+        private const float ShutdownTimeoutSeconds = 10f;
         private bool busy;
         private bool destroyed;
+        private bool failing;
+        private Task cleanup;
         private string joinCode = "";
         private ulong[] matchParticipants = Array.Empty<ulong>();
         private float startDeadline;
         private bool inGameLoaded;
         private IReadOnlyList<MatchResultEntry> pendingResults;
         private double pendingResultAt;
+        private bool returningToLobby;
+        // Grows with every new connection, so work that awaits can tell that its room is gone.
+        private int connection;
+        private Task roomAccess = Task.CompletedTask;
 
         public SessionData State { get; private set; } = new(SessionStatus.Offline);
         public event Action<SessionData> StateChanged;
+        // Why the host refused the last join, for the player to read. "" when it was not refused for a known reason.
+        public string JoinRejection { get; private set; } = "";
+        // Host only: the result is shown and the whole room can go back to its lobby.
+        public bool CanReturnToLobby => !busy && !failing && !returningToLobby && networkManager != null &&
+            networkManager.IsHost && networkState.IsSpawned && networkState.Status == SessionStatus.Result;
 
         public void Initialize(
             NetworkManager network,
             SessionNetworkState state,
-            InGameSceneLoader loader,
-            ResultSceneLoader resultSceneLoader,
+            IMatchSceneLoader loader,
+            IResultSceneLoader resultSceneLoader,
             MatchResultStore resultStore,
             ISessionConnector sessionConnector,
             SlotManager slots)
@@ -62,15 +83,16 @@ namespace MushroomSurvival
         {
             if (busy)
                 return Task.CompletedTask;
+            JoinRejection = "";
             if (string.IsNullOrWhiteSpace(code))
             {
-                SetState(State.Status, "Enter a join code.");
+                SetState(State.Status, "방 번호를 입력해 주세요.");
                 return Task.CompletedTask;
             }
             var targetCode = code.Trim().ToUpperInvariant();
             if (targetCode == joinCode)
             {
-                SetState(State.Status, "You are already in this room.");
+                SetState(State.Status, "이미 이 방에 있습니다.");
                 return Task.CompletedTask;
             }
             return ConnectAsync(false, targetCode);
@@ -81,7 +103,10 @@ namespace MushroomSurvival
             if (busy || destroyed)
                 return;
             busy = true;
-            SetState(SessionStatus.Connecting, "Connecting to Relay...");
+            connection++;
+            if (!host)
+                JoinRejection = "";
+            SetState(SessionStatus.Connecting);
             try
             {
                 await CleanUpAsync();
@@ -89,11 +114,15 @@ namespace MushroomSurvival
             }
             catch (Exception exception)
             {
+                if (!destroyed)
+                    Debug.LogWarning("Session connection: " + exception);
+                if (!host)
+                    JoinRejection = ReadRejection(exception);
                 await CleanUpAsync();
                 if (host)
-                    SetState(SessionStatus.Failed, exception.Message);
+                    SetState(SessionStatus.Failed, CreateFailedMessage);
                 else
-                    await RestoreOwnRoomAsync(exception.Message);
+                    await RestoreOwnRoomAsync(JoinRejection.Length > 0 ? JoinRejection : JoinFailedMessage);
             }
             finally
             {
@@ -123,6 +152,16 @@ namespace MushroomSurvival
             SetState(networkState.IsSpawned ? networkState.Status : SessionStatus.Connecting, notice);
         }
 
+        // The reason comes from the connector or, when the host itself refused the connection, from Netcode.
+        private string ReadRejection(Exception exception)
+        {
+            if (exception is JoinRejectedException rejected)
+                return rejected.Reason;
+            if (JoinRejection.Length > 0 || networkManager == null)
+                return JoinRejection;
+            return ConnectionRejection.Known(networkManager.DisconnectReason);
+        }
+
         private async Task RestoreOwnRoomAsync(string joinError)
         {
             try
@@ -131,8 +170,10 @@ namespace MushroomSurvival
             }
             catch (Exception exception)
             {
+                if (!destroyed)
+                    Debug.LogWarning("Session recovery: " + exception);
                 await CleanUpAsync();
-                SetState(SessionStatus.Failed, joinError + "\n" + exception.Message);
+                SetState(SessionStatus.Failed, joinError + "\n" + CreateFailedMessage);
             }
         }
 
@@ -144,13 +185,14 @@ namespace MushroomSurvival
                 networkState.Status != SessionStatus.Lobby ||
                 networkState.PlayerCount < LobbySettings.MinimumPlayersToStart)
                 return;
+            SetRoomJoinable(false);
             matchParticipants = networkState.GetSlots().Where(slot => slot.Occupied)
                 .Select(slot => slot.ClientId).ToArray();
             inGameLoaded = false;
             startDeadline = Time.realtimeSinceStartup + 45f;
             networkState.PublishStatus(SessionStatus.LoadingInGame);
             if (!sceneLoader.TryLoad(out var error))
-                FailSession(error);
+                FailSession(LoadFailedMessage, error);
         }
 
         private void OnInGameLoaded(SceneEvent sceneEvent)
@@ -169,27 +211,18 @@ namespace MushroomSurvival
             startDeadline = Time.realtimeSinceStartup + 15f;
             try
             {
-                var scene = sceneLoader.LoadedScene;
-                if (!scene.IsValid() || !scene.isLoaded)
-                    throw new InvalidOperationException("The InGame scene is unavailable.");
-                playerSpawner = scene.GetRootGameObjects()
-                    .SelectMany(root => root.GetComponentsInChildren<NetworkPlayerSpawner>())
-                    .SingleOrDefault();
-                if (playerSpawner == null)
-                    throw new InvalidOperationException("The InGame scene has no player spawner.");
-                playerSpawner.GetComponent<PlayerCollisionManager>()?.Configure(networkManager, networkState);
-                playerSpawner.InitializeSkills(playerSpawner.GetComponent<EffectObjectManager>(), networkState);
-                playerSpawner.SpawnPlayers(networkManager, matchParticipants);
+                arena = sceneLoader.FindArena();
+                arena.SpawnPlayers(networkManager, networkState, matchParticipants);
             }
             catch (Exception exception)
             {
-                FailSession(exception.Message);
+                FailSession(StartFailedMessage, exception.ToString());
             }
         }
 
         private void Update()
         {
-            if (busy || networkManager == null || !networkManager.IsHost || !networkState.IsSpawned)
+            if (busy || failing || networkManager == null || !networkManager.IsHost || !networkState.IsSpawned)
                 return;
             if (pendingResults != null)
             {
@@ -202,17 +235,17 @@ namespace MushroomSurvival
                 if (inGameLoaded)
                     SpawnInGamePlayers();
                 else if (Time.realtimeSinceStartup >= startDeadline)
-                    FailSession("A participant did not finish loading the InGame scene.");
+                    FailSession("경기장 로딩을 마치지 못한 참가자가 있어 경기를 취소했습니다.");
                 return;
             }
             if (networkState.Status != SessionStatus.Starting)
                 return;
-            if (playerSpawner != null && playerSpawner.AllPlayersReady(networkManager, matchParticipants))
+            if (arena != null && arena.AllPlayersReady(networkManager, matchParticipants))
             {
                 matchResults.Clear();
                 networkState.PublishWinner(default);
                 pendingResults = null;
-                matchState = playerSpawner.GetComponent<MatchPlayerStateManager>();
+                matchState = arena.MatchState;
                 if (matchState != null)
                 {
                     matchState.Begin(networkManager, matchParticipants, networkState);
@@ -221,7 +254,7 @@ namespace MushroomSurvival
                 networkState.PublishStatus(SessionStatus.Playing);
             }
             else if (Time.realtimeSinceStartup >= startDeadline)
-                FailSession("Player spawning timed out.");
+                FailSession("플레이어 준비 시간이 초과되어 경기를 취소했습니다.");
         }
 
         // Host: announce the winner (Rank 1) to every peer, then move all of them to the Result scene
@@ -247,7 +280,69 @@ namespace MushroomSurvival
             matchResults.Publish(results);
             networkState.PublishStatus(SessionStatus.Result);
             if (!resultLoader.TryLoad(out var error))
-                FailSession(error);
+                FailSession(LoadFailedMessage, error);
+        }
+
+        // Host only. Takes everyone in the room from the result back to its lobby. The session, the slots and the
+        // picked characters stay; the match scene takes its fuse and eliminations with it.
+        public async Task ReturnToLobbyAsync()
+        {
+            if (!CanReturnToLobby)
+                return;
+            returningToLobby = true;
+            int room = connection;
+            try
+            {
+                DetachMatchState();
+                // The match scene is normally gone already; it is only left over if the result has just appeared.
+                bool unloaded = await sceneLoader.UnloadForAllAsync() && await resultLoader.UnloadForAllAsync();
+                if (destroyed || room != connection)
+                    return;
+                if (!unloaded)
+                {
+                    FailSession(ReturnFailedMessage, "A scene could not be unloaded for every player.");
+                    return;
+                }
+                SetRoomJoinable(true);
+                await roomAccess;
+                // A failure reported meanwhile is about to replace this room.
+                if (destroyed || failing || room != connection || !networkState.IsSpawned)
+                    return;
+                matchResults.Clear();
+                networkState.PublishWinner(default);
+                matchParticipants = Array.Empty<ulong>();
+                pendingResults = null;
+                arena = null;
+                inGameLoaded = false;
+                networkState.PublishStatus(SessionStatus.Lobby);
+            }
+            catch (Exception exception)
+            {
+                if (!destroyed && room == connection)
+                    FailSession(ReturnFailedMessage, exception.ToString());
+            }
+            finally
+            {
+                returningToLobby = false;
+            }
+        }
+
+        // Changes are applied one after another, so a slow "closed" cannot overtake the following "open".
+        private void SetRoomJoinable(bool joinable) => roomAccess = ApplyRoomJoinableAsync(roomAccess, joinable);
+
+        private async Task ApplyRoomJoinableAsync(Task previous, bool joinable)
+        {
+            await previous;
+            try
+            {
+                await connector.SetJoinableAsync(joinable);
+            }
+            catch (Exception exception)
+            {
+                // The host still refuses connections during a match.
+                if (!destroyed)
+                    Debug.LogWarning("Session access: " + exception.Message);
+            }
         }
 
         private void DetachMatchState()
@@ -267,15 +362,15 @@ namespace MushroomSurvival
                 {
                     if (!slotManager.TryReserveSlot(clientId, out int index))
                     {
-                        networkManager.DisconnectClient(clientId);
+                        networkManager.DisconnectClient(clientId, ConnectionRejection.RoomFull);
                         return;
                     }
-                    var slot = slotManager.InitSlot(index, clientId, index);
+                    var slot = slotManager.InitSlot(index, clientId, slotManager.PickFreeCharacter(index, clientId));
                     if (networkState.IsSpawned)
                         networkState.PublishSlot(index, slot);
                 }
                 else if (Array.IndexOf(matchParticipants, clientId) < 0)
-                    networkManager.DisconnectClient(clientId);
+                    networkManager.DisconnectClient(clientId, ConnectionRejection.MatchInProgress);
             }
             RefreshState();
         }
@@ -286,25 +381,57 @@ namespace MushroomSurvival
                 return;
             if (!networkManager.IsHost || clientId == networkManager.LocalClientId)
             {
-                FailSession("Disconnected from the host.");
+                var rejection = networkManager.IsHost ? "" : ConnectionRejection.Known(networkManager.DisconnectReason);
+                // While joining, the running connection attempt reports the failure.
+                if (busy && rejection.Length > 0)
+                    JoinRejection = rejection;
+                FailSession(rejection.Length > 0 ? rejection : "방장과의 연결이 끊어졌습니다.");
                 return;
             }
             int index = slotManager.ReleaseSlot(clientId);
-            if (networkState.Status == SessionStatus.LoadingInGame ||
-                networkState.Status == SessionStatus.Starting || networkState.Status == SessionStatus.Playing)
+            // While the host is tearing the session down there is nothing left to update.
+            if (busy || networkManager.ShutdownInProgress)
+                return;
+            if (networkState.Status == SessionStatus.LoadingInGame || networkState.Status == SessionStatus.Starting)
             {
                 if (Array.IndexOf(matchParticipants, clientId) >= 0)
-                    FailSession("A player left. The session has ended.");
+                    FailSession("경기 시작 전에 참가자가 나가 방을 닫았습니다.");
+                return;
             }
-            else if (networkState.IsSpawned && index >= 0)
+            // A running match goes on without the player.
+            if (networkState.Status == SessionStatus.Playing && matchState != null)
+                matchState.Withdraw(clientId);
+            if (networkState.IsSpawned && index >= 0)
                 networkState.PublishSlot(index, default);
         }
 
-        private void OnTransportFailure() => FailSession("The network connection failed.");
+        private void OnTransportFailure() => FailSession("네트워크 연결에 실패했습니다.");
 
-        private async void FailSession(string message) => await ConnectAsync(true, "", message);
+        // Often called from inside a NetworkManager callback, possibly in the middle of its shutdown. A new session
+        // opened right there is torn apart by the rest of that shutdown, so it waits a frame. When the shutdown comes
+        // from quitting there is no next frame, and only OnDestroy cleans up.
+        private async void FailSession(string message, string detail = null)
+        {
+            if (detail != null)
+                Debug.LogWarning("Session failed: " + detail);
+            if (busy || failing || destroyed)
+                return;
+            failing = true;
+            await Task.Yield();
+            failing = false;
+            if (!destroyed)
+                await ConnectAsync(true, "", message);
+        }
 
-        private async Task CleanUpAsync()
+        // One cleanup at a time: a second request (OnDestroy during a running one) shares it.
+        private Task CleanUpAsync()
+        {
+            if (cleanup == null || cleanup.IsCompleted)
+                cleanup = RunCleanUpAsync();
+            return cleanup;
+        }
+
+        private async Task RunCleanUpAsync()
         {
             try
             {
@@ -319,8 +446,16 @@ namespace MushroomSurvival
             {
                 if (networkManager != null && networkManager.IsListening && !networkManager.ShutdownInProgress)
                     networkManager.Shutdown();
+                var shutdownDeadline = Time.realtimeSinceStartup + ShutdownTimeoutSeconds;
                 while (!destroyed && networkManager != null && networkManager.ShutdownInProgress)
+                {
+                    if (Time.realtimeSinceStartup >= shutdownDeadline)
+                    {
+                        Debug.LogWarning("Session cleanup: networking did not finish shutting down.");
+                        break;
+                    }
                     await Task.Yield();
+                }
                 DetachMatchState();
                 if (!destroyed)
                 {
@@ -330,7 +465,7 @@ namespace MushroomSurvival
                 joinCode = "";
                 matchParticipants = Array.Empty<ulong>();
                 pendingResults = null;
-                playerSpawner = null;
+                arena = null;
                 inGameLoaded = false;
                 slotManager.Clear();
             }

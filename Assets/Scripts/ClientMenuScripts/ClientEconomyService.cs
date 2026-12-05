@@ -1,8 +1,6 @@
-using System;
-
 namespace MushroomSurvival.ClientUI
 {
-    /// <summary>호스트 결과의 등수 보상을 로컬 CSV 프로필에 반영하는 경제 처리입니다.</summary>
+    /// <summary>카탈로그 상품의 구매·장착 규칙입니다. 재화와 보유 목록은 PlayerWallet이 저장합니다.</summary>
     public sealed class ClientEconomyService
     {
         private readonly ClientMenuCatalog catalog;
@@ -15,17 +13,20 @@ namespace MushroomSurvival.ClientUI
             profiles = profileStore;
         }
 
-        // 지정한 코스메틱 ID를 로컬 프로필에서 보유하는지 확인합니다.
-        public bool Owns(string id) => !string.IsNullOrEmpty(id) && profiles.Profile.ownedCosmeticIds.Contains(id);
+        // 가격이 없는 기본 상품은 항상 보유하며, 나머지는 지갑의 구매 기록을 확인합니다.
+        public bool Owns(string id)
+        {
+            var item = catalog != null ? catalog.FindCosmetic(id) : null;
+            return item != null && (item.price <= 0 || MushroomSurvival.PlayerWallet.Owns(id));
+        }
 
-        // 상품과 재화를 확인한 뒤 구매 결과를 로컬 프로필에 저장합니다.
+        // 상품과 재화를 확인한 뒤 지갑에서 가격을 차감하고 보유 처리합니다.
         public bool TryPurchase(string id, out string message)
         {
             var item = catalog != null ? catalog.FindCosmetic(id) : null;
             if (item == null) { message = "상품을 찾을 수 없습니다."; return false; }
             if (Owns(id)) { message = "이미 보유한 상품입니다."; return false; }
-            if (item.price < 0 || profiles.Profile.softCurrency < item.price) { message = "보유 재화가 부족합니다."; return false; }
-            profiles.Update(profile => { profile.softCurrency -= item.price; profile.ownedCosmeticIds.Add(item.id); });
+            if (!MushroomSurvival.PlayerWallet.TryPurchase(item.id, item.price)) { message = "보유 재화가 부족합니다."; return false; }
             message = item.displayName + " 구매 완료";
             return true;
         }
@@ -60,21 +61,5 @@ namespace MushroomSurvival.ClientUI
             return true;
         }
 
-        // 카탈로그에서 등수에 설정된 경기 보상량을 가져옵니다.
-        public int RewardForRank(int rank)
-        {
-            var rewards = catalog != null ? catalog.rankRewards : null;
-            return rewards != null && rank > 0 && rank <= rewards.Length ? Math.Max(0, rewards[rank - 1]) : 0;
-        }
-
-        // 같은 경기 보상의 중복 수령을 막고 보상을 로컬 프로필에 추가합니다.
-        public bool TryClaimReward(string matchId, int rank, out int amount)
-        {
-            amount = RewardForRank(rank);
-            if (string.IsNullOrWhiteSpace(matchId) || amount <= 0 || profiles.Profile.claimedMatchIds.Contains(matchId)) return false;
-            var rewardAmount = amount;
-            profiles.Update(profile => { profile.claimedMatchIds.Add(matchId); profile.softCurrency += rewardAmount; });
-            return true;
-        }
     }
 }

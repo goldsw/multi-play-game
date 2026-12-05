@@ -6,6 +6,7 @@ using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 
 namespace MushroomSurvival.Editor
@@ -19,6 +20,7 @@ namespace MushroomSurvival.Editor
         private const string CatalogPath = AssetFolder + "ItemCatalog.asset";
         private const string BoxPrefabPath = PrefabFolder + "ItemBox.prefab";
         private const string BoxRootName = "ItemBoxes";
+        private const string CrateModelPath = "Assets/Resources/Models/Maps/Item_Box.fbx";
 
         // Placed boxes in the InGame arena (18 x 14, floor top at y = 0). Designers may move them afterwards.
         private static readonly Vector3[] BoxPositions =
@@ -34,15 +36,17 @@ namespace MushroomSurvival.Editor
 
             var catalog = PrepareCatalog();
             PrepareBox(catalog);
+            UpgradeBody();
+            SoftSeparationSetup.ConfigureBoxPrefab(BoxPrefabPath);
 
             var bucket = PrepareVisual<ItemWorldObject>("WaterBucket", PrimitiveType.Cylinder,
-                new Vector3(0.38f, 0.22f, 0.38f), 0f, new Color(0.15f, 0.7f, 0.93f), moving: true);
+                new Vector3(0.6f, 0.35f, 0.6f), 0f, new Color(0.15f, 0.7f, 0.93f), moving: true);
             var puddle = PrepareVisual<ItemWorldObject>("WaterPuddle", PrimitiveType.Cylinder,
-                new Vector3(0.96f, 0.012f, 0.96f), 0.015f, new Color(0.19f, 0.68f, 0.96f));
+                new Vector3(0.96f, 0.012f, 0.96f), 0.015f, new Color(0.45f, 0.93f, 1f));
             var apple = PrepareVisual<ItemWorldObject>("AppleProjectile", PrimitiveType.Sphere,
-                Vector3.one * 0.38f, 0f, new Color(0.92f, 0.14f, 0.2f), moving: true);
+                Vector3.one * 0.65f, 0f, new Color(0.92f, 0.14f, 0.2f), moving: true);
             var banana = PrepareVisual<ItemWorldObject>("BananaPeel", PrimitiveType.Sphere,
-                new Vector3(0.55f, 0.17f, 0.4f), 0.08f, new Color(0.98f, 0.84f, 0.12f));
+                new Vector3(0.8f, 0.25f, 0.58f), 0.12f, new Color(0.98f, 0.84f, 0.12f));
             // Item boxes are placed in the InGame scene, so they are not network prefabs.
             return new[] { bucket, puddle, apple, banana };
         }
@@ -139,7 +143,10 @@ namespace MushroomSurvival.Editor
             var existing = AssetDatabase.LoadAssetAtPath<GameObject>(BoxPrefabPath);
             if (existing != null && existing.TryGetComponent<ItemBox>(out _) &&
                 existing.TryGetComponent<Animator>(out var boxAnimator) && boxAnimator.runtimeAnimatorController != null)
+            {
+                UpgradeGachaPanel(catalog);
                 return;
+            }
 
             var controller = PrepareBoxAnimation();
             var root = new GameObject("ItemBox", typeof(NetworkObject));
@@ -164,17 +171,7 @@ namespace MushroomSurvival.Editor
             anchor.SetParent(root.transform, false);
             anchor.localPosition = new Vector3(0f, 1.8f, 0f);
             anchor.gameObject.SetActive(false);
-            var panelObject = new GameObject("Panel");
-            panelObject.transform.SetParent(anchor, false);
-            panelObject.transform.localRotation = Quaternion.Euler(58f, 0f, 0f); // faces the angled game camera
-            panelObject.transform.localScale = Vector3.one * 2f;
-            var icon = panelObject.AddComponent<SpriteRenderer>();
-            icon.enabled = false;
-            panelObject.AddComponent<ItemGachaPanelPlaceholder>();
-            var panel = new SerializedObject(panelObject.GetComponent<ItemGachaPanelPlaceholder>());
-            panel.FindProperty("catalog").objectReferenceValue = catalog;
-            panel.FindProperty("icon").objectReferenceValue = icon;
-            panel.ApplyModifiedPropertiesWithoutUndo();
+            BuildReelPanel(anchor, catalog);
 
             var properties = new SerializedObject(box);
             properties.FindProperty("catalog").objectReferenceValue = catalog;
@@ -184,6 +181,109 @@ namespace MushroomSurvival.Editor
 
             PrefabUtility.SaveAsPrefabAsset(root, BoxPrefabPath);
             Object.DestroyImmediate(root);
+        }
+
+        // The crate art stands in for the placeholder body at the same size. It is a single mesh without a lid of its
+        // own, so the flipping Lid stays as it was.
+        private static void UpgradeBody()
+        {
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(CrateModelPath);
+            if (model == null)
+                throw new System.InvalidOperationException("The item box model is missing: " + CrateModelPath);
+            var crate = model.GetComponentInChildren<MeshFilter>();
+            var contents = PrefabUtility.LoadPrefabContents(BoxPrefabPath);
+            try
+            {
+                var body = contents.transform.Find("Body");
+                if (body == null || body.GetComponent<MeshFilter>().sharedMesh == crate.sharedMesh)
+                    return;
+
+                // The model is z up with its pivot on the bottom face.
+                var bounds = crate.sharedMesh.bounds;
+                var scale = new Vector3(0.8f / bounds.size.x, 0.8f / bounds.size.y, 0.5f / bounds.size.z);
+                body.localRotation = crate.transform.rotation;
+                body.localScale = scale;
+                body.localPosition = new Vector3(0f, -bounds.min.z * scale.z, 0f);
+                body.GetComponent<MeshFilter>().sharedMesh = crate.sharedMesh;
+                body.GetComponent<Renderer>().sharedMaterial =
+                    ToonMaterialSetup.LoadOrCreate(ToonMaterialSetup.ItemCratePath, Color.white);
+                var outline = CreateCube("Body Outline", contents.transform, new Vector3(0f, 0.25f, 0f),
+                    new Vector3(0.8f, 0.5f, 0.8f), ToonMaterialSetup.LoadOrCreate(
+                        ToonMaterialSetup.ItemCrateOutlinePath, Color.white));
+                outline.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                PrefabUtility.SaveAsPrefabAsset(contents, BoxPrefabPath);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(contents);
+            }
+        }
+
+        // Touches only the GachaPanelAnchor subtree so collider/physics edits on the prefab root are left alone.
+        private static void UpgradeGachaPanel(ItemCatalog catalog)
+        {
+            var contents = PrefabUtility.LoadPrefabContents(BoxPrefabPath);
+            try
+            {
+                var anchor = contents.transform.Find("GachaPanelAnchor");
+                if (anchor == null || anchor.GetComponentInChildren<ItemGachaReelPanel>(true) != null)
+                    return;
+
+                for (int index = anchor.childCount - 1; index >= 0; index--)
+                    Object.DestroyImmediate(anchor.GetChild(index).gameObject);
+                BuildReelPanel(anchor, catalog);
+                PrefabUtility.SaveAsPrefabAsset(contents, BoxPrefabPath);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(contents);
+            }
+        }
+
+        // World Space canvas: Backdrop > Viewport (RectMask2D) > Frame + Cell template (cells are pooled at runtime).
+        private static void BuildReelPanel(Transform anchor, ItemCatalog catalog)
+        {
+            var panelObject = new GameObject("Panel", typeof(RectTransform), typeof(Canvas));
+            panelObject.transform.SetParent(anchor, false);
+            panelObject.transform.localScale = Vector3.one * 0.006f; // 1 canvas pixel = 6 mm: 5 cells ~ 3.4 m
+            var canvas = panelObject.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            canvas.sortingOrder = 10;
+            ((RectTransform)panelObject.transform).sizeDelta = new Vector2(580f, 130f);
+
+            var backdrop = CreateImage("Backdrop", panelObject.transform, new Color(0.08f, 0.1f, 0.14f, 0.85f));
+            backdrop.rectTransform.sizeDelta = new Vector2(580f, 130f);
+            var viewport = CreateImage("Viewport", backdrop.transform, new Color(1f, 1f, 1f, 0f));
+            viewport.gameObject.AddComponent<RectMask2D>();
+            var frame = CreateImage("Frame", viewport.transform, Color.white);
+
+            var cell = CreateImage("Cell", viewport.transform, new Color(0.96f, 0.96f, 0.92f, 1f));
+            var icon = CreateImage("Icon", cell.transform, Color.white);
+            icon.preserveAspect = true;
+            var iconRect = icon.rectTransform;
+            iconRect.anchorMin = Vector2.zero;
+            iconRect.anchorMax = Vector2.one;
+            iconRect.offsetMin = new Vector2(8f, 8f);
+            iconRect.offsetMax = new Vector2(-8f, -8f);
+            cell.gameObject.SetActive(false);
+
+            var reel = panelObject.AddComponent<ItemGachaReelPanel>();
+            var properties = new SerializedObject(reel);
+            properties.FindProperty("catalog").objectReferenceValue = catalog;
+            properties.FindProperty("viewport").objectReferenceValue = viewport.rectTransform;
+            properties.FindProperty("cellTemplate").objectReferenceValue = cell.rectTransform;
+            properties.FindProperty("frame").objectReferenceValue = frame;
+            properties.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static Image CreateImage(string name, Transform parent, Color color)
+        {
+            var created = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            created.transform.SetParent(parent, false);
+            var image = created.GetComponent<Image>();
+            image.color = color;
+            image.raycastTarget = false;
+            return image;
         }
 
         // Temporary lid-flip clips. The open clip carries the Animation Event that starts the gacha.
@@ -196,10 +296,10 @@ namespace MushroomSurvival.Editor
                 return existing;
 
             var closed = CreateClip("ItemBox_Closed", 0.1f, 0f, 0f, 0f);
-            var open = CreateClip("ItemBox_Open", 0.8f, 0f, -110f, 0.5f);
+            var open = CreateClip("ItemBox_Open", ItemBoxTiming.OpenAnimationSeconds, 0f, -110f, ItemBoxTiming.OpenEventSeconds);
             AnimationUtility.SetAnimationEvents(open, new[]
             {
-                new AnimationEvent { time = 0.5f, functionName = nameof(ItemBox.OnOpenAnimationEvent) }
+                new AnimationEvent { time = ItemBoxTiming.OpenEventSeconds, functionName = nameof(ItemBox.OnOpenAnimationEvent) }
             });
 
             var controller = AnimatorController.CreateAnimatorControllerAtPath(controllerPath);
@@ -243,18 +343,8 @@ namespace MushroomSurvival.Editor
             return cube.transform;
         }
 
-        private static Material GetMaterial(string name, Color color)
-        {
-            var path = AssetFolder + name + ".mat";
-            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (material != null)
-                return material;
-
-            material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
-            material.SetColor("_BaseColor", color);
-            AssetDatabase.CreateAsset(material, path);
-            return material;
-        }
+        private static Material GetMaterial(string name, Color color) =>
+            ToonMaterialSetup.LoadOrCreate(AssetFolder + name + ".mat", color);
 
         private static GameObject PrepareVisual<T>(string name, PrimitiveType shape, Vector3 scale, float height,
             Color color, bool moving = false) where T : Component

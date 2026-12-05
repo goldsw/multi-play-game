@@ -12,11 +12,11 @@ namespace MushroomSurvival.ClientUI
     public sealed class ClientProfile
     {
         public int schemaVersion = 1;
+        // 이전 저장 형식의 재화·보유 목록입니다. 처음 한 번 PlayerWallet으로 옮기며 더 이상 저장하지 않습니다.
         public int softCurrency;
         public ClientCharacterId selectedCharacter = ClientCharacterId.Dog;
         public List<string> ownedCosmeticIds = new List<string>();
         public List<ClientCharacterLoadout> characterLoadouts = new List<ClientCharacterLoadout>();
-        public List<string> claimedMatchIds = new List<string>();
         [Range(0, 1)] public float masterVolume = 1f;
         [Range(0, 1)] public float musicVolume = .8f;
         [Range(0, 1)] public float effectsVolume = 1f;
@@ -33,7 +33,8 @@ namespace MushroomSurvival.ClientUI
     /// <summary>프로필을 CSV로 저장하고 불러옵니다. Unity UI 오브젝트는 다루지 않습니다.</summary>
     public sealed class ClientProfileStore
     {
-        private const string FileName = "client-profile.csv";
+        // Development copies running side by side on one PC each keep their own file.
+        private static string FileName => "client-profile" + MushroomSurvival.LocalInstance.Suffix + ".csv";
         private ClientMenuCatalog catalog;
         public ClientProfile Profile { get; private set; }
         public static string SaveFilePath => Path.Combine(Application.persistentDataPath, FileName);
@@ -44,6 +45,7 @@ namespace MushroomSurvival.ClientUI
             catalog = menuCatalog;
             Profile = Load();
             Normalize();
+            MushroomSurvival.PlayerWallet.ImportOnce(Profile.softCurrency, Profile.ownedCosmeticIds);
             Save();
         }
 
@@ -98,9 +100,6 @@ namespace MushroomSurvival.ClientUI
                             break;
                         case "owned":
                             if (row.Count > 1 && !string.IsNullOrEmpty(row[1])) profile.ownedCosmeticIds.Add(row[1]);
-                            break;
-                        case "claimed":
-                            if (row.Count > 1 && !string.IsNullOrEmpty(row[1])) profile.claimedMatchIds.Add(row[1]);
                             break;
                         case "loadout":
                             ReadLoadout(profile, row);
@@ -157,7 +156,6 @@ namespace MushroomSurvival.ClientUI
             Profile.schemaVersion = 1;
             Profile.softCurrency = Mathf.Max(0, Profile.softCurrency);
             if (Profile.ownedCosmeticIds == null) Profile.ownedCosmeticIds = new List<string>();
-            if (Profile.claimedMatchIds == null) Profile.claimedMatchIds = new List<string>();
             if (Profile.characterLoadouts == null) Profile.characterLoadouts = new List<ClientCharacterLoadout>();
             Profile.masterVolume = Mathf.Clamp01(Profile.masterVolume);
             Profile.musicVolume = Mathf.Clamp01(Profile.musicVolume);
@@ -168,11 +166,21 @@ namespace MushroomSurvival.ClientUI
                 foreach (var character in catalog.characters)
                     if (character != null && LoadoutFor(character.id) == null)
                         Profile.characterLoadouts.Add(new ClientCharacterLoadout { character = character.id });
-            if (catalog.cosmetics == null) return;
-            foreach (var item in catalog.cosmetics)
-                if (item != null && item.price <= 0 && !string.IsNullOrEmpty(item.id) && !Profile.ownedCosmeticIds.Contains(item.id))
-                    Profile.ownedCosmeticIds.Add(item.id);
+            // A save can still name an item that has since left the catalog; that character goes back to the default.
+            foreach (var loadout in Profile.characterLoadouts)
+            {
+                if (loadout == null) continue;
+                loadout.equippedSkinId = Known(loadout.equippedSkinId, ClientCosmeticKind.Skin,
+                    ClientMenuCatalog.DefaultSkinId);
+                loadout.equippedVoiceId = Known(loadout.equippedVoiceId, ClientCosmeticKind.Voice,
+                    ClientMenuCatalog.DefaultVoiceId);
+                loadout.equippedVictoryPoseId = Known(loadout.equippedVictoryPoseId, ClientCosmeticKind.VictoryPose,
+                    ClientMenuCatalog.DefaultVictoryPoseId);
+            }
         }
+
+        private string Known(string id, ClientCosmeticKind kind, string fallback) =>
+            catalog.FindCosmetic(id)?.kind == kind ? id : fallback;
 
         private void Save()
         {
@@ -181,14 +189,11 @@ namespace MushroomSurvival.ClientUI
             var csv = new StringBuilder();
             AppendRow(csv, "record", "key", "value1", "value2", "value3");
             AppendRow(csv, "profile", "schemaVersion", Profile.schemaVersion.ToString(CultureInfo.InvariantCulture));
-            AppendRow(csv, "profile", "softCurrency", Profile.softCurrency.ToString(CultureInfo.InvariantCulture));
             AppendRow(csv, "profile", "selectedCharacter", Profile.selectedCharacter.ToString());
             AppendRow(csv, "profile", "masterVolume", Profile.masterVolume.ToString("R", CultureInfo.InvariantCulture));
             AppendRow(csv, "profile", "musicVolume", Profile.musicVolume.ToString("R", CultureInfo.InvariantCulture));
             AppendRow(csv, "profile", "effectsVolume", Profile.effectsVolume.ToString("R", CultureInfo.InvariantCulture));
             AppendRow(csv, "profile", "languageIndex", Profile.languageIndex.ToString(CultureInfo.InvariantCulture));
-            foreach (var id in Profile.ownedCosmeticIds) AppendRow(csv, "owned", id);
-            foreach (var id in Profile.claimedMatchIds) AppendRow(csv, "claimed", id);
             foreach (var loadout in Profile.characterLoadouts)
                 if (loadout != null)
                     AppendRow(csv, "loadout", loadout.character.ToString(), loadout.equippedSkinId, loadout.equippedVoiceId, loadout.equippedVictoryPoseId);

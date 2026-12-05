@@ -1,58 +1,54 @@
 using System;
+using Unity.Netcode;
 using UnityEngine;
-using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 namespace MushroomSurvival
 {
+    // Screen-space name tag that follows one lobby slot's character.
+    [Serializable]
+    public sealed class LobbySlotTag
+    {
+        public RectTransform root;
+        public Text characterName;
+        public GameObject hostMark;
+        public GameObject localMark;
+        [Tooltip("The slot's place on the floor and the question mark shown over it while nobody stands there.")]
+        public Transform spot;
+        public RectTransform emptyMark;
+        public float emptyMarkHeight = 0.65f;
+    }
+
     /// <summary>
-    /// Displays replicated players directly in the scene-authored Lobby Slot objects.
+    /// Displays replicated players directly in the scene-authored Lobby Slot objects, and marks on every peer which
+    /// character is the room host's and which is the local player's.
     /// </summary>
     public sealed class LobbyPreviewView : MonoBehaviour
     {
+        private static readonly string[] CharacterNames = { "고양이", "오리", "강아지", "토끼" };
+
         [SerializeField] private GameObject[] lobbySlots;
-        [SerializeField] private GameObject lobbyPresentation;
         [Tooltip("Index this array by RunnerCharacter. Missing models use the slot placeholder.")]
         [SerializeField] private GameObject[] characterModelPrefabs = Array.Empty<GameObject>();
         [SerializeField] private Vector3 modelLocalPosition = new Vector3(0f, -0.55f, 0f);
         [SerializeField] private Vector3 modelLocalScale = Vector3.one;
+        [Tooltip("World height every character and placeholder stands on.")]
+        [SerializeField] private float floorHeight;
+        [Header("Marks above the characters")]
+        [SerializeField] private Camera viewCamera;
+        [SerializeField] private LobbySlotTag[] tags = Array.Empty<LobbySlotTag>();
 
         private GameObject[,] slotModels;
+        private GameObject[] shownObjects;
+        private SessionData shownState;
 
-        public void ConfigurePresentation(GameObject presentation) => lobbyPresentation = presentation;
+        // Set by the menu: dresses one slot's renderers; the flag says whether the slot is the local player's.
+        public Action<Renderer[], bool> Dress { get; set; }
 
-        private void OnEnable()
+        public void Redress()
         {
-            SceneManager.sceneLoaded += OnSceneLoaded;
-            SceneManager.sceneUnloaded += OnSceneUnloaded;
-        }
-
-        private void OnDisable()
-        {
-            SceneManager.sceneLoaded -= OnSceneLoaded;
-            SceneManager.sceneUnloaded -= OnSceneUnloaded;
-        }
-
-        private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
-        {
-            if (IsMatchScene(scene) && lobbyPresentation != null)
-                lobbyPresentation.SetActive(false);
-        }
-
-        private void OnSceneUnloaded(Scene scene)
-        {
-            // InGame -> Result unloads InGame while Result is loaded: keep the lobby camera off until both are gone.
-            if (IsMatchScene(scene) && lobbyPresentation != null && !IsLoaded(InGameSceneLoader.SceneName, scene) &&
-                !IsLoaded(ResultSceneLoader.SceneName, scene))
-                lobbyPresentation.SetActive(true);
-        }
-
-        private static bool IsMatchScene(Scene scene) =>
-            scene.name == InGameSceneLoader.SceneName || scene.name == ResultSceneLoader.SceneName;
-
-        private static bool IsLoaded(string name, Scene ignored)
-        {
-            var scene = SceneManager.GetSceneByName(name);
-            return scene.IsValid() && scene.isLoaded && scene != ignored;
+            if (shownState != null)
+                Show(shownState);
         }
 
         public void Configure(GameObject[] slotObjects)
@@ -61,9 +57,17 @@ namespace MushroomSurvival
             Show(null);
         }
 
+        public void ConfigureTags(Camera camera, LobbySlotTag[] slotTags)
+        {
+            viewCamera = camera;
+            tags = slotTags;
+        }
+
         public void Show(SessionData state)
         {
+            shownState = state;
             EnsureSlotModelStorage();
+            ShowEmptyMarks(state);
             if (lobbySlots == null)
                 return;
 
@@ -77,6 +81,7 @@ namespace MushroomSurvival
 
                 bool occupied = showLobbySlots && index < slots.Count && slots[index].Occupied;
                 slotObject.SetActive(occupied);
+                StandPlaceholderOnFloor(slotObject);
 
                 int characterId = occupied ? slots[index].CharacterId : -1;
                 GameObject selectedModel = null;
@@ -93,7 +98,101 @@ namespace MushroomSurvival
                 var placeholderRenderer = slotObject.GetComponent<Renderer>();
                 if (placeholderRenderer != null)
                     placeholderRenderer.enabled = selectedModel == null;
+
+                shownObjects[index] = !occupied ? null : selectedModel != null ? selectedModel : slotObject;
+                if (occupied)
+                    Dress?.Invoke(selectedModel != null
+                        ? selectedModel.GetComponentsInChildren<Renderer>(true)
+                        : placeholderRenderer != null ? new[] { placeholderRenderer } : Array.Empty<Renderer>(),
+                        IsLocal(slots[index]));
+                ShowTag(index, occupied, occupied ? slots[index] : default);
             }
+        }
+
+        private void ShowEmptyMarks(SessionData state)
+        {
+            var slots = state?.Status == SessionStatus.Lobby ? state.Slots : null;
+            for (int index = 0; index < tags.Length; index++)
+            {
+                if (tags[index]?.emptyMark == null)
+                    continue;
+                tags[index].emptyMark.gameObject.SetActive(
+                    slots == null || index >= slots.Count || !slots[index].Occupied);
+                PlaceEmptyMark(index);
+            }
+        }
+
+        private void PlaceEmptyMark(int index)
+        {
+            var tag = tags[index];
+            if (viewCamera == null || tag?.spot == null || tag.emptyMark == null)
+                return;
+            var screen = viewCamera.WorldToScreenPoint(tag.spot.position + Vector3.up * tag.emptyMarkHeight);
+            tag.emptyMark.position = new Vector3(screen.x, screen.y, 0f);
+        }
+
+        private void ShowTag(int index, bool occupied, LobbySlotData slot)
+        {
+            if (index >= tags.Length || tags[index]?.root == null)
+                return;
+            var tag = tags[index];
+            tag.root.gameObject.SetActive(occupied);
+            if (!occupied)
+                return;
+
+            bool local = IsLocal(slot);
+            if (tag.characterName != null)
+                tag.characterName.text = slot.CharacterId >= 0 && slot.CharacterId < CharacterNames.Length
+                    ? CharacterNames[slot.CharacterId] : string.Empty;
+            if (tag.hostMark != null)
+                tag.hostMark.SetActive(slot.ClientId == NetworkManager.ServerClientId);
+            if (tag.localMark != null)
+                tag.localMark.SetActive(local);
+            PlaceTag(index);
+        }
+
+        private void LateUpdate()
+        {
+            for (int index = 0; index < tags.Length; index++)
+            {
+                PlaceTag(index);
+                PlaceEmptyMark(index);
+            }
+        }
+
+        private static bool IsLocal(LobbySlotData slot)
+        {
+            var network = NetworkManager.Singleton;
+            return network != null && slot.ClientId == network.LocalClientId;
+        }
+
+        // The menu canvas is a screen space overlay, so a screen point is also the tag's world position.
+        private void PlaceTag(int index)
+        {
+            if (viewCamera == null || shownObjects == null || index >= shownObjects.Length || index >= tags.Length ||
+                shownObjects[index] == null || tags[index]?.root == null)
+                return;
+            var renderer = shownObjects[index].GetComponentInChildren<Renderer>();
+            if (renderer == null)
+                return;
+            var bounds = renderer.bounds;
+            var screen = viewCamera.WorldToScreenPoint(new Vector3(bounds.center.x, bounds.max.y, bounds.center.z));
+            // The camera looks down, so the far top edge of a wide model reaches higher on screen than its centre.
+            var farTop = viewCamera.WorldToScreenPoint(new Vector3(bounds.center.x, bounds.max.y, bounds.max.z));
+            tags[index].root.position = new Vector3(screen.x, Mathf.Max(screen.y, farTop.y), 0f);
+        }
+
+        // The slot's own mesh only: models hanging under the slot are aligned by themselves.
+        private void StandPlaceholderOnFloor(GameObject slotObject)
+        {
+            var filter = slotObject.GetComponent<MeshFilter>();
+            if (filter == null || filter.sharedMesh == null)
+                return;
+            var slot = slotObject.transform;
+            var bottom = slot.TransformPoint(filter.sharedMesh.bounds.min).y;
+            var position = slot.position;
+            position.y += floorHeight - bottom;
+            slot.position = position;
         }
 
         private bool IsModelConfigured(int characterId) =>
@@ -114,6 +213,8 @@ namespace MushroomSurvival
             model.transform.localScale = modelLocalScale;
             SetLayerRecursively(model.transform, slotAnchor.gameObject.layer);
             FaceMainCamera(model.transform);
+            // Pivots differ between models; their feet must not.
+            ModelFootAlignment.StandOn(model.transform, floorHeight);
             model.SetActive(false);
             slotModels[slotIndex, characterId] = model;
             return model;
@@ -130,6 +231,7 @@ namespace MushroomSurvival
                 return;
 
             slotModels = new GameObject[lobbySlots.Length, characterCount];
+            shownObjects = new GameObject[lobbySlots.Length];
         }
 
         private static void SetLayerRecursively(Transform root, int layer)

@@ -26,6 +26,7 @@ namespace MushroomSurvival
 
         public override void OnNetworkSpawn()
         {
+            ReadabilityOutline.Apply(transform);
             if (!IsServer)
                 return;
 

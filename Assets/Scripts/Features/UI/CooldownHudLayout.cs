@@ -11,7 +11,7 @@ namespace MushroomSurvival
         private Sprite ring;
 
         public static GameObject Create(Transform parent, Action onSkillPressed, Action onItemPressed,
-            out CooldownSlot skill, out CooldownSlot item, out ItemSlotView itemView)
+            out CooldownSlot skill, out CooldownSlot item, out SkillIconView skillIcon, out ItemSlotView itemView)
         {
             var root = new GameObject("In Game Cooldowns", typeof(RectTransform), typeof(Canvas),
                 typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -30,7 +30,9 @@ namespace MushroomSurvival
                 float distance = new Vector2(x, y).magnitude;
                 return Coverage(Mathf.Min(distance - 0.41f, 0.49f - distance));
             });
-            skill = layout.CreateSlot("Skill Slot", 76f, 105f, onSkillPressed);
+            // Far enough left that the ring around the skill art clears the item slot.
+            skill = layout.CreateSlot("Skill Slot", 76f, 116f, onSkillPressed);
+            skillIcon = AddSkillIcon((RectTransform)skill.transform);
             item = layout.CreateSlot("Item Slot", 60f, 39f, onItemPressed);
             var itemRect = (RectTransform)item.transform;
             var stroke = AddImage(itemRect, "Item Held or in Use", layout.ring, new Color32(208, 26, 50, 255), 1f);
@@ -65,6 +67,17 @@ namespace MushroomSurvival
             slot.AddComponent<CooldownTimer>().Configure(fill);
             var view = slot.AddComponent<CooldownSlot>();
             view.Configure(icon);
+            return view;
+        }
+
+        private static SkillIconView AddSkillIcon(RectTransform slot)
+        {
+            var icon = slot.Find("Icon").GetComponent<Image>();
+            var overlay = AddImage(slot, "Icon Fill", null, Color.white, 1f);
+            overlay.preserveAspect = true;
+            var view = slot.gameObject.AddComponent<SkillIconView>();
+            view.Configure(slot.Find("Disc").GetComponent<Image>(), slot.Find("Ring Track").GetComponent<Image>(),
+                slot.Find("Cooldown Fill").GetComponent<Image>(), icon, overlay, slot.GetComponent<CooldownTimer>());
             return view;
         }
 
