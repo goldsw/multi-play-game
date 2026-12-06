@@ -8,6 +8,7 @@ namespace MushroomSurvival
     {
         public static void StandOn(Transform model, float floorHeight)
         {
+            EvaluatePose(model);
             if (!TryGetLowestPoint(model, out var lowest))
                 return;
             var position = model.position;
@@ -15,9 +16,19 @@ namespace MushroomSurvival
             model.position = position;
         }
 
+        // Rigged models rest in a different pose than the first frame of their Idle: the skinned bounds follow the bones,
+        // so measure after the Animator has put the model in its starting pose.
+        public static void EvaluatePose(Transform model)
+        {
+            var animator = model.GetComponentInChildren<Animator>(true);
+            if (animator != null && animator.isActiveAndEnabled && animator.runtimeAnimatorController != null)
+                animator.Update(0f);
+        }
+
         // Scales the model uniformly so that its meshes are the given height tall.
         public static void FitHeight(Transform model, float height)
         {
+            EvaluatePose(model);
             if (TryGetVerticalRange(model, out float lowest, out float highest) && highest > lowest)
                 model.localScale *= height / (highest - lowest);
         }

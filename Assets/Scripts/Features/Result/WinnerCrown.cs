@@ -14,7 +14,6 @@ namespace MushroomSurvival
         public const string AnchorName = "CrownAnchor";
         private const string SettingsResource = "CrownSettings";
         private const string OutlineName = "Readability Outline";
-        private const float MaxHeadDistance = 2f;
 
         private CrownSettings settings;
         private Transform character;
@@ -22,7 +21,6 @@ namespace MushroomSurvival
         // The part of the character that turns: the walking model of an in-game player, else the character itself.
         private Transform facingSource;
         private Vector3 pointOnCarrier;
-        private Vector3 pointOnCharacter;
 
         // Null when the crown art is missing; the presentation then goes on without it.
         public static WinnerCrown PlaceOn(Transform character)
@@ -76,7 +74,6 @@ namespace MushroomSurvival
                 var head = animator != null && animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.Head) : null;
                 carrier = head != null ? head : target;
                 pointOnCarrier = carrier.InverseTransformPoint(top);
-                pointOnCharacter = character.InverseTransformPoint(top);
             }
             transform.localScale = Vector3.one * scale;
             LateUpdate();
@@ -92,11 +89,7 @@ namespace MushroomSurvival
             }
 
             var facing = Quaternion.Euler(0f, facingSource.eulerAngles.y, 0f);
-            var point = carrier.TransformPoint(pointOnCarrier);
-            // A head bone that the avatar maps wrongly can fly far from the body; the crown then stays on the character.
-            if (carrier != character && (point - character.position).sqrMagnitude > MaxHeadDistance * MaxHeadDistance)
-                point = character.TransformPoint(pointOnCharacter);
-            transform.SetPositionAndRotation(point + facing * settings.Offset,
+            transform.SetPositionAndRotation(carrier.TransformPoint(pointOnCarrier) + facing * settings.Offset,
                 facing * Quaternion.Euler(settings.Rotation));
         }
 
