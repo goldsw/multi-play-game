@@ -39,11 +39,12 @@ namespace MushroomSurvival
         [SerializeField] private LobbySlotTag[] tags = Array.Empty<LobbySlotTag>();
 
         private GameObject[,] slotModels;
+        private GameObject[,] slotModelPrefabs;
         private GameObject[] shownObjects;
         private SessionData shownState;
 
-        // Set by the menu: dresses one slot's renderers; the flag says whether the slot is the local player's.
-        public Action<Renderer[], bool> Dress { get; set; }
+        // Set by the menu to select the local player's equipped skin model prefab.
+        public Func<GameObject> LocalSkinModelPrefab { get; set; }
 
         public void Redress()
         {
@@ -84,9 +85,15 @@ namespace MushroomSurvival
                 StandPlaceholderOnFloor(slotObject);
 
                 int characterId = occupied ? slots[index].CharacterId : -1;
+                bool local = occupied && IsLocal(slots[index]);
                 GameObject selectedModel = null;
-                if (occupied && IsModelConfigured(characterId))
-                    selectedModel = GetOrCreateModel(index, characterId, slotObject.transform);
+                if (occupied && characterId >= 0 && characterId < slotModels.GetLength(1))
+                {
+                    var skinPrefab = local ? LocalSkinModelPrefab?.Invoke() : null;
+                    var modelPrefab = skinPrefab != null ? skinPrefab : CharacterModelPrefab(characterId);
+                    if (modelPrefab != null)
+                        selectedModel = GetOrCreateModel(index, characterId, modelPrefab, slotObject.transform);
+                }
 
                 for (int characterIndex = 0; characterIndex < slotModels.GetLength(1); characterIndex++)
                 {
@@ -100,11 +107,6 @@ namespace MushroomSurvival
                     placeholderRenderer.enabled = selectedModel == null;
 
                 shownObjects[index] = !occupied ? null : selectedModel != null ? selectedModel : slotObject;
-                if (occupied)
-                    Dress?.Invoke(selectedModel != null
-                        ? selectedModel.GetComponentsInChildren<Renderer>(true)
-                        : placeholderRenderer != null ? new[] { placeholderRenderer } : Array.Empty<Renderer>(),
-                        IsLocal(slots[index]));
                 ShowTag(index, occupied, occupied ? slots[index] : default);
             }
         }
@@ -195,17 +197,23 @@ namespace MushroomSurvival
             slot.position = position;
         }
 
-        private bool IsModelConfigured(int characterId) =>
-            characterModelPrefabs != null && characterId >= 0 && characterId < characterModelPrefabs.Length &&
-            characterModelPrefabs[characterId] != null;
+        private GameObject CharacterModelPrefab(int characterId) =>
+            characterModelPrefabs != null && characterId >= 0 && characterId < characterModelPrefabs.Length
+                ? characterModelPrefabs[characterId]
+                : null;
 
-        private GameObject GetOrCreateModel(int slotIndex, int characterId, Transform slotAnchor)
+        private GameObject GetOrCreateModel(int slotIndex, int characterId, GameObject prefab, Transform slotAnchor)
         {
             var model = slotModels[slotIndex, characterId];
-            if (model != null)
+            if (model != null && slotModelPrefabs[slotIndex, characterId] == prefab)
                 return model;
 
-            var prefab = characterModelPrefabs[characterId];
+            if (model != null)
+            {
+                model.SetActive(false);
+                Destroy(model);
+            }
+
             model = Instantiate(prefab, slotAnchor, false);
             model.name = prefab.name + "_LobbySlot_" + slotIndex;
             model.transform.localPosition = modelLocalPosition;
@@ -217,6 +225,7 @@ namespace MushroomSurvival
             ModelFootAlignment.StandOn(model.transform, floorHeight);
             model.SetActive(false);
             slotModels[slotIndex, characterId] = model;
+            slotModelPrefabs[slotIndex, characterId] = prefab;
             return model;
         }
 
@@ -225,12 +234,13 @@ namespace MushroomSurvival
             if (lobbySlots == null)
                 return;
 
-            int characterCount = characterModelPrefabs != null ? characterModelPrefabs.Length : 0;
+            int characterCount = Math.Max(CharacterNames.Length, characterModelPrefabs != null ? characterModelPrefabs.Length : 0);
             if (slotModels != null && slotModels.GetLength(0) == lobbySlots.Length &&
                 slotModels.GetLength(1) == characterCount)
                 return;
 
             slotModels = new GameObject[lobbySlots.Length, characterCount];
+            slotModelPrefabs = new GameObject[lobbySlots.Length, characterCount];
             shownObjects = new GameObject[lobbySlots.Length];
         }
 

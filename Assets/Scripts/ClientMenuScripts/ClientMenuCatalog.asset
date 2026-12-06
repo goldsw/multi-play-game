@@ -46,8 +46,8 @@ MonoBehaviour:
     previewAudio: {fileID: 0}
     characterAudio: {fileID: 0}
     victoryPoseIndex: -1
-    materialOverrides: []
-    tint: {r: 0, g: 0, b: 0, a: 0}
+    modelPrefab: {fileID: 0}
+    characterModels: []
     badges:
     - character: 0
       active: {fileID: 21300000, guid: e9a33e939fae61a42a7c4c29c092a4f2, type: 3}
@@ -72,8 +72,8 @@ MonoBehaviour:
     previewAudio: {fileID: 0}
     characterAudio: {fileID: 0}
     victoryPoseIndex: -1
-    materialOverrides: []
-    tint: {r: 0, g: 0, b: 0, a: 0}
+    modelPrefab: {fileID: 0}
+    characterModels: []
     badges: []
   - id: skin_forest
     kind: 0
@@ -86,8 +86,8 @@ MonoBehaviour:
     previewAudio: {fileID: 0}
     characterAudio: {fileID: 0}
     victoryPoseIndex: -1
-    materialOverrides: []
-    tint: {r: 0.32, g: 0.72, b: 0.36, a: 1}
+    modelPrefab: {fileID: 0}
+    characterModels: []
     badges:
     - character: 0
       active: {fileID: 21300000, guid: 04fa2efa99a16004c94747991a50de1c, type: 3}
