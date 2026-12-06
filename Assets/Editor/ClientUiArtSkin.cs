@@ -133,9 +133,11 @@ namespace MushroomSurvival.ClientUI.Editor
         {
             var panel = Under(page, "ShopPanel");
             Panel(panel, "Shop/shop_window", 0f);
-            var title = Under(panel, "Label_Shop_4").GetComponent<Text>();
-            title.color = Brown;
-            title.fontStyle = FontStyle.Bold;
+            // The SHOP title art sits at the top centre like the SETTING title; PreserveAspect keeps its proportions.
+            var title = Under(panel, "Title_Shop").GetComponent<Image>();
+            Plain(title, "Title/title_03");
+            title.preserveAspect = true;
+            title.raycastTarget = false;
             Under(panel, "Text_ShopCurrency").GetComponent<Text>().color = Brown;
             CloseButton(Under(panel, "Button_×"), 72f);
 
