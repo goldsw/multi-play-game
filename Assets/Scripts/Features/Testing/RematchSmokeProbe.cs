@@ -147,6 +147,14 @@ namespace MushroomSurvival
                 }
                 Debug.Log($"MUSHROOM_REMATCH_STEP peer={network.LocalClientId} back in room {room} after match {match}; " +
                           $"slots={slots}");
+                var loading = LoadingScreenSmokeProbe.CheckAsync($"lobby after match {match}", (int)network.LocalClientId, 3 * match);
+                while (!loading.IsCompleted)
+                    yield return null;
+                if (loading.Result != null)
+                {
+                    Fail(loading.Result);
+                    yield break;
+                }
                 yield return Capture($"lobby{match}");
                 if (network.IsServer && match < Matches)
                 {
