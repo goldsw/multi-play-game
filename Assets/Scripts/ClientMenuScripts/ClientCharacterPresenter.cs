@@ -60,9 +60,7 @@ namespace MushroomSurvival.ClientUI
                 return false;
             }
 
-            var skinModel = skin != null && skin.kind == ClientCosmeticKind.Skin
-                ? skin.ModelPrefabFor(character)
-                : null;
+            var skinModel = skin?.SkinModelFor(character);
             var modelPrefab = skinModel != null ? skinModel : binding.sceneRoot;
             shown = Instantiate(modelPrefab, transform);
             shown.name = modelPrefab.name + "_Preview";

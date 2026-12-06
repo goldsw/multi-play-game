@@ -1,4 +1,5 @@
 using System;
+using Unity.Collections;
 using Unity.Netcode;
 
 namespace MushroomSurvival
@@ -40,6 +41,24 @@ namespace MushroomSurvival
                 }
                 return LobbySettings.DefaultCharacterId;
             }
+        }
+
+        // The slot a connected player occupies, with the character and skin every peer agrees on.
+        public bool TryGetSlot(ulong clientId, out LobbySlotData slot)
+        {
+            if (IsSpawned)
+            {
+                foreach (var entry in slots)
+                {
+                    if (entry.Occupied && entry.ClientId == clientId)
+                    {
+                        slot = entry;
+                        return true;
+                    }
+                }
+            }
+            slot = default;
+            return false;
         }
 
         // Any peer: whether another player in the room already uses this character (the host rejects it then).
@@ -112,14 +131,15 @@ namespace MushroomSurvival
             winner.Value = announcement;
         }
 
-        public void SelectCharacter(int characterId)
+        // Any peer: picks a character and the skin worn on it. An empty skin ID means the character's default skin.
+        public void SelectCharacter(int characterId, string skinId = "")
         {
             if (IsSpawned && IsClient && Status == SessionStatus.Lobby)
-                SelectCharacterRpc(characterId);
+                SelectCharacterRpc(characterId, LobbySlotData.ToSkinId(skinId));
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
-        private void SelectCharacterRpc(int characterId, RpcParams rpc = default)
+        private void SelectCharacterRpc(int characterId, FixedString64Bytes skinId, RpcParams rpc = default)
         {
             if (Status != SessionStatus.Lobby || !Enum.IsDefined(typeof(RunnerCharacter), characterId))
                 return;
@@ -129,7 +149,7 @@ namespace MushroomSurvival
             // First come, first served: a character another slot already uses is refused.
             if (index >= 0 && slots[index].Occupied && slots[index].ClientId == sender &&
                 !slotManager.IsCharacterTaken(characterId, sender))
-                PublishSlot(index, slotManager.InitSlot(index, sender, characterId));
+                PublishSlot(index, slotManager.InitSlot(index, sender, characterId, skinId));
         }
 
         private void OnSlotChanged(NetworkListEvent<LobbySlotData> change) => Changed?.Invoke();

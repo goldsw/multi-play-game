@@ -134,6 +134,26 @@ namespace MushroomSurvival
                 yield break;
             }
 
+            foreach (var placement in controller.Director.Placements)
+            {
+                var entry = placement.Entry;
+                var animator = placement.Model.GetComponentInChildren<Animator>(true);
+                string skin = entry.SkinId.ToString();
+                string expectedController = ((RunnerCharacter)entry.CharacterId).ToString() +
+                    (skin == "skin_forest" ? "_Skin" : string.Empty);
+                string error =
+                    placement.Model.GetComponentInChildren<SkinnedMeshRenderer>(true) == null ? "the podium shows the placeholder" :
+                    animator == null || animator.runtimeAnimatorController == null ||
+                        animator.runtimeAnimatorController.name != expectedController ? $"controller is {animator?.runtimeAnimatorController?.name}, expected {expectedController}" :
+                    entry.Rank == 1 && placement.Model.GetComponent<ResultMotionPlayer>() == null ? "the winner does not play the victory motion" :
+                    Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-model-sync") >= 0 &&
+                        skin != ModelSyncSmokeProbe.ExpectedSkin(entry.ClientId) ? $"entry skin '{skin}' is not the one the player wore" : null;
+                if (error != null)
+                {
+                    Fail($"Podium rank {entry.Rank} (client {entry.ClientId}): {error}.");
+                    yield break;
+                }
+            }
             var payout = controller.Payout;
             var mine = store.Entries.First(entry => entry.ClientId == network.LocalClientId);
             int coins = ExpectedCoins[mine.Rank - 1];
@@ -151,6 +171,7 @@ namespace MushroomSurvival
             Debug.Log($"MUSHROOM_RESULT_PRESENTATION_PASSED peer={network.LocalClientId}; startForwardY={startDown:F2}; " +
                       $"duration={intro.Duration:F2}s; revealed={revealedAfter:F2}s; labels={shown.Length}; " +
                       "texts=" + string.Join(" | ", shown.Select(callout => $"{callout.Title} {callout.Reward}")) +
+                      $"; podium=" + string.Join(",", controller.Director.Placements.Select(placement => $"{placement.Entry.Rank}:{placement.Entry.CharacterId}/{placement.Entry.SkinId}")) +
                       $"; rank={mine.Rank}; wallet={payout.BalanceBeforePay}->{balance}; payCount={payout.PayCount}");
             completion.TrySetResult(true);
         }

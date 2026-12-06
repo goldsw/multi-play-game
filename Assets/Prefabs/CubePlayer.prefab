@@ -42,6 +42,7 @@ GameObject:
   - component: {fileID: 3850220199892277254}
   - component: {fileID: 153880652510029068}
   - component: {fileID: 1058339233775560628}
+  - component: {fileID: 8336294912037570565}
   m_Layer: 0
   m_Name: CubePlayer
   m_TagString: Untagged
@@ -466,6 +467,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.CharacterAnimator
   animator: {fileID: 0}
+  controller: {fileID: 0}
 --- !u!114 &2056415714897541504
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -479,6 +481,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.CharacterVisibility
   definition: {fileID: 0}
+  eliminatedOpacity: 0.35
+  eliminatedTint: {r: 0.75, g: 0.75, b: 0.78, a: 1}
 --- !u!114 &4789426785264130979
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -518,6 +522,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f245883676974fc19b88f78b4fc9c4c7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.MushroomMatchResultBroadcaster
+  ShowTopMostFoldoutHeaderGroup: 1
 --- !u!114 &7493201647834500013
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -530,6 +535,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 04f6c4c986b54b16a21b5f982ed847a5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.MushroomTaggerVisual
+  ShowTopMostFoldoutHeaderGroup: 1
   mushroomPrefab: {fileID: 0}
   markerSize: 1.2
   headGap: 0.3
@@ -629,3 +635,21 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.GroundMovement
   settings: {fileID: 11400000, guid: 84667a9d16d752c4ab62b313788d5074, type: 2}
+--- !u!114 &8336294912037570565
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7642104388839635564}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c9a485f51692c044593e00ae2ad6036f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.CharacterModelView
+  ShowTopMostFoldoutHeaderGroup: 1
+  catalog: {fileID: 11400000, guid: 32bea17fb98dddd42a16eb952d0644fe, type: 2}
+  placeholder: {fileID: 3514580170360251174}
+  heightFill: 1
+  turnDegreesPerSecond: 720
+  turnMinimumSpeed: 0.3

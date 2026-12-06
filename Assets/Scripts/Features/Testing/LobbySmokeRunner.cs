@@ -20,6 +20,7 @@ namespace MushroomSurvival
         private float deadline;
         private float quitAt;
         private SessionRulesSmokeProbe rules;
+        private ModelSyncSmokeProbe models;
 
         public static bool TryGetRole(out bool isHost, out bool useRelay, out string joinCode)
         {
@@ -55,6 +56,11 @@ namespace MushroomSurvival
             {
                 rules = gameObject.AddComponent<SessionRulesSmokeProbe>();
                 rules.Initialize(session, network);
+            }
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-model-sync") >= 0)
+            {
+                models = gameObject.AddComponent<ModelSyncSmokeProbe>();
+                models.Initialize(session, network);
             }
             if (!host && LateJoinSmokeProbe.IsRequested)
             {
@@ -124,7 +130,8 @@ namespace MushroomSurvival
             if (session == null)
                 return;
             if (!succeeded && host && !ClientUiSmokeProbe.IsRequested && session.State.Status == SessionStatus.Lobby &&
-                session.State.PlayerCount == expectedPlayers && (rules == null || rules.LobbyVerified))
+                session.State.PlayerCount == expectedPlayers && (rules == null || rules.LobbyVerified) &&
+                (models == null || models.LobbyVerified))
                 session.StartMatch();
 
             if (!succeeded && session.State.Status == SessionStatus.Playing &&
@@ -149,7 +156,7 @@ namespace MushroomSurvival
                     if (fuse != null)
                         fuse.enabled = false;
                 }
-                // The movement, contact, fuse and skill icon probes relocate players at once and the return run empties the
+                // The movement, model sync, contact, fuse and skill icon probes relocate or move players at once and the return run empties the
                 // match, so those skip the start position check.
                 if (expectedPlayers == LobbySettings.PlayerCount &&
                     Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-move") < 0 &&
@@ -157,6 +164,7 @@ namespace MushroomSurvival
                     Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-bridge") < 0 &&
                     Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-fuse-match") < 0 &&
                     Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-ingame-return") < 0 &&
+                    Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-model-sync") < 0 &&
                     Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-skill-icons") < 0)
                     gameObject.AddComponent<SpawnPositionSmokeProbe>().Initialize(network);
                 if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-move") >= 0)
@@ -174,6 +182,13 @@ namespace MushroomSurvival
                     verifyingReturn = true;
                     quitAt = Time.realtimeSinceStartup + 45f;
                     _ = VerifyResultAsync(presentation.Completion);
+                }
+                // With --smoke-end-match the probe only dresses the lobby; the result scene checks the podium.
+                if (models != null && Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-end-match") < 0)
+                {
+                    models.BeginMatch();
+                    verifyingReturn = true; // the probe quits with 0 itself; reaching quitAt means it never finished
+                    quitAt = Time.realtimeSinceStartup + 60f;
                 }
                 if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-reel-shot") >= 0)
                 {

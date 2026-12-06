@@ -3157,12 +3157,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.ResultSceneDirector
   podium: {fileID: 1779021883}
   catalog: {fileID: 11400000, guid: 0570d65ebfff9304097095ddeb26441d, type: 2}
-  characters:
-  - {fileID: 11400000, guid: c00a4b56116e67248aa2d787b751d2f4, type: 2}
-  - {fileID: 11400000, guid: e2aa3b3909b27194287dafa6565639f1, type: 2}
-  - {fileID: 11400000, guid: 078d5cc2b06f6354fbb45c319cef5799, type: 2}
-  - {fileID: 11400000, guid: d572a0f05f00a79498ac6d978967d92b, type: 2}
+  menuCatalog: {fileID: 11400000, guid: 32bea17fb98dddd42a16eb952d0644fe, type: 2}
   placeholderModel: {fileID: 5156438224121435552, guid: f916c0b3b6145504ab0ab61091869887, type: 3}
+  modelHeight: 1
 --- !u!114 &1829843269
 MonoBehaviour:
   m_ObjectHideFlags: 0

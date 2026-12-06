@@ -236,6 +236,7 @@ namespace MushroomSurvival.Editor
             ItemSceneSetup.ConfigurePlayer(player, input);
             SoftSeparationSetup.ConfigurePlayer(player);
             GroundMovementSetup.ConfigurePlayer(player);
+            CharacterModelSetup.ConfigurePlayer(player);
             if (!player.TryGetComponent<Test_eliminated>(out var testEliminated))
                 testEliminated = player.AddComponent<Test_eliminated>();
             testEliminated.Configure(input);

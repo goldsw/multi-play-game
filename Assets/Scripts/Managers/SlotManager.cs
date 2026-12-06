@@ -1,4 +1,5 @@
 using System;
+using Unity.Collections;
 
 namespace MushroomSurvival
 {
@@ -23,11 +24,11 @@ namespace MushroomSurvival
             return true;
         }
 
-        public LobbySlotData InitSlot(int index, ulong clientId, int characterId)
+        public LobbySlotData InitSlot(int index, ulong clientId, int characterId, FixedString64Bytes skinId = default)
         {
             if (reservations[index] != clientId)
                 throw new InvalidOperationException("This slot belongs to another connection.");
-            slots[index] = new LobbySlotData(clientId, characterId);
+            slots[index] = new LobbySlotData(clientId, characterId, skinId);
             return slots[index];
         }
 

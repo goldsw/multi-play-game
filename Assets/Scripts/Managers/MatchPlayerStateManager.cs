@@ -40,7 +40,8 @@ namespace MushroomSurvival
                 participants.Add(client.PlayerObject);
                 int slot = Array.FindIndex(lobbySlots, entry => entry.Occupied && entry.ClientId == clientId);
                 int characterId = slot >= 0 ? lobbySlots[slot].CharacterId : LobbySettings.DefaultCharacterId;
-                roster.Add(new MatchResultEntry(clientId, characterId, 0));
+                var skinId = slot >= 0 ? lobbySlots[slot].SkinId : default;
+                roster.Add(new MatchResultEntry(clientId, characterId, 0, skinId));
             }
             if (participants.Count > 1)
                 AssignCarrier(participants);
@@ -174,7 +175,7 @@ namespace MushroomSurvival
         {
             var results = new List<MatchResultEntry>();
             foreach (var entry in roster)
-                results.Add(new MatchResultEntry(entry.ClientId, entry.CharacterId, entry.Rank > 0 ? entry.Rank : 1));
+                results.Add(new MatchResultEntry(entry.ClientId, entry.CharacterId, entry.Rank > 0 ? entry.Rank : 1, entry.SkinId));
             results.Sort((left, right) => left.Rank.CompareTo(right.Rank));
 
             matchEnded = true;
@@ -186,7 +187,7 @@ namespace MushroomSurvival
         {
             int index = roster.FindIndex(entry => entry.ClientId == clientId);
             if (index >= 0)
-                roster[index] = new MatchResultEntry(clientId, roster[index].CharacterId, rank);
+                roster[index] = new MatchResultEntry(clientId, roster[index].CharacterId, rank, roster[index].SkinId);
         }
 
         private List<NetworkObject> AlivePlayers() => participants.FindAll(IsAlive);
