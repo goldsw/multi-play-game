@@ -12,7 +12,10 @@ namespace MushroomSurvival.Editor
     //
     // The map has a river painted into its ground mesh: 0.7 m below the land, with two bridges 0.3 m above it. Nothing
     // in the prefab keeps a player out of the river bed, whose banks they could not climb again, so the match scene
-    // gets invisible blockers over the river and small ramps up to the bridges. The prefab itself stays untouched.
+    // gets invisible blockers over the river and small ramps up to the bridges. They, the boundary walls, the rim of trees and
+    // stones and the outer grass live in one prefab, MapSurroundings, that both scenes instantiate; the team's prefab
+    // stays untouched. The surroundings prefab is generated once and then belongs to whoever edits it: setting up the
+    // scenes again only links it, and rebuilding it from code is an explicit menu command.
     internal static class MapSceneSetup
     {
         public const string PrefabPath = "Assets/Prefabs/MAP/MAP.prefab";
@@ -21,6 +24,9 @@ namespace MushroomSurvival.Editor
         public const string BoundaryRootName = "MapBoundary";
         public const string RimRootName = "MapRim";
         public const string OuterGroundName = "MapOuterGround";
+        public const string SurroundingsPath = "Assets/Prefabs/MAP/MapSurroundings.prefab";
+        public const string SurroundingsName = "MapSurroundings";
+        public const string CustomName = "Custom"; // empty group for hand-placed additions in prefab mode
         private const string GroundName = "Ground";
         private const string BorderName = "Boarder"; // sic: the prefab's spelling
         private const float Cell = 1f;
@@ -42,8 +48,26 @@ namespace MushroomSurvival.Editor
             return collider;
         }
 
-        // Places (or re-places) the map: its land at ground.y, its ground centred on ground.x / ground.z.
+        // Places (or re-places) the map: its land at ground.y, its ground centred on ground.x / ground.z, together with
+        // its surroundings prefab (created first if it does not exist yet).
         public static GameObject Place(Scene scene, Vector3 ground, bool matchRules = true)
+        {
+            var map = PlaceMap(scene, ground);
+            // Surroundings the scenes used to hold as loose objects.
+            foreach (var name in new[] { BlockerRootName, BoundaryRootName, RimRootName, OuterGroundName })
+            {
+                var old = scene.GetRootGameObjects().FirstOrDefault(root => root.name == name);
+                if (old != null)
+                    Object.DestroyImmediate(old);
+            }
+            if (matchRules)
+                MarkSurfaces(map);
+            LinkSurroundings(scene, ground);
+            EditorUtility.SetDirty(map);
+            return map;
+        }
+
+        private static GameObject PlaceMap(Scene scene, Vector3 ground)
         {
             var map = FindIn(scene);
             if (map == null)
@@ -61,23 +85,53 @@ namespace MushroomSurvival.Editor
             Physics.SyncTransforms();
             map.transform.position += Vector3.up * (ground.y - LandHeight(map));
             Physics.SyncTransforms();
+            return map;
+        }
 
-            foreach (var name in new[] { BlockerRootName, BoundaryRootName, RimRootName, OuterGroundName })
+        // The prefab is authored for a map whose ground is centred on the origin with its land at y = 0, so an instance
+        // sits wherever the map's ground centre was put. An instance already in the scene is kept, edits and all.
+        private static void LinkSurroundings(Scene scene, Vector3 ground)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(SurroundingsPath);
+            if (prefab == null)
+                prefab = RebuildSurroundings();
+            var instance = scene.GetRootGameObjects().FirstOrDefault(root => root.name == SurroundingsName);
+            if (instance == null)
+                instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
+            instance.transform.SetPositionAndRotation(ground, Quaternion.identity);
+            EditorUtility.SetDirty(instance);
+        }
+
+        [MenuItem("Tools/Mushroom Survival/Map/Rebuild Surroundings Prefab (overwrites hand edits)")]
+        public static GameObject RebuildSurroundings()
+        {
+            var scene = UnityEditor.SceneManagement.EditorSceneManager.NewScene(
+                UnityEditor.SceneManagement.NewSceneSetup.EmptyScene, UnityEditor.SceneManagement.NewSceneMode.Additive);
+            try
             {
-                var old = scene.GetRootGameObjects().FirstOrDefault(root => root.name == name);
-                if (old != null)
-                    Object.DestroyImmediate(old);
-            }
-            BuildOuterGround(scene, map);
-            BuildRim(scene, map);
-            if (matchRules)
-            {
-                MarkSurfaces(map);
+                var map = PlaceMap(scene, Vector3.zero);
+                BuildOuterGround(scene, map);
+                BuildRim(scene, map);
                 BuildRiverRules(scene, map);
                 BuildBoundary(scene, map);
+
+                var root = new GameObject(SurroundingsName);
+                SceneManager.MoveGameObjectToScene(root, scene);
+                var custom = new GameObject(CustomName);
+                custom.transform.SetParent(root.transform, false);
+                foreach (var name in new[] { OuterGroundName, RimRootName, BoundaryRootName, BlockerRootName })
+                {
+                    var part = scene.GetRootGameObjects().First(item => item.name == name);
+                    part.transform.SetParent(root.transform, true);
+                }
+                var prefab = PrefabUtility.SaveAsPrefabAsset(root, SurroundingsPath);
+                AssetDatabase.SaveAssets();
+                return prefab;
             }
-            EditorUtility.SetDirty(map);
-            return map;
+            finally
+            {
+                UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true);
+            }
         }
 
         public static void MarkSurfaces(GameObject map)
