@@ -139,7 +139,7 @@ namespace MushroomSurvival.Editor
 
         public static void ConfigureScene(Scene scene, GameObject composition)
         {
-            var floor = scene.GetRootGameObjects().Single(root => root.name == "ArenaFloor").GetComponent<Collider>();
+            var floor = MapSceneSetup.GroundOf(MapSceneSetup.FindIn(scene) ?? throw new System.InvalidOperationException("The scene has no map."));
             if (!composition.TryGetComponent<EffectObjectManager>(out var manager))
                 manager = composition.AddComponent<EffectObjectManager>();
             manager.Configure(floor);

@@ -7,6 +7,8 @@ namespace MushroomSurvival
     {
         [SerializeField] private Collider prototypeGround;
         [SerializeField, Min(0.1f)] private float tileSize = 1f;
+        [SerializeField, Tooltip("Ground this close to the ground collider's edge (x, z in meters) gets no item tiles, which keeps drops off the decorated rim.")]
+        private Vector2 edgeMargin;
 
         private readonly Dictionary<Collider, ItemSurfaceKind> surfaces = new();
         private readonly List<Vector3> groundTiles = new();
@@ -15,9 +17,10 @@ namespace MushroomSurvival
 
         private void Awake() => Rebuild();
 
-        public void Configure(Collider ground, float size)
+        public void Configure(Collider ground, float size, Vector2 margin = default)
         {
             prototypeGround = ground;
+            edgeMargin = new Vector2(Mathf.Max(0f, margin.x), Mathf.Max(0f, margin.y));
             tileSize = Mathf.Max(0.1f, size);
             if (Application.isPlaying)
                 Rebuild();
@@ -138,6 +141,10 @@ namespace MushroomSurvival
 
         private void AddGroundTiles(Bounds bounds)
         {
+            var inner = new Vector3(bounds.size.x - 2f * edgeMargin.x, bounds.size.y, bounds.size.z - 2f * edgeMargin.y);
+            if (inner.x >= TileSize && inner.z >= TileSize)
+                bounds.size = inner;
+
             int columns = Mathf.Max(1, Mathf.FloorToInt(bounds.size.x / TileSize + 0.01f));
             int rows = Mathf.Max(1, Mathf.FloorToInt(bounds.size.z / TileSize + 0.01f));
             Vector3 first = new(

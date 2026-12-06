@@ -12,8 +12,6 @@ namespace MushroomSurvival.Editor
     internal static class ResultPresentationSetup
     {
         private const string RewardTablePath = "Assets/Data/Result/ResultRewardTable.asset";
-        private const string FloorMaterialPath = "Assets/Data/Result/ResultFloor.mat";
-        private const string FloorTexturePath = "Assets/Data/Result/ResultFloorChecker.asset";
         private const string MenuCatalogPath = "Assets/Scripts/ClientMenuScripts/ClientMenuCatalog.asset";
         private const string FloorName = "Result Floor";
         private const string LabelsName = "Rank Labels";
@@ -22,6 +20,8 @@ namespace MushroomSurvival.Editor
         private static readonly Color RewardColor = new(1f, 0.84f, 0.3f);
 
         // Final composition: close enough for the characters to read, with room for the labels around them.
+        // Where the map's ground centre goes, so the world origin (the podium) lands 16 m west of it, on the grass.
+        private const float PodiumMapX = 16f;
         private static readonly Vector3 CameraPosition = new(0f, 3.6f, -9f);
         private static readonly Vector3 CameraLookPoint = new(0f, 0.8f, -0.8f);
         private const float CameraFieldOfView = 45f;
@@ -41,7 +41,7 @@ namespace MushroomSurvival.Editor
             var director = root.GetComponent<ResultSceneDirector>();
             var camera = scene.GetRootGameObjects().First(item => item.name == "Main Camera").GetComponent<Camera>();
 
-            CreateFloor(root.transform);
+            ReplaceFloorWithMap(scene, root.transform);
 
             if (!camera.TryGetComponent<ResultCameraIntro>(out var intro))
             {
@@ -83,42 +83,15 @@ namespace MushroomSurvival.Editor
             return table;
         }
 
-        // Placeholder ground, so the camera has something to look down at. Art replaces it.
-        private static void CreateFloor(Transform root)
+        // The team's MAP is the ground of the result scene, so the podium stands in the same world as the match. Its
+        // ground top is y = 0 like the old placeholder plane, which is removed.
+        private static void ReplaceFloorWithMap(Scene scene, Transform root)
         {
-            if (root.Find(FloorName) != null)
-                return;
-            var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            floor.name = FloorName;
-            Object.DestroyImmediate(floor.GetComponent<Collider>());
-            floor.transform.SetParent(root, false);
-            floor.transform.localScale = new Vector3(6f, 1f, 6f);
-
-            var material = AssetDatabase.LoadAssetAtPath<Material>(FloorMaterialPath);
-            if (material == null)
-            {
-                material = ToonMaterialSetup.LoadOrCreate(FloorMaterialPath, Color.white);
-                // 1.5 unit squares on the 60 unit plane, so the downward view visibly moves.
-                material.mainTexture = LoadOrCreateChecker();
-                material.mainTextureScale = new Vector2(20f, 20f);
-                EditorUtility.SetDirty(material);
-            }
-            floor.GetComponent<Renderer>().sharedMaterial = material;
-        }
-
-        private static Texture2D LoadOrCreateChecker()
-        {
-            var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(FloorTexturePath);
-            if (texture != null)
-                return texture;
-            texture = new Texture2D(2, 2, TextureFormat.RGBA32, false)
-                { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Repeat };
-            var dark = new Color(0.55f, 0.72f, 0.46f);
-            var light = new Color(0.63f, 0.79f, 0.52f);
-            texture.SetPixels(new[] { dark, light, light, dark });
-            texture.Apply();
-            AssetDatabase.CreateAsset(texture, FloorTexturePath);
-            return texture;
+            var oldFloor = root.Find(FloorName);
+            if (oldFloor != null)
+                Object.DestroyImmediate(oldFloor.gameObject);
+            // The river runs through the middle of the map, so the podium stands on the west bank instead.
+            MapSceneSetup.Place(scene, new Vector3(PodiumMapX, 0f, 0f), matchRules: false);
         }
 
         private static ResultCalloutView[] CreateCallouts(Transform canvas)

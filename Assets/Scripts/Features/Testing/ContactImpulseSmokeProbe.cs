@@ -58,7 +58,7 @@ namespace MushroomSurvival
             // Stage everyone far apart so nobody pushes against another one's stale spawn position.
             var staging = new[]
             {
-                new Vector3(-7f, y, -5.5f), new Vector3(7f, y, -5.5f), new Vector3(7f, y, 5.5f), new Vector3(-7f, y, 5.5f)
+                new Vector3(-19f, y, -8f), new Vector3(19f, y, -8f), new Vector3(19f, y, 8f), new Vector3(-19f, y, 8f)
             };
             Teleport(staging[mine]);
             yield return WaitAt(staging);
@@ -79,7 +79,7 @@ namespace MushroomSurvival
             // 1) + 2) head-on pair on z = -2, walker and standing player on z = 2.
             var start = new[]
             {
-                new Vector3(-1.5f, y, -2f), new Vector3(1.5f, y, -2f), new Vector3(-4f, y, 2f), new Vector3(-1f, y, 2f)
+                new Vector3(-18.5f, y, -2f), new Vector3(-15.5f, y, -2f), new Vector3(-21f, y, 2f), new Vector3(-18f, y, 2f)
             };
             Teleport(start[mine]);
             yield return WaitAt(start);

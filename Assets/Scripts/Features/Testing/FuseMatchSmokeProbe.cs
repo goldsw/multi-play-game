@@ -16,7 +16,7 @@ namespace MushroomSurvival
     /// </summary>
     public sealed class FuseMatchSmokeProbe : MonoBehaviour
     {
-        private static readonly Vector3 Corner = new(-7f, 0f, -5.5f);
+        private static readonly Vector3 Corner = new(-20f, 0f, 0f);
 
         private NetworkManager network;
         private SessionNetworkState state;

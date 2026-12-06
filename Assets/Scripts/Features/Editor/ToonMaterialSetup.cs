@@ -23,7 +23,7 @@ namespace MushroomSurvival.Editor
         // The shared atlas the prop models and the crate are unwrapped on.
         private const string PropTexturePath = "Assets/Resources/Models/Maps/Ob_low_DefaultMaterial_BaseColor.png";
         public const string CubePlayerPath = "Assets/Resources/Models/Characters/CubePlayer.mat";
-        public const string ArenaPath = "Assets/Resources/Models/Maps/Arena.mat";
+        public const string ArenaPath = "Assets/Resources/Models/Maps_LEGACY/Arena.mat";
         public static readonly Color ArenaColor = new(0.66f, 0.8f, 0.54f);
         public static readonly Color ResultStepColor = new(0.96f, 0.86f, 0.66f);
         public static readonly Color ArenaWallColor = new(0.9f, 0.76f, 0.54f);
