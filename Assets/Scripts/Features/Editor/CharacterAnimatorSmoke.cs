@@ -75,6 +75,7 @@ namespace MushroomSurvival
             Check(Slot(CharacterAnimator.IdleSlot) == CharacterAnimatorSetup.LoadClip(variant.Idle), $"{variant.Id}: Idle slot = {variant.Idle}");
             Check(Slot(CharacterAnimator.MoveSlot) == CharacterAnimatorSetup.LoadClip(variant.Move), $"{variant.Id}: Move slot = {variant.Move}");
             Check(Slot(CharacterAnimator.VictorySlot) == CharacterAnimatorSetup.LoadClip(variant.Victory), $"{variant.Id}: Victory slot = {variant.Victory}");
+            Check(CharacterAnimator.TryGetVictoryClip(controller, out var dance) && dance == CharacterAnimatorSetup.LoadClip(variant.Victory), $"{variant.Id}: TryGetVictoryClip returns Dancing");
 
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(variant.PrefabPath);
             Check(prefab != null, $"{variant.Id}: rigged prefab {variant.PrefabPath}");

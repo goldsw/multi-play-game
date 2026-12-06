@@ -46,6 +46,21 @@ namespace MushroomSurvival
         public Animator Animator => animator;
         public float Speed { get; private set; }
 
+        // The Victory clip (Dancing) a character's override controller plays, or false when the slot is empty.
+        public static bool TryGetVictoryClip(RuntimeAnimatorController controller, out AnimationClip clip)
+        {
+            clip = null;
+            if (controller is AnimatorOverrideController overrideController)
+            {
+                var pairs = new List<KeyValuePair<AnimationClip, AnimationClip>>();
+                overrideController.GetOverrides(pairs);
+                foreach (var pair in pairs)
+                    if (pair.Key != null && pair.Key.name == VictorySlot && pair.Value != null && !pair.Value.empty)
+                        clip = pair.Value;
+            }
+            return clip != null;
+        }
+
         private void Awake()
         {
             state = GetComponent<CharacterStateMachine>();
