@@ -172,6 +172,20 @@ namespace MushroomSurvival.Editor
             return ground.Raycast(ray, out var hit, top - ground.bounds.min.y + 2f) ? hit.point.y : float.NaN;
         }
 
+        // Walks inwards (direction +1 from the west, -1 from the east) from around a grid edge and returns where the
+        // deck's top surface starts; the grid edge itself when it is not found.
+        private static float DeckEdge(Collider ground, float gridEdge, float z, float deckTop, float direction)
+        {
+            const float step = 0.025f, reach = 0.6f;
+            for (float offset = -reach; offset <= reach; offset += step)
+            {
+                float x = gridEdge + direction * offset;
+                float y = Sample(ground, x, z);
+                if (!float.IsNaN(y) && y >= deckTop - 0.02f)
+                    return x;
+            }
+            return gridEdge;
+        }
         private readonly struct Rect
         {
             public readonly int X0, X1, Z0, Z1; // cell indices, inclusive
@@ -224,8 +238,13 @@ namespace MushroomSurvival.Editor
                 Vector3 max = Corner(originX, originZ, rect.X1 + 1, rect.Z1 + 1);
                 float bridgeTop = Sample(ground, (min.x + max.x) * 0.5f, (min.z + max.z) * 0.5f);
                 rise = Mathf.Max(0.05f, bridgeTop - land);
-                AddRamp(rampRoot.transform, min.x, (min.z + max.z) * 0.5f, max.z - min.z, land, rise, west: true);
-                AddRamp(rampRoot.transform, max.x, (min.z + max.z) * 0.5f, max.z - min.z, land, rise, west: false);
+                // The grid only says roughly where the deck is. A ramp has to end exactly where the deck's flat top starts,
+                // or a lip (or a hole) is left between the two.
+                float centerZ = (min.z + max.z) * 0.5f;
+                float westEdge = DeckEdge(ground, min.x, centerZ, bridgeTop, 1f);
+                float eastEdge = DeckEdge(ground, max.x, centerZ, bridgeTop, -1f);
+                AddRamp(rampRoot.transform, westEdge, centerZ, max.z - min.z, land, rise, west: true);
+                AddRamp(rampRoot.transform, eastEdge, centerZ, max.z - min.z, land, rise, west: false);
             }
             Physics.SyncTransforms();
         }

@@ -154,6 +154,7 @@ namespace MushroomSurvival
                 if (expectedPlayers == LobbySettings.PlayerCount &&
                     Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-move") < 0 &&
                     Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-contact-impulse") < 0 &&
+                    Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-bridge") < 0 &&
                     Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-fuse-match") < 0 &&
                     Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-ingame-return") < 0 &&
                     Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-skill-icons") < 0)
@@ -196,6 +197,12 @@ namespace MushroomSurvival
                     gameObject.AddComponent<BoundarySmokeProbe>().Initialize(network);
                     verifyingReturn = true; // the probe quits with 0 itself; reaching quitAt means it never finished
                     quitAt = Time.realtimeSinceStartup + 90f;
+                }
+                if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-bridge") >= 0)
+                {
+                    gameObject.AddComponent<BridgeSmokeProbe>().Initialize(network);
+                    verifyingReturn = true; // the probe quits with 0 itself; reaching quitAt means it never finished
+                    quitAt = Time.realtimeSinceStartup + 120f;
                 }
                 if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-contact-impulse") >= 0)
                 {

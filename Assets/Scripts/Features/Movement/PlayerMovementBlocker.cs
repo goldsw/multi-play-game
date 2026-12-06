@@ -3,18 +3,22 @@ using UnityEngine;
 
 namespace MushroomSurvival
 {
-    [RequireComponent(typeof(BoxCollider))]
+    /// <summary>
+    /// Keeps a walking body from stepping into another player along its planar velocity. The walking collisions are the
+    /// movement capsule's; the player's box collider is only a trigger for the tag, impulse and item checks.
+    /// </summary>
+    [RequireComponent(typeof(CapsuleCollider))]
     public sealed class PlayerMovementBlocker : NetworkBehaviour
     {
         private const float ContactSkin = 0.002f;
         private readonly RaycastHit[] hits = new RaycastHit[16];
-        private BoxCollider box;
+        private CapsuleCollider capsule;
         private Rigidbody body;
         private SoftSeparation separation;
 
         private void Awake()
         {
-            box = GetComponent<BoxCollider>();
+            capsule = GetComponent<CapsuleCollider>();
             body = GetComponent<Rigidbody>();
             separation = GetComponent<SoftSeparation>();
         }
@@ -25,7 +29,7 @@ namespace MushroomSurvival
             {
                 if (other != NetworkObject && other.IsPlayerObject &&
                     other.TryGetComponent(out PlayerMovementBlocker blocker))
-                    Physics.IgnoreCollision(box, blocker.box);
+                    Physics.IgnoreCollision(capsule, blocker.capsule);
             }
         }
 
@@ -41,18 +45,18 @@ namespace MushroomSurvival
                 return velocity;
 
             Vector3 scale = transform.lossyScale;
-            Vector3 halfExtents = Vector3.Scale(box.size * 0.5f,
-                new Vector3(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z)));
-            Vector3 center = body.position + body.rotation * Vector3.Scale(box.center, scale);
-            int count = Physics.BoxCastNonAlloc(center, halfExtents, planar.normalized, hits,
-                body.rotation, distance + ContactSkin, Physics.DefaultRaycastLayers,
+            float radius = capsule.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z));
+            float half = Mathf.Max(capsule.height * Mathf.Abs(scale.y), radius * 2f) * 0.5f - radius;
+            Vector3 center = body.position + body.rotation * Vector3.Scale(capsule.center, scale);
+            int count = Physics.CapsuleCastNonAlloc(center + Vector3.up * half, center + Vector3.down * half, radius,
+                planar.normalized, hits, distance + ContactSkin, Physics.DefaultRaycastLayers,
                 QueryTriggerInteraction.Ignore);
             float nearest = distance + ContactSkin;
             Vector3 normal = Vector3.zero;
             for (int index = 0; index < count; index++)
             {
                 var hit = hits[index];
-                if (hit.collider == box || hit.distance >= nearest ||
+                if (hit.collider == capsule || hit.distance >= nearest ||
                     !hit.collider.TryGetComponent<PlayerMovementBlocker>(out _))
                     continue;
 

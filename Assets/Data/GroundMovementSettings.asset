@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3db10c1f5b4a0aa41800d5f54c23d136, type: 3}
+  m_Name: GroundMovementSettings
+  m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.GroundMovementSettings
+  maxSlopeAngle: 40
+  maxStepHeight: 0.35
+  groundProbeDistance: 0.12
+  snapDistance: 0.3
+  snapSpeed: 6
+  stepLookAhead: 0.15
+  stepRiseSpeed: 3.5
