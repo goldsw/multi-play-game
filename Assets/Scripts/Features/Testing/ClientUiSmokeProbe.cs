@@ -65,6 +65,8 @@ namespace MushroomSurvival
                 CheckButtons("방 찾기", "play (1/4)", LobbySettings.MinimumPlayersToStart <= 1);
                 CheckNoOverlap();
                 yield return Shot("lobby-autohost.png");
+                if (Array.IndexOf(arguments, "--smoke-expect-saved-audio") >= 0)
+                    CheckSettingsRestored();
                 var shownCode = Text("Text_RoomNumber");
                 yield return SearchUnknownRoom();
                 Finish($"auto host and room search; code shown={shownCode}");
@@ -252,6 +254,8 @@ namespace MushroomSurvival
             Check(Text("Text_ShopCurrency").Contains("750"), "shop balance: " + Text("Text_ShopCurrency"));
             yield return Shot("shop-bought.png");
             yield return Click("Button_Equip");
+            Check(FindObjectsByType<Text>(FindObjectsSortMode.None).Any(label => label.text == "XXX 스킨 장착 완료"), "equip notice missing");
+            yield return Shot("equip-notice.png");
             Check(!Find("Icon_Shop_13").activeSelf, "the shop lists more than the two skins");
             CheckNotice("ShopEmptyNotice", "음성 상품 준비 중");
             yield return Shot("shop-voice-empty.png");
@@ -287,9 +291,41 @@ namespace MushroomSurvival
 
             yield return Click("Button_Settings");
             Check(Find("SettingsModal").activeInHierarchy, "the settings window did not open");
+            CheckSettingsWindow();
             yield return Shot("settings.png");
-            yield return Click("Button_Leave_2");
+            // Mute the music and lower the effects; both must reach GameAudioSettings and the speaker icons.
+            VolumeSlider(0).value = 0f;
+            VolumeSlider(1).value = ExpectedEffects;
+            yield return null;
+            Check(GameAudioSettings.MusicVolume == 0f && Mathf.Approximately(GameAudioSettings.EffectsVolume, ExpectedEffects),
+                $"volumes not applied: music={GameAudioSettings.MusicVolume} effects={GameAudioSettings.EffectsVolume}");
+            Check(Find("VolumeIcon_0").GetComponent<Image>().sprite.name == "icon_speaker_off" &&
+                Find("VolumeIcon_1").GetComponent<Image>().sprite.name == "icon_speaker_on", "speaker icons after muting");
+            yield return Shot("settings-muted.png");
+            yield return Click("Button_CloseSettings");
             Check(!Find("SettingsModal").activeInHierarchy, "the settings window did not close");
+        }
+
+        private const float ExpectedEffects = 0.35f;
+
+        // The window layout from the mock-up: SETTING title, music row, effects row, X button.
+        private void CheckSettingsWindow()
+        {
+            Check(Find("Title_Setting").GetComponent<Image>().sprite.name == "title_02", "SETTING title image");
+            Check(Text("Label_Music") == "배경음악" && Text("Label_Effects") == "효과음", "setting row labels");
+            Check(Find("Button_CloseSettings").GetComponent<Image>().sprite.name == "button_close_red", "close button art");
+        }
+
+        // After a restart the saved values must come back on the sliders and the icons.
+        private void CheckSettingsRestored()
+        {
+            Check(GameAudioSettings.MusicVolume == 0f && Mathf.Approximately(GameAudioSettings.EffectsVolume, ExpectedEffects),
+                $"saved volumes lost: music={GameAudioSettings.MusicVolume} effects={GameAudioSettings.EffectsVolume}");
+            Check(VolumeSlider(0).value == 0f &&
+                Mathf.Approximately(VolumeSlider(1).value, ExpectedEffects),
+                "sliders do not show the saved volumes");
+            Check(Find("VolumeIcon_0").GetComponent<Image>().sprite.name == "icon_speaker_off", "muted icon after restart");
+            Debug.Log($"MUSHROOM_SETTINGS_RESTORED music={GameAudioSettings.MusicVolume} effects={GameAudioSettings.EffectsVolume}");
         }
 
         private void CheckDefaults()
@@ -333,6 +369,10 @@ namespace MushroomSurvival
         private static string CardPrice(string card) => Part(card, "Price").GetComponent<Text>().text;
 
         private static string Text(string name) => Find(name).GetComponent<Text>().text;
+
+        // The two rows share one name; row 0 is the music slider and row 1 the effects slider.
+        private static Slider VolumeSlider(int row) => Find("Page_3_Settings").transform.Cast<Transform>()
+            .Where(child => child.name == "VolumeSlider").ElementAt(row).GetComponent<Slider>();
 
         private static GameObject TryFind(string name) =>
             FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None)

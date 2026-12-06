@@ -208,6 +208,12 @@ namespace MushroomSurvival.ClientUI
             }
             economy = new ClientEconomyService(catalog, profiles);
             AudioListener.volume = profiles.Profile.masterVolume;
+            // Volumes saved in the old profile move to the global audio settings once.
+            if (!MushroomSurvival.GameAudioSettings.HasSavedValues)
+            {
+                MushroomSurvival.GameAudioSettings.SetMusicVolume(profiles.Profile.musicVolume);
+                MushroomSurvival.GameAudioSettings.SetEffectsVolume(profiles.Profile.effectsVolume);
+            }
             profiles.Changed += OnProfileChanged;
             MushroomSurvival.PlayerWallet.Changed += OnWalletChanged;
             if (previewAudio != null) previewAudio.playOnAwake = false;
@@ -267,7 +273,8 @@ namespace MushroomSurvival.ClientUI
                 UnityAction<float> callback = value => SetVolume(index, value);
                 slider.onValueChanged.AddListener(callback);
                 sliderListeners.Add(new SliderListener { slider = slider, callback = callback });
-                var saved = i == 0 ? profiles.Profile.effectsVolume : i == 1 ? profiles.Profile.musicVolume : profiles.Profile.masterVolume;
+                var saved = i == 0 ? MushroomSurvival.GameAudioSettings.MusicVolume
+                    : i == 1 ? MushroomSurvival.GameAudioSettings.EffectsVolume : profiles.Profile.masterVolume;
                 slider.SetValueWithoutNotify(saved);
                 RefreshVolumeIcon(i, saved);
             }
@@ -576,6 +583,7 @@ namespace MushroomSurvival.ClientUI
             }
             previewAudio.Stop();
             previewAudio.clip = selectedCosmetic.previewAudio;
+            previewAudio.volume = MushroomSurvival.GameAudioSettings.EffectsVolume;
             previewAudio.Play();
             SetNotice(selectedCosmetic.displayName + " 미리 듣기");
         }
@@ -593,7 +601,7 @@ namespace MushroomSurvival.ClientUI
                 SetNotice("장착한 캐릭터 사운드가 연결되지 않았습니다.");
                 return;
             }
-            previewAudio.PlayOneShot(voice.characterAudio);
+            previewAudio.PlayOneShot(voice.characterAudio, MushroomSurvival.GameAudioSettings.EffectsVolume);
             SetNotice("장착한 캐릭터 사운드를 재생합니다.");
         }
 
@@ -765,11 +773,12 @@ namespace MushroomSurvival.ClientUI
         private void SetVolume(int index, float value)
         {
             RefreshVolumeIcon(index, value);
-            var profile = profiles.Profile;
-            if (index == 0) profiles.SetVolumes(profile.masterVolume, profile.musicVolume, value);
-            else if (index == 1) profiles.SetVolumes(profile.masterVolume, value, profile.effectsVolume);
+            // Rows: 0 = background music, 1 = sound effects (both in GameAudioSettings), 2 = master.
+            if (index == 0) MushroomSurvival.GameAudioSettings.SetMusicVolume(value);
+            else if (index == 1) MushroomSurvival.GameAudioSettings.SetEffectsVolume(value);
             else
             {
+                var profile = profiles.Profile;
                 AudioListener.volume = value;
                 profiles.SetVolumes(value, profile.musicVolume, profile.effectsVolume);
             }
