@@ -232,7 +232,7 @@ namespace MushroomSurvival
                 audioSource = gameObject.AddComponent<AudioSource>();
                 audioSource.playOnAwake = false;
             }
-            audioSource.PlayOneShot(sound);
+            audioSource.PlayOneShot(sound, GameAudioSettings.EffectsVolume);
         }
 
         private void ShowLogo(GameStartSequenceConfig.Logo logo)
