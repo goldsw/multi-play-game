@@ -27,9 +27,13 @@ namespace MushroomSurvival.ClientUI
             if (item == null) { message = "상품을 찾을 수 없습니다."; return false; }
             if (Owns(id)) { message = "이미 보유한 상품입니다."; return false; }
             if (!MushroomSurvival.PlayerWallet.TryPurchase(item.id, item.price)) { message = "보유 재화가 부족합니다."; return false; }
-            message = item.displayName + " 구매 완료";
+            message = NoticeName(item) + " 구매 완료";
             return true;
         }
+
+        // A skin reads "<name> 스킨"; a name that already ends in 스킨 is not doubled.
+        private static string NoticeName(ClientCosmeticDefinition item) =>
+            item.kind == ClientCosmeticKind.Skin && !item.displayName.EndsWith("스킨") ? item.displayName + " 스킨" : item.displayName;
 
         // 보유 여부와 캐릭터 호환성을 검사하고 선택 캐릭터에 상품을 장착합니다.
         public bool TryEquip(string id, out string message)
@@ -57,7 +61,7 @@ namespace MushroomSurvival.ClientUI
                     case ClientCosmeticKind.VictoryPose: loadout.equippedVictoryPoseId = item.id; break;
                 }
             });
-            message = item.displayName + " 장착 완료";
+            message = NoticeName(item) + " 장착 완료";
             return true;
         }
 

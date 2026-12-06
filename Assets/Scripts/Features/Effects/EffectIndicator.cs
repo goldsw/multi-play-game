@@ -43,7 +43,7 @@ namespace MushroomSurvival
             if (applied.EndsAtServerTime > visibleUntil)
                 visibleUntil = applied.EndsAtServerTime;
             if (applied.EffectId == 1 && broadcast.IsOwner && eggHitSound != null)
-                AudioSource.PlayClipAtPoint(eggHitSound, transform.position, 0.75f);
+                AudioSource.PlayClipAtPoint(eggHitSound, transform.position, 0.75f * GameAudioSettings.EffectsVolume);
         }
 
         private void LateUpdate()
