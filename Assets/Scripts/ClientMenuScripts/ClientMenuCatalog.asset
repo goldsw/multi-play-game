@@ -108,7 +108,7 @@ MonoBehaviour:
     characterModels:
     - character: 0
       modelPrefab: {fileID: 3702560254594373986, guid: 7413e08b501d5034d832b2a3675e5bdc, type: 3}
-      displayName: "AC15C544C9C0?"
+      displayName: "강아지?"
       soundSet: {fileID: 11400000, guid: 3b5838093da17a348a16900d66f93ec4, type: 2}
     - character: 1
       modelPrefab: {fileID: 5842015196601734655, guid: 11cb6fadb73688540b64aca7e2b74d08, type: 3}
