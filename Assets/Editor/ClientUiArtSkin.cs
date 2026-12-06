@@ -166,8 +166,6 @@ namespace MushroomSurvival.ClientUI.Editor
 
             Pill(Under(panel, "Button_Purchase"), "yellow");
             Pill(Under(panel, "Button_Equip"), "green");
-            Pill(Under(page, "Button_ShopMessage"), "yellow");
-            Pill(Under(page, "Button_ShopLeave"), "red");
             SkinScrollbar(Under(panel, "ShopItemsScrollbar"));
 
             Sprites(menu, "skin.shopTabSelected",

@@ -106,8 +106,6 @@ namespace MushroomSurvival.ClientUI
         [SerializeField] private Text shopPreviewTitle;
         [Tooltip("분류 번호(ClientCosmeticKind) 순서의 상점 탭 버튼입니다. 없는 분류는 비워 둡니다.")]
         [SerializeField] private Button[] shopTabButtons = Array.Empty<Button>();
-        [SerializeField] private GameObject shopChatButtonRoot;
-        [SerializeField] private GameObject shopLeaveButtonRoot;
         [Tooltip("Inspector에 지정하지 않으면 상점 페이지 안의 기존 ScrollRect를 찾아 사용합니다.")]
         [SerializeField] private ScrollRect shopScrollRect;
 
@@ -688,8 +686,6 @@ namespace MushroomSurvival.ClientUI
             if (roomButtonLabel != null) roomButtonLabel.text = inOtherRoom ? "방 나가기" : "방 찾기";
             SetActiveIfAssigned(roomMessageButtonRoot, isLobby);
             SetActiveIfAssigned(chatPreviewRoot, isLobby);
-            SetActiveIfAssigned(shopLeaveButtonRoot, isLobby);
-            SetActiveIfAssigned(shopChatButtonRoot, isLobby);
 
             // 방은 앱 실행 시 자동으로 열립니다. 이 버튼은 방장의 시작, 또는 실패했을 때의 재시도입니다.
             // 게스트에게는 인원만 보여 주고 누를 수 없습니다.

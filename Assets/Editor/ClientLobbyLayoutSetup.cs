@@ -670,12 +670,6 @@ namespace MushroomSurvival.ClientUI.Editor
             tabs.GetArrayElementAtIndex(1).objectReferenceValue = null;
             tabs.GetArrayElementAtIndex(2).objectReferenceValue = Tab(lobby, shop, "Button_VictoryMotion",
                 "승리 모션", 244f);
-            var chat = TextButton(shop, "Button_ShopMessage", "채팅", -770f, -385f, 270f, 70f,
-                ClientMenuActionType.OpenPage, 7);
-            var leave = TextButton(shop, "Button_ShopLeave", "방 나가기", -770f, -475f, 270f, 70f,
-                ClientMenuActionType.LeaveRoomPreview, 0);
-            chat.SetActive(false);
-            leave.SetActive(false);
 
             serialized.FindProperty("victoryPoses").objectReferenceValue =
                 AssetDatabase.LoadAssetAtPath<MushroomSurvival.VictoryPoseCatalog>(PoseCatalogPath);
@@ -689,8 +683,6 @@ namespace MushroomSurvival.ClientUI.Editor
 
             Set(menu, "characterPresenter", presenter);
             Set(menu, "shopPreviewTitle", shopTitle);
-            Set(menu, "shopChatButtonRoot", chat);
-            Set(menu, "shopLeaveButtonRoot", leave);
         }
 
         // The former character selection page: my character posing on the left, the victory motions on the right.
