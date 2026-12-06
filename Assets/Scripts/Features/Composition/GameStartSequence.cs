@@ -227,6 +227,11 @@ namespace MushroomSurvival
         {
             if (sound == null)
                 return;
+            if (MushroomSurvival.ClientUI.SoundManager.Instance != null)
+            {
+                MushroomSurvival.ClientUI.SoundManager.Instance.PlayClip(sound);
+                return;
+            }
             if (audioSource == null && !TryGetComponent(out audioSource))
             {
                 audioSource = gameObject.AddComponent<AudioSource>();

@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 84e1c8258d884053bc0066adfc2e2ae5, type: 3}
+  m_Name: SoundCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.ClientUI.SoundCatalog
+  mainMenuBgm: {fileID: 8300000, guid: c8c80d390982a4f46b04531cbabeb730, type: 3}
+  inGameBgm: {fileID: 8300000, guid: 9da85753ec7ee0c4ba0666e748da87ac, type: 3}
+  gameSetBgm: {fileID: 8300000, guid: 5eba9bf9e0725404cbe8420372549949, type: 3}
+  uiConfirm: {fileID: 8300000, guid: 9ea9029d2a8bb5b41a8aa1d5d93412c8, type: 3}
+  uiBack: {fileID: 8300000, guid: 14505ec82642e4645bc971c98563ce48, type: 3}
+  ready: {fileID: 8300000, guid: ad0f3a842902e354a91ffaa31002db08, type: 3}
+  gameStart: {fileID: 8300000, guid: 77d2742bc7682354bbfe083366d4a3f3, type: 3}
+  footstepGrass: {fileID: 8300000, guid: 55a659978b1fb7a43aa7f00cad100413, type: 3}
+  footstepWater: {fileID: 8300000, guid: 1a6591f9f37880d4e94f206ddaf7df50, type: 3}
+  footstepBridge: {fileID: 8300000, guid: ee6c8c0eaaba1fa47bef09d0a25da8b7, type: 3}
+  tossed: {fileID: 8300000, guid: e08f53649ed723f4db48a9508e3ead70, type: 3}
+  skillDog: {fileID: 8300000, guid: c4882068e034a184fb65e30d1b7627a3, type: 3}
+  skillCat: {fileID: 0}
+  skillRabbit: {fileID: 8300000, guid: 264ea98e0f23d4649937699ed03526c3, type: 3}
+  skillDuck: {fileID: 8300000, guid: 1f9bbf3e4284f0b4a9dd8e2ee88c4a86, type: 3}
+  skillChipmunk: {fileID: 8300000, guid: 9c093d8ca1501a04e899ca453048c118, type: 3}
+  explosionAlert: {fileID: 0}
+  explosion: {fileID: 0}
+  stunning: {fileID: 8300000, guid: ba4a95db9f08b0742b0c09e99ee30f36, type: 3}
+  winAlert: {fileID: 8300000, guid: e6814189ea623544ab32562dc64a1612, type: 3}
+  itemBoxAirForce: {fileID: 8300000, guid: b69d5b6b5f61df54797f18003df3dbf9, type: 3}
+  itemBoxAirAlert: {fileID: 8300000, guid: ecf8ebda71fe4904e8ed4059601ede05, type: 3}
+  itemBoxDrop: {fileID: 8300000, guid: c377b173b42c52246886e5f845c04e0f, type: 3}
+  itemBoxOpen: {fileID: 8300000, guid: 040c293ea1886a442b632e025d1aedb9, type: 3}
+  itemThrow: {fileID: 8300000, guid: 9dd87bd0ec707f84d90b5ba490742ef3, type: 3}
+  itemWaterBucket: {fileID: 8300000, guid: 8edf0abfadf06eb49b1522ce0399e334, type: 3}
+  itemApple: {fileID: 8300000, guid: 2e395e41bd00356499d56c8f300b5a36, type: 3}
+  itemBanana: {fileID: 8300000, guid: 41b5d168475ff784b828094f07b6c8a2, type: 3}
+  footstepGrassVolumeScale: 1.5
+  footstepBridgeVolumeScale: 1.5

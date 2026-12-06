@@ -12,4 +12,4 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e200569d7e5ffe040bb64539440db209, type: 3}
   m_Name: Duck_Default_Sounds
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.ClientUI.SkinSoundSet
-  skillUse: {fileID: 0}
+  skillUse: {fileID: 8300000, guid: 1f9bbf3e4284f0b4a9dd8e2ee88c4a86, type: 3}
