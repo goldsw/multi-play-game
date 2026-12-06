@@ -5,6 +5,7 @@ using UnityEngine.InputSystem;
 namespace MushroomSurvival
 {
     [RequireComponent(typeof(Rigidbody), typeof(PlayerMovementBlocker), typeof(WallContactResponse))]
+    [RequireComponent(typeof(GroundMovement))]
     [RequireComponent(typeof(MovementEffectSync))]
     public sealed class RigidbodyMovement : NetworkBehaviour
     {
@@ -13,6 +14,7 @@ namespace MushroomSurvival
         private Rigidbody body;
         private PlayerMovementBlocker blocker;
         private WallContactResponse wallResponse;
+        private GroundMovement ground;
         private MovementEffectSync effects;
         private SoftSeparation separation;
         private ContactImpulseReceiver impulse;
@@ -26,6 +28,7 @@ namespace MushroomSurvival
             body = GetComponent<Rigidbody>();
             blocker = GetComponent<PlayerMovementBlocker>();
             wallResponse = GetComponent<WallContactResponse>();
+            ground = GetComponent<GroundMovement>();
             effects = GetComponent<MovementEffectSync>();
             character = GetComponent<CharacterStateMachine>();
             separation = GetComponent<SoftSeparation>();
@@ -106,7 +109,7 @@ namespace MushroomSurvival
             if (effectState.Stunned || character?.IsEliminated == true ||
                 (!effectState.HasForcedMovement && character?.StopsMovement == true))
             {
-                body.linearVelocity = new Vector3(pushed.x, velocity.y, pushed.y);
+                body.linearVelocity = ground.Drive(new Vector3(pushed.x, 0f, pushed.y), velocity);
                 return;
             }
 
@@ -124,11 +127,17 @@ namespace MushroomSurvival
             if (separation != null)
                 ownVelocity = separation.LimitApproach(ownVelocity);
             var planarVelocity = ownVelocity + pushed;
+            // The ground layer turns the planar velocity into the velocity along the floor under the feet (3D: up a
+            // ramp, over a ledge, down to the floor at the crest); in the air only gravity changes the vertical part.
             var targetVelocity = blocker.LimitHorizontalVelocity(
-                new Vector3(planarVelocity.x, velocity.y, planarVelocity.y));
+                ground.Drive(new Vector3(planarVelocity.x, 0f, planarVelocity.y), velocity));
             var movementForce = (targetVelocity - velocity) * (body.mass / Time.fixedDeltaTime);
             body.AddForce(movementForce, ForceMode.Force);
-            wallResponse.ApplyReaction(movementForce);
+            // A ledge that is being climbed is not a wall: its contacts must not hold the climb back.
+            if (ground.IsStepping)
+                wallResponse.ClearContacts();
+            else
+                wallResponse.ApplyReaction(movementForce);
         }
     }
 }

@@ -8,10 +8,15 @@ namespace MushroomSurvival
     {
         private readonly List<Vector3> wallNormals = new(4);
         private Rigidbody body;
+        private GroundMovement ground;
 
         public Vector3 LastReactionForce { get; private set; }
 
-        private void Awake() => body = GetComponent<Rigidbody>();
+        private void Awake()
+        {
+            body = GetComponent<Rigidbody>();
+            ground = GetComponent<GroundMovement>();
+        }
 
         private void OnCollisionEnter(Collision collision) => RecordContacts(collision);
         private void OnCollisionStay(Collision collision) => RecordContacts(collision);
@@ -21,13 +26,16 @@ namespace MushroomSurvival
             if (body.isKinematic || collision.rigidbody != null)
                 return;
 
+            // Anything the ground layer does not walk on is a wall: a face steeper than the maximum slope, too.
+            float floorNormalY = ground != null && ground.Settings != null ? ground.Settings.WalkableNormalY : 0.1f;
             for (int index = 0; index < collision.contactCount; index++)
             {
                 var contact = collision.GetContact(index);
-                if (Mathf.Abs(contact.normal.y) > 0.1f)
+                var horizontal = new Vector3(contact.normal.x, 0f, contact.normal.z);
+                if (contact.normal.y >= floorNormalY || contact.normal.y < -0.1f || horizontal.sqrMagnitude < 1e-4f)
                     continue;
 
-                var normal = new Vector3(contact.normal.x, 0f, contact.normal.z).normalized;
+                var normal = horizontal.normalized;
                 if (Vector3.Dot(body.worldCenterOfMass - contact.point, normal) < 0f)
                     normal = -normal;
 
