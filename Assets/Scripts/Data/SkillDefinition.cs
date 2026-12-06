@@ -28,6 +28,8 @@ namespace MushroomSurvival
         [SerializeField, Min(0f)] private float projectileSpeed;
         [SerializeField] private bool cooldownAfterEffect;
         [SerializeField] private SkillIconSet iconSet;
+        [Tooltip("Played in the Skill state of the caster's Animator. Empty: the Skill state is skipped.")]
+        [SerializeField] private AnimationClip animationClip;
         [Tooltip("How long the button shows the in-use art for a cast that neither lasts nor flies.")]
         [SerializeField, Min(0f)] private float instantUsingSeconds = 0.3f;
 
@@ -46,6 +48,7 @@ namespace MushroomSurvival
         public float ProjectileSpeed => projectileSpeed;
         public bool CooldownAfterEffect => cooldownAfterEffect;
         public SkillIconSet Icons => iconSet;
+        public AnimationClip AnimationClip => animationClip;
         /// <summary>The lasting effect that delays the cooldown, else a projectile's full flight, else the fixed time.</summary>
         public float UsingSeconds => cooldownAfterEffect && effect != null ? effect.DurationSeconds
             : projectileSpeed > 0f ? skillRange / projectileSpeed

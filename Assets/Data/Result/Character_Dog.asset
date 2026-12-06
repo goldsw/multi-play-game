@@ -15,3 +15,4 @@ MonoBehaviour:
   characterId: 2
   resultModel: {fileID: 0}
   victoryPoseIndex: 0
+  animatorController: {fileID: 22100000, guid: 65bf4edd62212c342abaf468311b6f79, type: 2}
