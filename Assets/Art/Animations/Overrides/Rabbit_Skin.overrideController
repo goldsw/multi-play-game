@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!221 &22100000
+AnimatorOverrideController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Rabbit_Skin
+  m_Controller: {fileID: 9100000, guid: 7b43c4ae45c6cff428f04e3ab46a8eac, type: 2}
+  m_Clips:
+  - m_OriginalClip: {fileID: 7400000, guid: 4063183940db34e4bb6caf1ae9189727, type: 2}
+    m_OverrideClip: {fileID: -203655887218126122, guid: dcc82d31fc87a8b499bd36efbea7dc32, type: 3}
+  - m_OriginalClip: {fileID: 7400000, guid: 7ef7f69fbd86292448e871d2314e22f3, type: 2}
+    m_OverrideClip: {fileID: 0}
+  - m_OriginalClip: {fileID: 7400000, guid: e40e2c670a1e78043b52cfc9d71f26d3, type: 2}
+    m_OverrideClip: {fileID: 0}
+  - m_OriginalClip: {fileID: 7400000, guid: b29ec655009999c4488e92c2d679e64b, type: 2}
+    m_OverrideClip: {fileID: 0}
+  - m_OriginalClip: {fileID: 7400000, guid: 942cb42cc2338f347ba14cfc4eafd2d7, type: 2}
+    m_OverrideClip: {fileID: -203655887218126122, guid: 058627091b91c904d962ebabe1cf6e27, type: 3}
+  - m_OriginalClip: {fileID: 7400000, guid: 827cb2f7411caea44beed4fc49a2aa4e, type: 2}
+    m_OverrideClip: {fileID: -203655887218126122, guid: 608b9bb49c13efc4dbdf056350993085, type: 3}

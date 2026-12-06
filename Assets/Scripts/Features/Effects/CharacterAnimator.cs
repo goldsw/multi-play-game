@@ -196,15 +196,17 @@ namespace MushroomSurvival
 
         private bool Has(int hash) => animator != null && animator.runtimeAnimatorController != null && parameters.Contains(hash);
 
-        // StatusEffect has no art of its own yet: it shows the Idle clip until a clip is authored.
+        // StatusEffect and Eliminated have no art of their own yet: they show the Idle clip until a clip is authored.
         private void ApplyStatusEffectFallback()
         {
-            var statusClip = GetSlot(StatusEffectSlot);
-            if (statusClip == null || statusClip.empty)
+            var idle = GetSlot(IdleSlot);
+            if (idle == null)
+                return;
+            foreach (var slot in new[] { StatusEffectSlot, EliminatedSlot })
             {
-                var idle = GetSlot(IdleSlot);
-                if (idle != null)
-                    SetSlot(StatusEffectSlot, idle);
+                var clip = GetSlot(slot);
+                if (clip == null || clip.empty)
+                    SetSlot(slot, idle);
             }
         }
 
