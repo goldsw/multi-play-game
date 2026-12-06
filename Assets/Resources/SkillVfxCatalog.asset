@@ -1,0 +1,111 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a9c94330b8d0449eab243c9843ba24df, type: 3}
+  m_Name: SkillVfxCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.ClientUI.ClientSkillVfxCatalog
+  skillActivation:
+    prefab: {fileID: 703710227432388767, guid: 0849ffb1bfc76e042a96dcb8aea8f92a, type: 3}
+    localOffset: {x: 0, y: 0.45, z: 0}
+    localEulerAngles: {x: 0, y: 0, z: 0}
+    scale: 1
+  itemPickup:
+    prefab: {fileID: 1530557698146580250, guid: 9af603af3c09a3c4ba827fc3fe11e478, type: 3}
+    localOffset: {x: 0, y: 0.05, z: 0}
+    localEulerAngles: {x: 0, y: 0, z: 0}
+    scale: 1
+  mushroomTransfer:
+    prefab: {fileID: 3384366998410211377, guid: 7c19ad7a926fc084ea69d9ba4fedeeab, type: 3}
+    localOffset: {x: 0, y: 0.45, z: 0}
+    localEulerAngles: {x: 0, y: 0, z: 0}
+    scale: 1
+  winnerCelebration:
+    prefab: {fileID: 692914555126294576, guid: ed962e35f7fa6f34f8d27aa6d19ea293, type: 3}
+    localOffset: {x: 0, y: 0.75, z: 0}
+    localEulerAngles: {x: 0, y: 0, z: 0}
+    scale: 1
+  actionFadeOutSeconds: 0.35
+  effectEntries:
+  - effectId: 1
+    impact:
+      prefab: {fileID: 0}
+      localOffset: {x: 0, y: 0, z: 0}
+      localEulerAngles: {x: 0, y: 0, z: 0}
+      scale: 1
+    duration:
+      prefab: {fileID: 2966977029160038046, guid: 49057b33ea71fbb4da4e8f02a8db9f28, type: 3}
+      localOffset: {x: 0, y: 0.02, z: 0}
+      localEulerAngles: {x: 0, y: 0, z: 0}
+      scale: 1.3
+    fadeOutSeconds: 0.8
+  - effectId: 2
+    impact:
+      prefab: {fileID: 992073375372238675, guid: 155410a7086d1d34ca48c448dfc33156, type: 3}
+      localOffset: {x: 0, y: 0.1, z: 0}
+      localEulerAngles: {x: 0, y: 0, z: 0}
+      scale: 0.65
+    duration:
+      prefab: {fileID: 0}
+      localOffset: {x: 0, y: 0, z: 0}
+      localEulerAngles: {x: 0, y: 0, z: 0}
+      scale: 1
+    fadeOutSeconds: 0.8
+  - effectId: 3
+    impact:
+      prefab: {fileID: 1449242179815436898, guid: 052d5f6cf7d3ebc44bba49fbe653f9a8, type: 3}
+      localOffset: {x: 0, y: 0.55, z: 0}
+      localEulerAngles: {x: 0, y: 0, z: 0}
+      scale: 0.55
+    duration:
+      prefab: {fileID: 6403252182692130976, guid: 4e12b3c53c0f8ee4da83655d8d2770d5, type: 3}
+      localOffset: {x: 0, y: 0.08, z: 0}
+      localEulerAngles: {x: 0, y: 0, z: 0}
+      scale: 0.8
+    fadeOutSeconds: 1
+  - effectId: 4
+    impact:
+      prefab: {fileID: 0}
+      localOffset: {x: 0, y: 0, z: 0}
+      localEulerAngles: {x: 0, y: 0, z: 0}
+      scale: 1
+    duration:
+      prefab: {fileID: 7938384439400024403, guid: b6e54acc881a03c4a9719b161a25a3e3, type: 3}
+      localOffset: {x: 0, y: 0.35, z: 0}
+      localEulerAngles: {x: 0, y: 0, z: 0}
+      scale: 0.75
+    fadeOutSeconds: 0.8
+  - effectId: 6
+    impact:
+      prefab: {fileID: 8176850699972695524, guid: b219c04f384e7f345bb8ae1fef443965, type: 3}
+      localOffset: {x: 0, y: 0.7, z: 0}
+      localEulerAngles: {x: 0, y: 0, z: 0}
+      scale: 0.55
+    duration:
+      prefab: {fileID: 2388291302154637720, guid: 07a977963523b3b4dbcaa27119f6b469, type: 3}
+      localOffset: {x: 0, y: 1.2, z: 0}
+      localEulerAngles: {x: 0, y: 0, z: 0}
+      scale: 0.55
+    fadeOutSeconds: 0.8
+  objectEntries:
+  - skillId: SK004
+    active:
+      prefab: {fileID: 2966977029160038046, guid: 49057b33ea71fbb4da4e8f02a8db9f28, type: 3}
+      localOffset: {x: 0, y: 0.02, z: 0}
+      localEulerAngles: {x: 0, y: 0, z: 0}
+      scale: 1.3
+    fadeOutSeconds: 0.8
+  - skillId: SK006
+    active:
+      prefab: {fileID: 94186211542482535, guid: 81a74a0aefeb7674ca32535d1a269b4a, type: 3}
+      localOffset: {x: 0, y: 0.02, z: 0}
+      localEulerAngles: {x: 0, y: 0, z: 0}
+      scale: 1.1
+    fadeOutSeconds: 0.8
