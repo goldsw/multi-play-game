@@ -58,6 +58,9 @@ namespace MushroomSurvival
             if (world.TryUse(NetworkObject, requested, facing.normalized))
             {
                 held.Value = ItemKind.None;
+                // Thrown items (apple, bucket) play the throw animation; the banana is only set down.
+                if (requested is ItemKind.Apple or ItemKind.Water)
+                    character.PlayCast(item: true);
                 inUse.Value = world.IsInUse(NetworkObject, requested);
             }
         }

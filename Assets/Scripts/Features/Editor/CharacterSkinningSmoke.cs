@@ -18,13 +18,13 @@ namespace MushroomSurvival
         private const float MaxAnimatedBoneOffset = 1.5f;
         private const float MinHeight = 0.3f, MaxHeight = 3f;
 
-        private static readonly string[] States = { "Idle", "Move", "Victory", "StatusEffect" };
+        private static readonly string[] States = { "Idle", "Move", "Victory", "StatusEffect", "Eliminated", "Throw" };
 
         private static string PathOf(Object asset) => asset == null ? "<null>" : AssetDatabase.GetAssetPath(asset);
 
         private static IEnumerable<string> AllFbx() => CharacterAnimatorSetup.Variants
             .SelectMany(variant => new[] { variant.Mesh, variant.Idle, variant.Move, variant.Victory })
-            .Append(CharacterAnimatorSetup.StunFbxPath).Distinct();
+            .Concat(CharacterAnimatorSetup.SharedFbx).Distinct();
 
         public static void Table()
         {

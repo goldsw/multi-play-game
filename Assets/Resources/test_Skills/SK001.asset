@@ -14,7 +14,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.SkillDefinition
   skillId: SK001
   skillIcon: {fileID: 21300000, guid: 29cf97eb1f1f46ac94cce15263299645, type: 3}
-  skillIcon: {fileID: 0}
   skillRangeEnum: 2
   skillRange: 10
   targetCircleRadius: 0.75
@@ -31,4 +30,5 @@ MonoBehaviour:
     ready: {fileID: 21300000, guid: 4bbb948f053efc5269392a7ffbe045a4, type: 3}
     inUse: {fileID: 21300000, guid: 1b2aab44ed981f5cb0a9300e0d65ddba, type: 3}
     cooldown: {fileID: 21300000, guid: 92e0067f8c247206f579bc41c0b83875, type: 3}
+  animationClip: {fileID: -203655887218126122, guid: c12400b809eb5cc4a88e17c0053750e9, type: 3}
   instantUsingSeconds: 0.3

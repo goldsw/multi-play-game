@@ -25,7 +25,17 @@ namespace MushroomSurvival
         private const string OverrideFolder = Folder + "/Overrides";
         private const string ModelFolder = "Assets/ClientUI/Models";
         private const float RigScale = 0.49f;
-        public const string StunFbxPath = Folder + "/Effects/stun.fbx";
+        private const string StatFolder = Folder + "/Stats";
+        private const string SkillFolder = "Assets/Resources/test_Skills";
+        // Skills that throw or shoot a projectile play the shared throw clip (dog_Shoot): SK001 dog projectile, SK002 fish projectile.
+        private static readonly string[] ThrowSkills = { "SK001", "SK002" };
+        public const string StunFbxPath = StatFolder + "/stun.fbx";
+        public const string DeathFbxPath = StatFolder + "/dog_Death.fbx";
+        public const string ThrowFbxPath = StatFolder + "/dog_Shoot.fbx";
+        public const string CrouchFbxPath = StatFolder + "/dog_Crouch.fbx";
+
+        // Clips shared by every character through the Humanoid avatar (made from the dog rig).
+        public static readonly string[] SharedFbx = { StunFbxPath, DeathFbxPath, ThrowFbxPath, CrouchFbxPath };
 
         private static readonly string[] Slots =
         {
@@ -126,7 +136,7 @@ namespace MushroomSurvival
         public static void ImportAll()
         {
             foreach (var path in Variants.SelectMany(variant => new[] { variant.Mesh, variant.Idle, variant.Move, variant.Victory })
-                         .Append(StunFbxPath).Distinct())
+                         .Concat(SharedFbx).Distinct())
                 ImportFbx(path);
             AssetDatabase.SaveAssets();
             if (Application.isBatchMode)
@@ -139,10 +149,13 @@ namespace MushroomSurvival
             foreach (var path in Variants.SelectMany(variant => new[] { variant.Mesh, variant.Idle, variant.Move, variant.Victory })
                          .Distinct())
                 ImportFbx(path);
-
-            ImportFbx(StunFbxPath);
+            foreach (var path in SharedFbx)
+                ImportFbx(path);
             var baseController = BuildBaseController();
-            ApplySharedStun(baseController);
+            EnsureThrowState(baseController);
+            ApplySharedClip(baseController, "StatusEffect", StunFbxPath, CharacterAnimator.StatusEffectSlot);
+            ApplySharedClip(baseController, "Eliminated", DeathFbxPath, CharacterAnimator.EliminatedSlot);
+            ApplySharedClip(baseController, "Throw", ThrowFbxPath, CharacterAnimator.ThrowSlot);
             foreach (var variant in Variants)
             {
                 var controller = BuildOverride(variant, baseController);
@@ -151,6 +164,7 @@ namespace MushroomSurvival
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
+            LinkSkillClips();
             LinkCatalog();
             LinkLobbyScene();
             AssetDatabase.SaveAssets();
@@ -170,6 +184,9 @@ namespace MushroomSurvival
             if (file.EndsWith("Dancing")) return "Dancing";
             // The shared stun clip is named after the StatusEffect slot, so it is the slot's default clip (see ApplySharedStun).
             if (file == "stun") return CharacterAnimator.StatusEffectSlot;
+            // Death and throw are the default clips of the Eliminated and Throw states, named after their slots.
+            if (fbxPath == DeathFbxPath) return CharacterAnimator.EliminatedSlot;
+            if (fbxPath == ThrowFbxPath) return CharacterAnimator.ThrowSlot;
             return file;
         }
 
@@ -209,9 +226,11 @@ namespace MushroomSurvival
             {
                 var clip = clips[0];
                 clip.name = ClipNameFor(path);
-                // Idle, Run and the victory dance are all played as loops (the Victory state holds until reset).
-                clip.loopTime = true;
-                clip.loopPose = true;
+                // Idle, Run and the victory dance are played as loops (the Victory state holds until reset).
+                // Death plays once and holds its last frame; the throw plays once inside the Throw state.
+                bool once = path == DeathFbxPath || path == ThrowFbxPath;
+                clip.loopTime = !once;
+                clip.loopPose = !once;
                 // The character is moved by its transform, so the pose is baked into place.
                 clip.lockRootRotation = true;
                 clip.lockRootHeightY = true;
@@ -252,28 +271,49 @@ namespace MushroomSurvival
             importer.SaveAndReimport();
         }
 
-        // The StatusEffect state plays the shared stun clip. The clip carries the slot's name, so each override
-        // controller sees it as an (empty) Anim_StatusEffect slot: a character-specific stun clip overrides it later.
-        private static void ApplySharedStun(AnimatorController controller)
+        // A state plays a shared clip (stun, death, throw) as its default. The clip carries the slot's name, so each
+        // override controller sees it as an (empty) slot: a character-specific clip overrides it later.
+        private static void ApplySharedClip(AnimatorController controller, string stateName, string fbxPath, string slot)
         {
-            var stun = LoadClip(StunFbxPath);
-            if (stun == null)
+            var shared = LoadClip(fbxPath);
+            if (shared == null)
             {
-                Debug.LogError("CharacterAnimatorSetup: missing " + StunFbxPath);
+                Debug.LogError("CharacterAnimatorSetup: missing " + fbxPath);
                 return;
             }
-            var status = controller.layers[0].stateMachine.states
-                .Select(entry => entry.state).FirstOrDefault(state => state.name == "StatusEffect");
-            if (status == null || status.motion == stun)
+            var target = controller.layers[0].stateMachine.states
+                .Select(entry => entry.state).FirstOrDefault(state => state.name == stateName);
+            if (target == null || target.motion == shared)
                 return;
-            var placeholder = AssetDatabase.LoadAssetAtPath<AnimationClip>($"{SlotFolder}/{CharacterAnimator.StatusEffectSlot}.anim");
+            var placeholder = AssetDatabase.LoadAssetAtPath<AnimationClip>($"{SlotFolder}/{slot}.anim");
             // Only the empty placeholder is replaced: an authored clip in the base state stays.
-            if (status.motion == null || status.motion == placeholder)
+            if (target.motion == null || target.motion == placeholder)
             {
-                status.motion = stun;
+                target.motion = shared;
                 EditorUtility.SetDirty(controller);
                 AssetDatabase.SaveAssets();
             }
+        }
+
+        // The Throw state (thrown items) exists next to Skill: its own trigger, same priority and exit behaviour.
+        private static void EnsureThrowState(AnimatorController controller)
+        {
+            var machine = controller.layers[0].stateMachine;
+            if (machine.states.Any(entry => entry.state.name == "Throw"))
+                return;
+            if (controller.parameters.All(parameter => parameter.name != "Throw"))
+                controller.AddParameter("Throw", AnimatorControllerParameterType.Trigger);
+            var throwState = machine.AddState("Throw", new Vector3(300f, Slots.Length * 60f - 100f));
+            throwState.writeDefaultValues = true;
+            var idle = machine.states.Select(entry => entry.state).First(state => state.name == "Idle");
+            AnyTo(machine, throwState, 0.05f, true,
+                (AnimatorConditionMode.If, "Throw", 0f), (AnimatorConditionMode.IfNot, "Stunned", 0f),
+                (AnimatorConditionMode.IfNot, "Eliminated", 0f), (AnimatorConditionMode.IfNot, "Victory", 0f));
+            var exit = throwState.AddTransition(idle);
+            exit.hasExitTime = true;
+            exit.exitTime = 1f;
+            exit.duration = 0.1f;
+            EditorUtility.SetDirty(controller);
         }
 
         private static AnimatorController BuildBaseController()
@@ -449,6 +489,27 @@ namespace MushroomSurvival
         private static Variant VariantFor(ClientCharacterId id, bool skin) =>
             Variants.FirstOrDefault(variant => variant.MenuId == id && variant.Skin == skin);
 
+
+        // Throwing skills play the shared throw clip in the Skill state; only an empty clip is filled.
+        private static void LinkSkillClips()
+        {
+            var clip = LoadClip(ThrowFbxPath);
+            if (clip == null)
+                return;
+            foreach (var id in ThrowSkills)
+            {
+                var skill = AssetDatabase.LoadAssetAtPath<SkillDefinition>($"{SkillFolder}/{id}.asset");
+                if (skill == null)
+                    continue;
+                var serialized = new SerializedObject(skill);
+                var property = serialized.FindProperty("animationClip");
+                if (property.objectReferenceValue != null)
+                    continue;
+                property.objectReferenceValue = clip;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(skill);
+            }
+        }
 
         // Catalog skin models: static OBJ models are swapped for the rigged prefabs, linked values are kept.
         private static void LinkCatalog()
