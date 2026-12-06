@@ -18,6 +18,9 @@ namespace MushroomSurvival.Editor
         public const string PrefabPath = "Assets/Prefabs/MAP/MAP.prefab";
         public const string RootName = "MAP";
         public const string BlockerRootName = "MapRiverBlockers";
+        public const string BoundaryRootName = "MapBoundary";
+        public const string RimRootName = "MapRim";
+        public const string OuterGroundName = "MapOuterGround";
         private const string GroundName = "Ground";
         private const string BorderName = "Boarder"; // sic: the prefab's spelling
         private const float Cell = 1f;
@@ -59,13 +62,19 @@ namespace MushroomSurvival.Editor
             map.transform.position += Vector3.up * (ground.y - LandHeight(map));
             Physics.SyncTransforms();
 
-            var old = scene.GetRootGameObjects().FirstOrDefault(root => root.name == BlockerRootName);
-            if (old != null)
-                Object.DestroyImmediate(old);
+            foreach (var name in new[] { BlockerRootName, BoundaryRootName, RimRootName, OuterGroundName })
+            {
+                var old = scene.GetRootGameObjects().FirstOrDefault(root => root.name == name);
+                if (old != null)
+                    Object.DestroyImmediate(old);
+            }
+            BuildOuterGround(scene, map);
+            BuildRim(scene, map);
             if (matchRules)
             {
                 MarkSurfaces(map);
                 BuildRiverRules(scene, map);
+                BuildBoundary(scene, map);
             }
             EditorUtility.SetDirty(map);
             return map;
@@ -165,6 +174,136 @@ namespace MushroomSurvival.Editor
                 AddRamp(rampRoot.transform, max.x, (min.z + max.z) * 0.5f, max.z - min.z, land, rise, west: false);
             }
             Physics.SyncTransforms();
+        }
+
+        // Grass beyond the map's border, so the camera never sees the empty backdrop at the edge. Four strips around the
+        // map rather than one big plane, which would cover the river.
+        private static void BuildOuterGround(Scene scene, GameObject map)
+        {
+            if (!TryBorderFaces(map, out _, out var outer))
+                return;
+            var root = new GameObject(OuterGroundName);
+            SceneManager.MoveGameObjectToScene(root, scene);
+            float y = LandHeight(map) - 0.02f;
+            const float reach = 60f;
+            float west = outer.x - reach, east = outer.y + reach, north = outer.z + reach, south = outer.w - reach;
+            Strip(root.transform, "North", west, east, outer.z - 0.5f, north, y);
+            Strip(root.transform, "South", west, east, south, outer.w + 0.5f, y);
+            Strip(root.transform, "West", west, outer.x + 0.5f, outer.w, outer.z, y);
+            Strip(root.transform, "East", outer.y - 0.5f, east, outer.w, outer.z, y);
+        }
+
+        private static void Strip(Transform parent, string name, float x0, float x1, float z0, float z1, float y)
+        {
+            var plane = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            plane.name = name;
+            Object.DestroyImmediate(plane.GetComponent<Collider>());
+            plane.transform.SetParent(parent, false);
+            plane.transform.position = new Vector3((x0 + x1) * 0.5f, y, (z0 + z1) * 0.5f);
+            plane.transform.localScale = new Vector3((x1 - x0) / 10f, 1f, (z1 - z0) / 10f);
+            plane.GetComponent<Renderer>().sharedMaterial =
+                ToonMaterialSetup.LoadOrCreate(ToonMaterialSetup.OuterGroundPath, ToonMaterialSetup.OuterGroundColor);
+        }
+
+        // The inner and outer faces of the map's own border pieces (west, east, north, south).
+        private static bool TryBorderFaces(GameObject map, out Vector4 inner, out Vector4 outer)
+        {
+            inner = outer = default;
+            var border = map.transform.Find(BorderName);
+            if (border == null)
+                return false;
+            Bounds Part(string name) => border.Find(name).GetComponent<Collider>().bounds;
+            var west = Part("Boarder_Left");
+            var east = Part("Boarder_Right");
+            var north = Part("Boarder_Upper");
+            var south = Part("Boarder_Down");
+            inner = new Vector4(west.max.x, east.min.x, north.min.z, south.max.z);
+            outer = new Vector4(west.min.x, east.max.x, north.max.z, south.min.z);
+            return true;
+        }
+
+        // Invisible, tall walls just inside the map's own border: nothing walks, flies or rolls out of the map. They are
+        // Border surfaces, so projectiles and items that touch them are removed like at any other border.
+        private static void BuildBoundary(Scene scene, GameObject map)
+        {
+            if (!TryBorderFaces(map, out var inner, out _))
+                throw new System.InvalidOperationException("The map has no border pieces to build the boundary from.");
+            float land = LandHeight(map);
+            const float thickness = 2f, height = 10f;
+            var root = new GameObject(BoundaryRootName);
+            SceneManager.MoveGameObjectToScene(root, scene);
+            Surface(root, ItemSurfaceKind.Border);
+            float width = inner.y - inner.x + 2f * thickness, depth = inner.z - inner.w + 2f * thickness;
+            AddWall(root.transform, "West", new Vector3(inner.x - thickness * 0.5f, land + height * 0.5f - 1f, (inner.z + inner.w) * 0.5f),
+                new Vector3(thickness, height, depth));
+            AddWall(root.transform, "East", new Vector3(inner.y + thickness * 0.5f, land + height * 0.5f - 1f, (inner.z + inner.w) * 0.5f),
+                new Vector3(thickness, height, depth));
+            AddWall(root.transform, "North", new Vector3((inner.x + inner.y) * 0.5f, land + height * 0.5f - 1f, inner.z + thickness * 0.5f),
+                new Vector3(width, height, thickness));
+            AddWall(root.transform, "South", new Vector3((inner.x + inner.y) * 0.5f, land + height * 0.5f - 1f, inner.w - thickness * 0.5f),
+                new Vector3(width, height, thickness));
+            Physics.SyncTransforms();
+        }
+
+        private static void AddWall(Transform parent, string name, Vector3 center, Vector3 size)
+        {
+            var wall = new GameObject(name + "Wall");
+            wall.transform.SetParent(parent, false);
+            wall.transform.position = center;
+            wall.AddComponent<BoxCollider>().size = size;
+        }
+
+        private static readonly string[] RimTrees =
+            { "Tree001", "Tree002", "Tree003", "Tree004", "Tree005" };
+        private static readonly string[] RimStones = { "Stone001", "Stone002", "Stone003" };
+        private const float SouthStoneLimit = -6f;
+        private const string PropFolder = "Assets/Resources/Models/Maps/";
+
+        // Two rows of trees and stones around the outside of the map's border: scenery only, without colliders, so the
+        // invisible walls alone decide where a player can go.
+        private static void BuildRim(Scene scene, GameObject map)
+        {
+            if (!TryBorderFaces(map, out _, out var outer))
+                return;
+            var root = new GameObject(RimRootName);
+            SceneManager.MoveGameObjectToScene(root, scene);
+            root.transform.position = new Vector3(0f, 0f, (outer.z + outer.w) * 0.5f); // the rim's own centre line
+            var random = new System.Random(20260607);
+            float land = LandHeight(map);
+            foreach (var (offset, step, sideScale) in new[] { (1.6f, 3.2f, 1f), (5.2f, 4.6f, 1.25f) })
+            {
+                // Each side runs past the corners so the rows join into a ring.
+                for (float x = outer.x - offset; x <= outer.y + offset; x += step)
+                {
+                    Prop(root.transform, x + Jitter(random), land, outer.z + offset + Jitter(random), random, sideScale);
+                    Prop(root.transform, x + Jitter(random), land, outer.w - offset + Jitter(random), random, sideScale);
+                }
+                for (float z = outer.w - offset + step; z < outer.z + offset; z += step)
+                {
+                    Prop(root.transform, outer.x - offset + Jitter(random), land, z + Jitter(random), random, sideScale);
+                    Prop(root.transform, outer.y + offset + Jitter(random), land, z + Jitter(random), random, sideScale);
+                }
+            }
+        }
+
+        private static float Jitter(System.Random random) => (float)(random.NextDouble() - 0.5) * 1.2f;
+
+        // The camera looks from the south, so tall trees there would stand in front of the players: low stones only.
+        private static void Prop(Transform parent, float x, float land, float z, System.Random random, float scale)
+        {
+            bool nearCamera = z < parent.position.z + SouthStoneLimit;
+            bool tree = !nearCamera && random.NextDouble() < 0.6;
+            var names = tree ? RimTrees : RimStones;
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(PropFolder + names[random.Next(names.Length)] + ".fbx");
+            if (model == null)
+                return;
+            var item = (GameObject)PrefabUtility.InstantiatePrefab(model, parent.gameObject.scene);
+            item.transform.SetParent(parent, false);
+            item.transform.position = new Vector3(x, land, z);
+            // The models are authored Z-up, like the map's own props (X 270), and turn around the vertical axis.
+            item.transform.rotation = Quaternion.Euler(0f, (float)random.NextDouble() * 360f, 0f) * Quaternion.Euler(270f, 0f, 0f);
+            float size = (tree ? 1.3f : nearCamera ? 0.9f : 1.2f) * scale * (0.8f + (float)random.NextDouble() * 0.5f);
+            item.transform.localScale = Vector3.one * size;
         }
 
         private static Vector3 Corner(float originX, float originZ, int column, int row) =>

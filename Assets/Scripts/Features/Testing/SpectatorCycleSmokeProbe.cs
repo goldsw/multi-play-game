@@ -134,7 +134,7 @@ namespace MushroomSurvival
             var camera = follow.GetComponent<Camera>();
             follow.enabled = false;
             camera.orthographic = true;
-            camera.orthographicSize = 19f;
+            camera.orthographicSize = 26f;
             camera.transform.SetPositionAndRotation(new Vector3(0f, 40f, -6f), Quaternion.Euler(80f, 0f, 0f));
             yield return Shoot(directory, "ingame_overview_peer0");
             follow.enabled = true;

@@ -17,6 +17,7 @@ namespace MushroomSurvival.Editor
         public const string ArenaWallPath = Folder + "/ArenaWall.mat";
         public const string MapGroundPath = Folder + "/MapGround.mat";
         public const string MapPropsPath = Folder + "/MapProps.mat";
+        public const string OuterGroundPath = Folder + "/MapOuterGround.mat";
         public const string ItemCratePath = Folder + "/ItemCrate.mat";
         public const string ItemCrateOutlinePath = Folder + "/ItemCrateOutline.mat";
         private const string GroundTexturePath = "Assets/Resources/Models/Maps/Map_BaseColor.png";
@@ -24,6 +25,7 @@ namespace MushroomSurvival.Editor
         private const string PropTexturePath = "Assets/Resources/Models/Maps/Ob_low_DefaultMaterial_BaseColor.png";
         public const string CubePlayerPath = "Assets/Resources/Models/Characters/CubePlayer.mat";
         public const string ArenaPath = "Assets/Resources/Models/Maps_LEGACY/Arena.mat";
+        public static readonly Color OuterGroundColor = new(0.62f, 0.82f, 0.28f);
         public static readonly Color ArenaColor = new(0.66f, 0.8f, 0.54f);
         public static readonly Color ResultStepColor = new(0.96f, 0.86f, 0.66f);
         public static readonly Color ArenaWallColor = new(0.9f, 0.76f, 0.54f);
@@ -36,6 +38,7 @@ namespace MushroomSurvival.Editor
             (ArenaWallPath, ArenaWallColor, null),
             (MapGroundPath, Color.white, GroundTexturePath),
             (MapPropsPath, Color.white, PropTexturePath),
+            (OuterGroundPath, OuterGroundColor, null),
             (ItemCratePath, Color.white, PropTexturePath),
             (ItemCrateOutlinePath, Color.white, null),
         };
@@ -92,6 +95,7 @@ namespace MushroomSurvival.Editor
             { ArenaWallPath, Block },
             { MapGroundPath, Map },
             { MapPropsPath, Map },
+            { OuterGroundPath, Map },
             { ItemCratePath, Crate },
             { ItemCrateOutlinePath, CrateOutline },
         };
