@@ -284,7 +284,7 @@ namespace MushroomSurvival
             CheckNotice("VictoryEmptyNotice", "새 승리 모션 준비 중");
             yield return Click("PoseCard_0");
             yield return new WaitForSeconds(0.5f);
-            Check(!presenter.IsPosing, "the default pose has no clip");
+            Check(presenter.IsPosing, "the default pose plays the character's own Victory clip (Dancing)");
             yield return Shot("victory-motion.png");
             yield return Click("Button_Close");
             Check(presenter.ShownModel == null && menu.isActiveAndEnabled, "closing the victory window");

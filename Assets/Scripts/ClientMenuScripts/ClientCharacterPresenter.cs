@@ -94,10 +94,18 @@ namespace MushroomSurvival.ClientUI
             if (previewCamera != null) previewCamera.enabled = false;
         }
 
-        // 기본 포즈(index가 음수)는 클립 없이 그대로 둡니다.
+        // 기본 포즈(index가 음수)는 모델의 컨트롤러에 있는 캐릭터·스킨 고유의 Victory 클립(Dancing)을 춥니다.
+        // 클립이 없으면 기본 자세로 둡니다. 인덱스가 있는 포즈는 VictoryPoseCatalog의 클립이 우선입니다.
         private bool PlayPose(ClientCosmeticDefinition pose)
         {
-            if (pose == null || pose.victoryPoseIndex < 0) return false;
+            if (pose == null) return false;
+            if (pose.victoryPoseIndex < 0)
+            {
+                var animator = shown.GetComponentInChildren<Animator>(true);
+                return animator != null &&
+                    CharacterAnimator.TryGetVictoryClip(animator.runtimeAnimatorController, out var victory) &&
+                    shown.AddComponent<ResultMotionPlayer>().Play(victory);
+            }
             if (victoryPoses == null || !victoryPoses.TryGetVictoryPose(pose.victoryPoseIndex, out var clip))
             {
                 Debug.LogWarning($"Victory pose '{pose.id}' has no clip at index {pose.victoryPoseIndex}; showing the default pose.", this);

@@ -100,7 +100,12 @@ namespace MushroomSurvival
             if (rank != 1)
                 return catalog.DeathMotion;
             int index = definition != null ? definition.VictoryPoseIndex : 0;
-            return catalog.TryGetVictoryPose(index, out var pose) ? pose : null;
+            if (catalog.TryGetVictoryPose(index, out var pose))
+                return pose;
+            // No catalog clip: the character's own Victory clip (Dancing). Skin is not known to the result scene yet,
+            // so this is the default skin's. It only plays once the podium model has an Animator (it is a cube today).
+            return definition != null && CharacterAnimator.TryGetVictoryClip(definition.AnimatorController, out var dance)
+                ? dance : null;
         }
 
         private CharacterDefinition FindDefinition(int characterId)

@@ -46,6 +46,21 @@ namespace MushroomSurvival
         public Animator Animator => animator;
         public float Speed { get; private set; }
 
+        // The Victory clip (Dancing) a character's override controller plays, or false when the slot is empty.
+        public static bool TryGetVictoryClip(RuntimeAnimatorController controller, out AnimationClip clip)
+        {
+            clip = null;
+            if (controller is AnimatorOverrideController overrideController)
+            {
+                var pairs = new List<KeyValuePair<AnimationClip, AnimationClip>>();
+                overrideController.GetOverrides(pairs);
+                foreach (var pair in pairs)
+                    if (pair.Key != null && pair.Key.name == VictorySlot && pair.Value != null && !pair.Value.empty)
+                        clip = pair.Value;
+            }
+            return clip != null;
+        }
+
         private void Awake()
         {
             state = GetComponent<CharacterStateMachine>();
@@ -196,15 +211,17 @@ namespace MushroomSurvival
 
         private bool Has(int hash) => animator != null && animator.runtimeAnimatorController != null && parameters.Contains(hash);
 
-        // StatusEffect has no art of its own yet: it shows the Idle clip until a clip is authored.
+        // StatusEffect and Eliminated have no art of their own yet: they show the Idle clip until a clip is authored.
         private void ApplyStatusEffectFallback()
         {
-            var statusClip = GetSlot(StatusEffectSlot);
-            if (statusClip == null || statusClip.empty)
+            var idle = GetSlot(IdleSlot);
+            if (idle == null)
+                return;
+            foreach (var slot in new[] { StatusEffectSlot, EliminatedSlot })
             {
-                var idle = GetSlot(IdleSlot);
-                if (idle != null)
-                    SetSlot(StatusEffectSlot, idle);
+                var clip = GetSlot(slot);
+                if (clip == null || clip.empty)
+                    SetSlot(slot, idle);
             }
         }
 

@@ -49,19 +49,19 @@ MonoBehaviour:
     modelPrefab: {fileID: 0}
     characterModels:
     - character: 0
-      modelPrefab: {fileID: 919132149155446097, guid: dd64c4bd24372b84aaad8580dbca3f02, type: 3}
+      modelPrefab: {fileID: 2445942755557747207, guid: cc035a39a61821c438f1ba362108bc93, type: 3}
       displayName: 
       soundSet: {fileID: 11400000, guid: 4d7c7889f5c128b40b80333693613b3c, type: 2}
     - character: 1
-      modelPrefab: {fileID: 919132149155446097, guid: 90dafbc09ffb4a10bbffef8e487d5927, type: 3}
+      modelPrefab: {fileID: 5394620542522448562, guid: a3879fc82799ebd47a15cb15b5b3741f, type: 3}
       displayName: 
       soundSet: {fileID: 11400000, guid: 68cb1fd392fa3c74a9575968be16ca85, type: 2}
     - character: 2
-      modelPrefab: {fileID: 919132149155446097, guid: 3f10438e5d0d419c8915353eff15594e, type: 3}
+      modelPrefab: {fileID: 6085522596336622939, guid: 6088597f09f9cae4aa30ef43ce589cac, type: 3}
       displayName: 
       soundSet: {fileID: 11400000, guid: c6e479f203c863d4e836c04ac02f4872, type: 2}
     - character: 3
-      modelPrefab: {fileID: 919132149155446097, guid: 06aa63ee3f9243e98d8b324b901307ab, type: 3}
+      modelPrefab: {fileID: 1314876312174469424, guid: b1f6508da5c2ba64ca0d170c8db6603f, type: 3}
       displayName: 
       soundSet: {fileID: 11400000, guid: 8d6384d64e5ff424bae218dfe133e4cb, type: 2}
     badges:
@@ -107,19 +107,19 @@ MonoBehaviour:
     modelPrefab: {fileID: 0}
     characterModels:
     - character: 0
-      modelPrefab: {fileID: 2841530106837981528, guid: 4b59338c503b51141a16b05e2ba2e535, type: 3}
+      modelPrefab: {fileID: 3702560254594373986, guid: 7413e08b501d5034d832b2a3675e5bdc, type: 3}
       displayName: XXX
       soundSet: {fileID: 11400000, guid: 3b5838093da17a348a16900d66f93ec4, type: 2}
     - character: 1
-      modelPrefab: {fileID: 1043661107473314877, guid: a33fa0c877c3d1c4d840af6547e45010, type: 3}
+      modelPrefab: {fileID: 5842015196601734655, guid: 11cb6fadb73688540b64aca7e2b74d08, type: 3}
       displayName: "\uB0D0\uBBF8"
       soundSet: {fileID: 11400000, guid: 979c0a994ca4ab54b89a7504a03ae2eb, type: 2}
     - character: 2
-      modelPrefab: {fileID: 3314059390001932492, guid: c4e27221327238844a2aa32854c045b7, type: 3}
+      modelPrefab: {fileID: 4352182501984680166, guid: a05ff4035bd936146be23f3c73004a44, type: 3}
       displayName: "\uBCF4\uB2C8"
       soundSet: {fileID: 11400000, guid: aaff71f551a0911448b73bc7ff7d1f28, type: 2}
     - character: 3
-      modelPrefab: {fileID: 9217999179819220017, guid: 9da54acc5cf63b842a986fce05407d8d, type: 3}
+      modelPrefab: {fileID: 1718831704494047957, guid: d1e37e6273adb9f45bf011f6b5841dda, type: 3}
       displayName: "\uACE0\uB77C\uD30C\uB355"
       soundSet: {fileID: 11400000, guid: c5a979749c3d12543b4215725ea60db3, type: 2}
     badges:
