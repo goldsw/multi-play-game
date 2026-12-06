@@ -87,6 +87,13 @@ namespace MushroomSurvival.Editor
         {
             { CubePlayerPath, CubeCharacter },
             { "Assets/ClientUI/Models/Dog/DogPreviewMaterial.mat", ModelCharacter },
+            { "Assets/ClientUI/Models/Dog/DogSkinPreviewMaterial.mat", ModelCharacter },
+            { "Assets/ClientUI/Models/Cat/CatPreviewMaterial.mat", ModelCharacter },
+            { "Assets/ClientUI/Models/Cat/CatSkinPreviewMaterial.mat", ModelCharacter },
+            { "Assets/ClientUI/Models/Bunny/BunnyPreviewMaterial.mat", ModelCharacter },
+            { "Assets/ClientUI/Models/Bunny/BunnySkinPreviewMaterial.mat", ModelCharacter },
+            { "Assets/ClientUI/Models/Duck/DuckPreviewMaterial.mat", ModelCharacter },
+            { "Assets/ClientUI/Models/Duck/DuckSkinPreviewMaterial.mat", ModelCharacter },
             { "Assets/Resources/test_Items/ItemBox.mat", Prop },
             { "Assets/Resources/test_Items/ItemBoxLid.mat", Prop },
             { ArenaPath, Map },

@@ -106,8 +106,6 @@ namespace MushroomSurvival.ClientUI
         [SerializeField] private Text shopPreviewTitle;
         [Tooltip("분류 번호(ClientCosmeticKind) 순서의 상점 탭 버튼입니다. 없는 분류는 비워 둡니다.")]
         [SerializeField] private Button[] shopTabButtons = Array.Empty<Button>();
-        [SerializeField] private GameObject shopChatButtonRoot;
-        [SerializeField] private GameObject shopLeaveButtonRoot;
         [Tooltip("Inspector에 지정하지 않으면 상점 페이지 안의 기존 ScrollRect를 찾아 사용합니다.")]
         [SerializeField] private ScrollRect shopScrollRect;
 
@@ -417,7 +415,7 @@ namespace MushroomSurvival.ClientUI
             var skin = visibleSkins[slotIndex];
             if (!economy.Owns(skin.id))
             {
-                if (lobbyStatus != null) lobbyStatus.text = $"{skin.displayName}은(는) 잠겨 있습니다. 상점에서 구매하세요.";
+                if (lobbyStatus != null) lobbyStatus.text = $"{skin.DisplayNameFor(SelectedCharacter)}은(는) 잠겨 있습니다. 상점에서 구매하세요.";
                 return;
             }
             economy.TryEquip(skin.id, out var message);
@@ -452,7 +450,7 @@ namespace MushroomSurvival.ClientUI
                 var badged = PresentBadge(slot.badge, slot.selectionRing, skin.BadgeFor(character), owned, equipped);
                 if (slot.label != null)
                 {
-                    slot.label.text = skin.displayName;
+                    slot.label.text = skin.DisplayNameFor(character);
                     slot.label.gameObject.SetActive(!badged);
                 }
                 if (slot.statusLabel != null)
@@ -590,7 +588,7 @@ namespace MushroomSurvival.ClientUI
             previewAudio.clip = selectedCosmetic.previewAudio;
             previewAudio.volume = MushroomSurvival.GameAudioSettings.EffectsVolume;
             previewAudio.Play();
-            SetNotice(selectedCosmetic.displayName + " 미리 듣기");
+            SetNotice(selectedCosmetic.DisplayNameFor(SelectedCharacter) + " 미리 듣기");
         }
 
         // 승리 모션 창을 열어 장착한 모션을 보여 줍니다.
@@ -688,8 +686,6 @@ namespace MushroomSurvival.ClientUI
             if (roomButtonLabel != null) roomButtonLabel.text = inOtherRoom ? "방 나가기" : "방 찾기";
             SetActiveIfAssigned(roomMessageButtonRoot, isLobby);
             SetActiveIfAssigned(chatPreviewRoot, isLobby);
-            SetActiveIfAssigned(shopLeaveButtonRoot, isLobby);
-            SetActiveIfAssigned(shopChatButtonRoot, isLobby);
 
             // 방은 앱 실행 시 자동으로 열립니다. 이 버튼은 방장의 시작, 또는 실패했을 때의 재시도입니다.
             // 게스트에게는 인원만 보여 주고 누를 수 없습니다.
@@ -822,7 +818,7 @@ namespace MushroomSurvival.ClientUI
             {
                 var profile = profiles.Profile;
                 var loadout = profile.LoadoutFor(character.id);
-                characterDetails.text = $"{character.displayName}\n{character.description}\n고유 스킬 보유: {(character.hasAssignedSkill ? "보유" : "미보유")}\n스킨: {CosmeticName(loadout?.equippedSkinId)} · 사운드: {CosmeticName(loadout?.equippedVoiceId)} · 승리 포즈: {CosmeticName(loadout?.equippedVictoryPoseId)}";
+                characterDetails.text = $"{character.displayName}\n{character.description}\n고유 스킬 보유: {(character.hasAssignedSkill ? "보유" : "미보유")}\n스킨: {CosmeticName(loadout?.equippedSkinId, character.id)} · 사운드: {CosmeticName(loadout?.equippedVoiceId)} · 승리 포즈: {CosmeticName(loadout?.equippedVictoryPoseId)}";
             }
             if (characterPortrait != null && character.portrait != null) characterPortrait.sprite = character.portrait;
             RefreshCharacterSlots(character);
@@ -923,7 +919,7 @@ namespace MushroomSurvival.ClientUI
 
             var posing = characterPresenter.Show(character, skin, pose);
             var name = catalog.FindCharacter(character)?.displayName;
-            var title = $"{name} · {(pose != null ? pose.displayName : skin != null ? skin.displayName : "기본")}";
+            var title = $"{name} · {(pose != null ? pose.displayName : skin != null ? skin.DisplayNameFor(character) : "기본")}";
             if (pose != null && pose.victoryPoseIndex >= 0 && !posing)
                 title += "\n모션 클립이 아직 없어 기본 자세로 보여 줍니다.";
             if (currentPage == 2)
@@ -956,7 +952,7 @@ namespace MushroomSurvival.ClientUI
                 if (slot.root != null) slot.root.SetActive(hasItem);
                 if (!hasItem) continue;
                 var item = visibleCosmetics[i];
-                if (slot.label != null) slot.label.text = item.displayName;
+                if (slot.label != null) slot.label.text = item.DisplayNameFor(profiles.Profile.selectedCharacter);
                 var badged = PresentBadge(slot.badge, slot.selectionRing,
                     item.BadgeFor(profiles.Profile.selectedCharacter), economy != null && economy.Owns(item.id), false);
                 if (slot.icon != null)
@@ -1042,7 +1038,7 @@ namespace MushroomSurvival.ClientUI
                 return;
             }
             var state = economy.Owns(selectedCosmetic.id) ? "보유 중" : $"가격: {selectedCosmetic.price:N0} 잎";
-            if (shopDetails != null) shopDetails.text = $"{selectedCosmetic.displayName}\n{selectedCosmetic.description}\n{state}";
+            if (shopDetails != null) shopDetails.text = $"{selectedCosmetic.DisplayNameFor(SelectedCharacter)}\n{selectedCosmetic.DescriptionFor(SelectedCharacter)}\n{state}";
             if (cosmeticPreviewImage != null && selectedCosmetic.previewSprite != null) cosmeticPreviewImage.sprite = selectedCosmetic.previewSprite;
             RefreshPurchaseButton(selectedCosmetic);
             RefreshEquipButton(selectedCosmetic);
@@ -1081,10 +1077,10 @@ namespace MushroomSurvival.ClientUI
         }
 
         // 코스메틱 ID를 이름으로 변환하며 찾지 못하면 기본값을 표시합니다.
-        private string CosmeticName(string id)
+        private string CosmeticName(string id, ClientCharacterId character = ClientCharacterId.Any)
         {
             var item = catalog.FindCosmetic(id);
-            return item != null ? item.displayName : "기본";
+            return item != null ? item.DisplayNameFor(character) : "기본";
         }
 
         // 프로필이 바뀌면 관련 메뉴 표시를 다시 갱신합니다.
