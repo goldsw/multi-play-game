@@ -112,6 +112,13 @@ namespace MushroomSurvival.ClientUI
             return modelPrefab;
         }
 
+        // The model a character shows while wearing this product, or null when it is not a skin or has no model.
+        // Lobby preview, shop preview, in-game players and the result podium all pick models through this rule.
+        public GameObject SkinModelFor(ClientCharacterId characterId)
+        {
+            return kind == ClientCosmeticKind.Skin ? ModelPrefabFor(characterId) : null;
+        }
+
         // 두 그림이 모두 연결된 아이콘만 반환합니다.
         public ClientSkinBadge BadgeFor(ClientCharacterId id)
         {
@@ -171,6 +178,34 @@ namespace MushroomSurvival.ClientUI
         {
             return FindCosmetic(skinId)?.SoundSetFor(characterId);
         }
+
+        // 스킨 ID와 캐릭터에 맞는 3D 모델 프리팹을 반환합니다. 스킨이 없거나 그 캐릭터의 모델이 없으면 기본 스킨의 모델이며,
+        // 그것도 없으면 null입니다. 로비·상점 미리보기, 인게임 플레이어, 결과 단상이 모두 이 규칙으로 모델을 고릅니다.
+        public GameObject ResolveModelPrefab(string skinId, ClientCharacterId characterId)
+        {
+            var model = FindCosmetic(skinId)?.SkinModelFor(characterId);
+            return model != null ? model : FindCosmetic(DefaultSkinId)?.SkinModelFor(characterId);
+        }
+
+        // 네트워크로 주고받는 RunnerCharacter ID와 메뉴의 캐릭터 ID를 서로 바꿉니다.
+        public static ClientCharacterId ToClientCharacterId(int runnerCharacterId) =>
+            ((MushroomSurvival.RunnerCharacter)runnerCharacterId) switch
+            {
+                MushroomSurvival.RunnerCharacter.Cat => ClientCharacterId.Cat,
+                MushroomSurvival.RunnerCharacter.Duck => ClientCharacterId.Duck,
+                MushroomSurvival.RunnerCharacter.Dog => ClientCharacterId.Dog,
+                MushroomSurvival.RunnerCharacter.Rabbit => ClientCharacterId.Rabbit,
+                _ => ClientCharacterId.Any
+            };
+
+        public static int ToRunnerCharacterId(ClientCharacterId character) => character switch
+        {
+            ClientCharacterId.Cat => (int)MushroomSurvival.RunnerCharacter.Cat,
+            ClientCharacterId.Duck => (int)MushroomSurvival.RunnerCharacter.Duck,
+            ClientCharacterId.Dog => (int)MushroomSurvival.RunnerCharacter.Dog,
+            ClientCharacterId.Rabbit => (int)MushroomSurvival.RunnerCharacter.Rabbit,
+            _ => (int)MushroomSurvival.RunnerCharacter.Cat
+        };
 
         // ID가 일치하는 코스메틱 정의를 반환합니다.
         public ClientCosmeticDefinition FindCosmetic(string id)

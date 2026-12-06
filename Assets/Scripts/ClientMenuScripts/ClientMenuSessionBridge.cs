@@ -47,6 +47,7 @@ namespace MushroomSurvival.ClientUI
             menu.RoomLeaveRequested += OnRoomLeaveRequested;
             menu.MatchStartRequested += OnMatchStartRequested;
             menu.CharacterSelectionChanged += OnCharacterSelectionChanged;
+            menu.SkinSelectionChanged += OnSkinSelectionChanged;
             sessionManager.StateChanged += OnSessionStateChanged;
             OnSessionStateChanged(sessionManager.State);
         }
@@ -197,6 +198,18 @@ namespace MushroomSurvival.ClientUI
                 }
             }
             menu.PresentTakenCharacters(taken, assigned);
+            SyncSkinOfAssignedCharacter(state);
+        }
+
+        // The host may have kept the character it assigned and ignored our pick, so the menu follows that character
+        // without a selection event. Its slot still has no skin then: tell the room which one we wear.
+        private void SyncSkinOfAssignedCharacter(MushroomSurvival.SessionData state)
+        {
+            if (state == null || state.Status != MushroomSurvival.SessionStatus.Lobby || networkManager == null ||
+                lobbyNetworkState == null || !lobbyNetworkState.TryGetSlot(networkManager.LocalClientId, out var slot))
+                return;
+            if (slot.CharacterId == ToRunnerCharacterId(menu.SelectedCharacter))
+                SendCharacterSelection(menu.SelectedCharacter);
         }
 
         private void OnCharacterSelectionChanged(ClientCharacterId selectedCharacter)
@@ -212,6 +225,12 @@ namespace MushroomSurvival.ClientUI
                 nextCharacterSelectionRetryAt = Time.realtimeSinceStartup + CharacterSelectionRetrySeconds;
             }
             SendCharacterSelection(selectedCharacter);
+        }
+
+        // 같은 캐릭터로 스킨만 바꿔도 방의 슬롯에 새 스킨 ID를 알립니다.
+        private void OnSkinSelectionChanged(string skinId)
+        {
+            if (menu != null) OnCharacterSelectionChanged(menu.SelectedCharacter);
         }
 
         private void SyncSelectedCharacterToLobby()
@@ -232,7 +251,7 @@ namespace MushroomSurvival.ClientUI
             if (IsCharacterSelectionReplicated(selectedCharacter))
                 return;
 
-            lobbyNetworkState.SelectCharacter(ToRunnerCharacterId(selectedCharacter));
+            lobbyNetworkState.SelectCharacter(ToRunnerCharacterId(selectedCharacter), SelectedSkinId);
         }
 
         private bool IsCharacterSelectionReplicated(ClientCharacterId selectedCharacter)
@@ -244,25 +263,22 @@ namespace MushroomSurvival.ClientUI
                 return false;
 
             int expectedCharacterId = ToRunnerCharacterId(selectedCharacter);
+            var expectedSkinId = MushroomSurvival.LobbySlotData.ToSkinId(SelectedSkinId);
             var slots = lobbyNetworkState.GetSlots();
             for (int index = 0; index < slots.Length; index++)
             {
                 var slot = slots[index];
                 if (slot.Occupied && slot.ClientId == networkManager.LocalClientId)
-                    return slot.CharacterId == expectedCharacterId;
+                    return slot.CharacterId == expectedCharacterId && slot.SkinId.Equals(expectedSkinId);
             }
 
             return false;
         }
 
-        private static int ToRunnerCharacterId(ClientCharacterId character) => character switch
-        {
-            ClientCharacterId.Cat => (int)MushroomSurvival.RunnerCharacter.Cat,
-            ClientCharacterId.Duck => (int)MushroomSurvival.RunnerCharacter.Duck,
-            ClientCharacterId.Dog => (int)MushroomSurvival.RunnerCharacter.Dog,
-            ClientCharacterId.Rabbit => (int)MushroomSurvival.RunnerCharacter.Rabbit,
-            _ => (int)MushroomSurvival.RunnerCharacter.Cat
-        };
+        // 메뉴가 고른 스킨의 카탈로그 ID입니다. 방의 슬롯에는 이 ID가 실려 모든 클라이언트가 같은 모델을 고릅니다.
+        private string SelectedSkinId => menu != null ? menu.EquippedSkinId : string.Empty;
+
+        private static int ToRunnerCharacterId(ClientCharacterId character) => ClientMenuCatalog.ToRunnerCharacterId(character);
 
         private void OnDestroy()
         {
@@ -273,6 +289,7 @@ namespace MushroomSurvival.ClientUI
                 menu.RoomLeaveRequested -= OnRoomLeaveRequested;
                 menu.MatchStartRequested -= OnMatchStartRequested;
                 menu.CharacterSelectionChanged -= OnCharacterSelectionChanged;
+                menu.SkinSelectionChanged -= OnSkinSelectionChanged;
             }
             if (sessionManager != null)
                 sessionManager.StateChanged -= OnSessionStateChanged;
