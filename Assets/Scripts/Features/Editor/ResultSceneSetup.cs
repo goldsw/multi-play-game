@@ -80,8 +80,6 @@ namespace MushroomSurvival.Editor
             Directory.CreateDirectory(DataFolder);
             var catalog = LoadOrCreate<VictoryPoseCatalog>(CatalogPath);
             var placeholder = LoadOrCreatePlaceholder();
-            var definitions = Enum.GetValues(typeof(RunnerCharacter)).Cast<RunnerCharacter>()
-                .Select(LoadOrCreateDefinition).ToArray();
 
             var podiumTransform = root.transform.Find("Podium");
             if (podiumTransform == null)
@@ -111,9 +109,8 @@ namespace MushroomSurvival.Editor
             SetFields(podium, ("rankSlots", Slots.Select(slot => (UnityEngine.Object)podiumTransform.Find(slot.Name)).ToArray()));
 
             var director = root.GetComponent<ResultSceneDirector>() ?? root.AddComponent<ResultSceneDirector>();
-            SetFields(director, ("podium", podium), ("catalog", catalog),
-                ("characters", definitions.Select(item => (UnityEngine.Object)item).ToArray()),
-                ("placeholderModel", placeholder));
+            SetFields(director, ("podium", podium), ("catalog", catalog), ("placeholderModel", placeholder));
+            CharacterModelSetup.ConfigureDirector(director);
         }
 
         private static T LoadOrCreate<T>(string path) where T : ScriptableObject
@@ -124,19 +121,6 @@ namespace MushroomSurvival.Editor
             asset = ScriptableObject.CreateInstance<T>();
             AssetDatabase.CreateAsset(asset, path);
             return asset;
-        }
-
-        // TODO: 임시 CharacterDefinition(테스트용) 에셋 생성 -> 정식 캐릭터 정의가 들어오면 교체/삭제
-        private static CharacterDefinition LoadOrCreateDefinition(RunnerCharacter character)
-        {
-            string path = $"{DataFolder}/Character_{character}.asset";
-            var existing = AssetDatabase.LoadAssetAtPath<CharacterDefinition>(path);
-            if (existing != null)
-                return existing;
-            var definition = ScriptableObject.CreateInstance<CharacterDefinition>();
-            SetFields(definition, ("characterId", (int)character));
-            AssetDatabase.CreateAsset(definition, path);
-            return definition;
         }
 
         private static GameObject LoadOrCreatePlaceholder()

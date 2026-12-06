@@ -29,11 +29,23 @@ namespace MushroomSurvival
         private void Awake()
         {
             state = GetComponent<CharacterStateMachine>();
+            Refresh();
+        }
+
+        // Picks up renderers added below this object since Awake (the character model joins after the player spawns)
+        // and gives them the current fade.
+        public void Refresh()
+        {
+            bool added = false;
             foreach (var renderer in GetComponentsInChildren<Renderer>(true))
             {
-                if (renderer is MeshRenderer or SkinnedMeshRenderer)
-                    materials.Add((renderer, renderer.sharedMaterials, null));
+                if (renderer is not (MeshRenderer or SkinnedMeshRenderer) || materials.Exists(entry => entry.Renderer == renderer))
+                    continue;
+                materials.Add((renderer, renderer.sharedMaterials, null));
+                added = true;
             }
+            if (added && opacity < 1f)
+                ApplyOpacity();
         }
 
         private void Update()

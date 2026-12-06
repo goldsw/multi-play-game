@@ -71,6 +71,8 @@ namespace MushroomSurvival.ClientUI
         public event Action RoomLeaveRequested;
         public event Action MatchStartRequested;
         public event Action<ClientCharacterId> CharacterSelectionChanged;
+        // 선택한 캐릭터가 입은 스킨이 바뀌면 알립니다. 네트워크 브리지가 방에 스킨 ID를 알리는 데 씁니다.
+        public event Action<string> SkinSelectionChanged;
         // 외부 로컬 코드가 메시지 제출 미리보기를 구독하는 이벤트입니다.
         public event Action<string> MessageSubmittedPreview;
 
@@ -165,6 +167,11 @@ namespace MushroomSurvival.ClientUI
         private bool lobbyUiVisible = true;
         private readonly HashSet<ClientCharacterId> takenCharacters = new HashSet<ClientCharacterId>();
         private bool locallyReady;
+        // 마지막으로 SkinSelectionChanged로 알린 스킨 ID입니다.
+        private string notifiedSkinId;
+
+        // 메뉴가 쓰는 카탈로그입니다. 모델·사운드 조회는 이 카탈로그의 규칙을 따릅니다.
+        public ClientMenuCatalog Catalog => catalog;
 
         public ClientCharacterId SelectedCharacter => profiles != null && profiles.Profile != null
             ? profiles.Profile.selectedCharacter
@@ -213,6 +220,7 @@ namespace MushroomSurvival.ClientUI
                 MushroomSurvival.GameAudioSettings.SetEffectsVolume(profiles.Profile.effectsVolume);
             }
             profiles.Changed += OnProfileChanged;
+            notifiedSkinId = EquippedSkinId;
             MushroomSurvival.PlayerWallet.Changed += OnWalletChanged;
             if (previewAudio != null) previewAudio.playOnAwake = false;
             if (lobbyPreview != null) lobbyPreview.LocalSkinModelPrefab = GetLocalSkinModelPrefab;
@@ -502,12 +510,24 @@ namespace MushroomSurvival.ClientUI
         private GameObject GetLocalSkinModelPrefab()
         {
             if (profiles == null || catalog == null) return null;
-            var character = profiles.Profile.selectedCharacter;
-            var loadout = profiles.Profile.LoadoutFor(character);
-            var skin = catalog.FindCosmetic(loadout?.equippedSkinId);
-            return skin != null && skin.kind == ClientCosmeticKind.Skin
-                ? skin.ModelPrefabFor(character)
-                : null;
+            return catalog.ResolveModelPrefab(EquippedSkinId, profiles.Profile.selectedCharacter);
+        }
+
+        // 선택한 캐릭터가 지금 입고 있는 스킨의 카탈로그 ID입니다. 프로필이 없으면 기본 스킨입니다.
+        public string EquippedSkinId
+        {
+            get
+            {
+                var loadout = profiles?.Profile?.LoadoutFor(profiles.Profile.selectedCharacter);
+                return string.IsNullOrEmpty(loadout?.equippedSkinId) ? ClientMenuCatalog.DefaultSkinId : loadout.equippedSkinId;
+            }
+        }
+
+        // 보유한 스킨을 선택한 캐릭터에 장착합니다. 스킨 줄에서 스킨을 누르는 것과 같은 규칙입니다.
+        public bool TryEquipSkin(string skinId, out string message)
+        {
+            if (economy == null) { message = string.Empty; return false; }
+            return economy.TryEquip(skinId, out message);
         }
 
         // 승리 모션을 누르면 내 캐릭터가 그 자세를 한 모습을 보여 주고, 보유한 모션이면 장착합니다.
@@ -642,14 +662,7 @@ namespace MushroomSurvival.ClientUI
         }
 
         internal static ClientCharacterId ToMenuCharacterId(int characterId) =>
-            ((MushroomSurvival.RunnerCharacter)characterId) switch
-            {
-                MushroomSurvival.RunnerCharacter.Cat => ClientCharacterId.Cat,
-                MushroomSurvival.RunnerCharacter.Duck => ClientCharacterId.Duck,
-                MushroomSurvival.RunnerCharacter.Dog => ClientCharacterId.Dog,
-                MushroomSurvival.RunnerCharacter.Rabbit => ClientCharacterId.Rabbit,
-                _ => ClientCharacterId.Any
-            };
+            ClientMenuCatalog.ToClientCharacterId(characterId);
 
         // SessionManager의 실제 상태와 참가 코드를 현재 씬 UI에 반영합니다.
         public void PresentNetworkState(MushroomSurvival.SessionData state)
@@ -1089,6 +1102,12 @@ namespace MushroomSurvival.ClientUI
             RefreshCurrency();
             RefreshCharacter();
             RefreshCosmetics();
+            var skinId = EquippedSkinId;
+            if (skinId != notifiedSkinId)
+            {
+                notifiedSkinId = skinId;
+                SkinSelectionChanged?.Invoke(skinId);
+            }
         }
 
         // 재화나 보유 목록이 바뀌면 모델 미리보기는 건드리지 않고 표시만 갱신합니다.

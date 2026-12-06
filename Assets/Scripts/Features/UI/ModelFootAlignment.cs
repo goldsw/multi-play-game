@@ -15,28 +15,40 @@ namespace MushroomSurvival
             model.position = position;
         }
 
-        public static bool TryGetLowestPoint(Transform model, out float lowest)
+        // Scales the model uniformly so that its meshes are the given height tall.
+        public static void FitHeight(Transform model, float height)
+        {
+            if (TryGetVerticalRange(model, out float lowest, out float highest) && highest > lowest)
+                model.localScale *= height / (highest - lowest);
+        }
+
+        public static bool TryGetLowestPoint(Transform model, out float lowest) =>
+            TryGetVerticalRange(model, out lowest, out _);
+
+        // The world heights of the lowest and highest mesh corner of the model.
+        public static bool TryGetVerticalRange(Transform model, out float lowest, out float highest)
         {
             lowest = float.PositiveInfinity;
+            highest = float.NegativeInfinity;
             foreach (var filter in model.GetComponentsInChildren<MeshFilter>(true))
                 if (filter.sharedMesh != null)
-                    lowest = Mathf.Min(lowest, LowestCorner(filter.transform, filter.sharedMesh.bounds));
+                    Encapsulate(filter.transform, filter.sharedMesh.bounds, ref lowest, ref highest);
             foreach (var skinned in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
-                lowest = Mathf.Min(lowest,
-                    LowestCorner(skinned.rootBone != null ? skinned.rootBone : skinned.transform, skinned.localBounds));
+                Encapsulate(skinned.rootBone != null ? skinned.rootBone : skinned.transform, skinned.localBounds,
+                    ref lowest, ref highest);
             return !float.IsPositiveInfinity(lowest);
         }
 
-        private static float LowestCorner(Transform space, Bounds bounds)
+        private static void Encapsulate(Transform space, Bounds bounds, ref float lowest, ref float highest)
         {
-            var lowest = float.PositiveInfinity;
             for (int corner = 0; corner < 8; corner++)
             {
                 var sign = new Vector3((corner & 1) == 0 ? -1f : 1f, (corner & 2) == 0 ? -1f : 1f,
                     (corner & 4) == 0 ? -1f : 1f);
-                lowest = Mathf.Min(lowest, space.TransformPoint(bounds.center + Vector3.Scale(bounds.extents, sign)).y);
+                float height = space.TransformPoint(bounds.center + Vector3.Scale(bounds.extents, sign)).y;
+                lowest = Mathf.Min(lowest, height);
+                highest = Mathf.Max(highest, height);
             }
-            return lowest;
         }
     }
 }

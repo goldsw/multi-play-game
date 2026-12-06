@@ -1,18 +1,24 @@
 using System;
 using System.Collections.Generic;
+using MushroomSurvival.ClientUI;
 using UnityEngine;
 
 namespace MushroomSurvival
 {
     // Builds the podium locally from MatchResultStore on every peer and plays the rank motions.
     // No network spawn: the result is host-confirmed data and the models are pure presentation.
+    // Each rank's model is picked from the character and skin IDs in the result entry, with the same catalog rule the
+    // lobby preview and the in-game players use.
     public sealed class ResultSceneDirector : MonoBehaviour
     {
         [SerializeField] private ResultPodium podium;
         [SerializeField] private VictoryPoseCatalog catalog;
-        // TODO: 임시 CharacterDefinition(테스트용) -> 팀원의 정식 캐릭터 정의로 교체할 지점
-        [SerializeField] private CharacterDefinition[] characters;
-        [SerializeField] private GameObject placeholderModel;
+        [SerializeField, Tooltip("Menu catalog that maps a character ID and a skin ID to a model prefab.")]
+        private ClientMenuCatalog menuCatalog;
+        [SerializeField, Tooltip("Shown when the catalog has no model for a character.")]
+        private GameObject placeholderModel;
+        [SerializeField, Min(0.1f), Tooltip("Height catalog models are scaled to, like the cube they replace.")]
+        private float modelHeight = 1f;
 
         private readonly List<GameObject> spawned = new();
         private readonly List<(MatchResultEntry Entry, Transform Model)> placements = new();
@@ -64,11 +70,9 @@ namespace MushroomSurvival
                 return;
             }
 
-            var definition = FindDefinition(entry.CharacterId);
-            if (definition == null)
-                Debug.LogWarning($"ResultSceneDirector: no CharacterDefinition for character {entry.CharacterId}.");
-
-            var prefab = definition != null && definition.ResultModel != null ? definition.ResultModel : placeholderModel;
+            var character = ClientMenuCatalog.ToClientCharacterId(entry.CharacterId);
+            var catalogModel = menuCatalog != null ? menuCatalog.ResolveModelPrefab(entry.SkinId.ToString(), character) : null;
+            var prefab = catalogModel != null ? catalogModel : placeholderModel;
             if (prefab == null)
             {
                 Debug.LogWarning($"ResultSceneDirector: no model for character {entry.CharacterId}.");
@@ -77,6 +81,12 @@ namespace MushroomSurvival
 
             var model = Instantiate(prefab, slot.position, slot.rotation, slot);
             model.name = $"Rank{entry.Rank}_Character{entry.CharacterId}";
+            if (catalogModel != null)
+            {
+                // Pivots differ between models: the feet go on the step, at the cube's height.
+                ModelFootAlignment.FitHeight(model.transform, modelHeight);
+                ModelFootAlignment.StandOn(model.transform, slot.position.y);
+            }
             spawned.Add(model);
             placements.Add((entry, model.transform));
 
@@ -88,33 +98,24 @@ namespace MushroomSurvival
                     spawned.Add(crown.gameObject);
             }
 
-            var clip = ResolveClip(entry.Rank, definition);
-            if (!model.AddComponent<ResultMotionPlayer>().Play(clip))
-                Debug.LogWarning($"ResultSceneDirector: no motion for rank {entry.Rank}; staying idle.");
+            // Without a clip a rigged model keeps playing the Idle of its own Animator Controller.
+            var clip = ResolveClip(entry.Rank, model);
+            if (clip != null)
+                model.AddComponent<ResultMotionPlayer>().Play(clip);
+            else if (entry.Rank == 1)
+                Debug.LogWarning("ResultSceneDirector: no victory motion for rank 1; staying idle.");
         }
 
-        private AnimationClip ResolveClip(int rank, CharacterDefinition definition)
+        // The first place plays the character's own Victory clip (Dancing) from the Animator Controller of the skin it
+        // wears; the pose catalog is the fallback. The others use the catalog's death motion.
+        private AnimationClip ResolveClip(int rank, GameObject model)
         {
-            if (catalog == null)
-                return null;
             if (rank != 1)
-                return catalog.DeathMotion;
-            int index = definition != null ? definition.VictoryPoseIndex : 0;
-            if (catalog.TryGetVictoryPose(index, out var pose))
-                return pose;
-            // No catalog clip: the character's own Victory clip (Dancing). Skin is not known to the result scene yet,
-            // so this is the default skin's. It only plays once the podium model has an Animator (it is a cube today).
-            return definition != null && CharacterAnimator.TryGetVictoryClip(definition.AnimatorController, out var dance)
-                ? dance : null;
-        }
-
-        private CharacterDefinition FindDefinition(int characterId)
-        {
-            if (characters != null)
-                foreach (var definition in characters)
-                    if (definition != null && definition.CharacterId == characterId)
-                        return definition;
-            return null;
+                return catalog != null ? catalog.DeathMotion : null;
+            var animator = model.GetComponentInChildren<Animator>(true);
+            if (animator != null && CharacterAnimator.TryGetVictoryClip(animator.runtimeAnimatorController, out var dance))
+                return dance;
+            return catalog != null && catalog.TryGetVictoryPose(0, out var pose) ? pose : null;
         }
 
         private void ClearModels()
