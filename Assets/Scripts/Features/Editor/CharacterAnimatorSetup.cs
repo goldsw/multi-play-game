@@ -122,6 +122,17 @@ namespace MushroomSurvival
             }
         };
 
+        // Only the FBX import step (avatar scale resync). Batch: -executeMethod MushroomSurvival.CharacterAnimatorSetup.ImportAll
+        public static void ImportAll()
+        {
+            foreach (var path in Variants.SelectMany(variant => new[] { variant.Mesh, variant.Idle, variant.Move, variant.Victory })
+                         .Append(StunFbxPath).Distinct())
+                ImportFbx(path);
+            AssetDatabase.SaveAssets();
+            if (Application.isBatchMode)
+                EditorApplication.Exit(0);
+        }
+
         [MenuItem("Mushroom Survival/Setup/Character Animators")]
         public static void Run()
         {
@@ -179,7 +190,10 @@ namespace MushroomSurvival
                 importer.SaveAndReimport();
             }
             if (importer.animationType == ModelImporterAnimationType.Human && importer.clipAnimations.Length > 0)
+            {
+                RebuildStaleAvatar(importer);
                 return;
+            }
 
             importer.animationType = ModelImporterAnimationType.Human;
             importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
@@ -207,6 +221,34 @@ namespace MushroomSurvival
                 clip.keepOriginalPositionXZ = true;
                 importer.clipAnimations = new[] { clip };
             }
+            importer.SaveAndReimport();
+        }
+
+        // The Humanoid avatar bakes in the import scale it was created at. A file whose avatar was made before RigScale
+        // was applied keeps a stale one: its human scale is ~100x too large (44 instead of 0.44), the retargeted bone
+        // positions are 100x off and the skinned mesh explodes into spikes. Rebuild such an avatar from the file.
+        public const float MaxHumanScale = 2f;
+
+        public static float HumanScaleOf(string fbxPath)
+        {
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
+            var instance = Object.Instantiate(model);
+            var animator = instance.GetComponent<Animator>();
+            float scale = animator != null && animator.avatar != null && animator.avatar.isHuman ? animator.humanScale : -1f;
+            Object.DestroyImmediate(instance);
+            return scale;
+        }
+
+        private static void RebuildStaleAvatar(ModelImporter importer)
+        {
+            float scale = HumanScaleOf(importer.assetPath);
+            if (scale >= 0f && scale <= MaxHumanScale)
+                return;
+            Debug.Log($"CharacterAnimatorSetup: rebuilding the avatar of {importer.assetPath} (human scale {scale:F2})");
+            importer.animationType = ModelImporterAnimationType.Generic;
+            importer.SaveAndReimport();
+            importer.animationType = ModelImporterAnimationType.Human;
+            importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
             importer.SaveAndReimport();
         }
 
