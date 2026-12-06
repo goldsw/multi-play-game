@@ -26,18 +26,20 @@ namespace MushroomSurvival.Editor
                     ? EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive)
                     : EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
 
-            var presentation = ConfigureLobbyPresentation(lobby);
+            ConfigureLobbyPresentation(lobby);
+            // The match is played on the team's MAP. The prototype cube floor and walls only survive in the lobby as a
+            // visual floor, so they are removed from the match and from the lobby scene.
             foreach (var name in ArenaRoots)
             {
-                var arenaObject = FindRoot(lobby, name);
-                if (arenaObject == null)
-                    continue;
-                if (FindRoot(game, name) == null)
-                    PlaceInScene(arenaObject, game);
-                else
-                    arenaObject.transform.SetParent(presentation.transform, true);
+                var old = FindRoot(game, name);
+                if (old != null)
+                    Object.DestroyImmediate(old);
+                var lobbyCopy = FindRoot(lobby, name);
+                if (lobbyCopy != null)
+                    Object.DestroyImmediate(lobbyCopy);
             }
 
+            MapSceneSetup.Place(game, Vector3.zero);
             ConfigureGameSpawns(lobby, game, playerPrefab);
             ConfigureGameCamera(game);
             MultiplayerSceneSetup.ApplyAmbientLight(game);
@@ -97,8 +99,9 @@ namespace MushroomSurvival.Editor
                 if (point == null)
                 {
                     point = CreateRoot(game, "Spawn " + (index + 1)).transform;
-                    point.position = new Vector3(index % 2 == 0 ? -3f : 3f, 0.6f, index < 2 ? -2f : 2f);
+                    point.position = SpawnPosition(index);
                 }
+                point.position = SpawnPosition(index);
                 PlaceInScene(point.gameObject, game, root.transform);
                 points[index] = point;
             }
@@ -121,6 +124,10 @@ namespace MushroomSurvival.Editor
                 Object.DestroyImmediate(oldSpawner);
             }
         }
+
+        // Two spawns on each bank of the river, away from the rim props.
+        private static Vector3 SpawnPosition(int index) =>
+            new(index % 2 == 0 ? -15f : 15f, 0.6f, index < 2 ? -6f : 6f);
 
         private static void ConfigureGameCamera(Scene game)
         {

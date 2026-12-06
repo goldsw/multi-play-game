@@ -66,7 +66,7 @@ namespace MushroomSurvival
             // Stage everyone far apart first, so no peer pushes against another one's stale (spawn) position.
             var staging = new[]
             {
-                new Vector3(-7f, y, -5.5f), new Vector3(7f, y, -5.5f), new Vector3(7f, y, 5.5f), new Vector3(-7f, y, 5.5f)
+                new Vector3(-19f, y, -8f), new Vector3(19f, y, -8f), new Vector3(19f, y, 8f), new Vector3(-19f, y, 8f)
             };
             for (int index = 0; index < 4; index++)
             {
@@ -92,8 +92,9 @@ namespace MushroomSurvival
 
             var targets = new[]
             {
-                new Vector3(-0.25f, y, -1f), new Vector3(0.25f, y, -1f),
-                new Vector3(boxPositions[0].x, y, boxPositions[0].z + 0.3f), new Vector3(2.5f, y, 0f)
+                new Vector3(-17.75f, y, -1f), new Vector3(-17.25f, y, -1f),
+                new Vector3(boxPositions[0].x, y, boxPositions[0].z + 0.3f),
+                new Vector3(boxPositions[1].x - 3f, y, boxPositions[1].z)
             };
             for (int index = 0; index < 4; index++)
             {
@@ -103,7 +104,7 @@ namespace MushroomSurvival
             if (me == ids[3])
             {
                 keyboard = InputSystem.AddDevice<Keyboard>();
-                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.D)); // toward box 2 at x = +5.5
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.D)); // toward box 2, 3 m to its right
             }
             yield return null;
             start = (Vector3[])targets.Clone(); // replicated positions lag the teleport by a few frames
@@ -217,7 +218,7 @@ namespace MushroomSurvival
             yield return new WaitForSeconds(first == 0 ? 10f : 4f); // slower peers are still inside their earlier windows
             float y = players[0].position.y;
             int second = first + 1;
-            var spots = new[] { new Vector3(-2.5f, y, 3f), new Vector3(2.5f, y, 3f) };
+            var spots = new[] { new Vector3(-19.5f, y, 3f), new Vector3(-14.5f, y, 3f) };
             uint sequenceBefore = 0;
             bool driver = me == ids[first] || me == ids[second];
             int mine = me == ids[first] ? 0 : 1;

@@ -22,10 +22,11 @@ namespace MushroomSurvival.Editor
         private const string BoxRootName = "ItemBoxes";
         private const string CrateModelPath = "Assets/Resources/Models/Maps/Item_Box.fbx";
 
-        // Placed boxes in the InGame arena (18 x 14, floor top at y = 0). Designers may move them afterwards.
+        // Placed boxes in the InGame map (51 x 35, land at y = 0): one on each bank of the river and one on each of its
+        // two bridges. Only x and z count; the height follows the map. Designers may move them afterwards.
         private static readonly Vector3[] BoxPositions =
         {
-            new(-5.5f, 0f, 0f), new(5.5f, 0f, 0f), new(0f, 0f, -4.5f), new(0f, 0f, 4.5f)
+            new(-13f, 0f, 0f), new(13f, 0f, 0f), new(0f, 0f, -5f), new(0f, 0f, 5.5f)
         };
 
         public static GameObject[] PreparePrefabs()
@@ -59,14 +60,12 @@ namespace MushroomSurvival.Editor
 
         public static void ConfigureScene(Scene scene, GameObject composition)
         {
-            var roots = scene.GetRootGameObjects();
-            var floor = roots.Single(root => root.name == "ArenaFloor");
-            GetOrAdd<ItemSurface>(floor).Configure(ItemSurfaceKind.Ground);
-            foreach (var wall in roots.Where(root => root.name is "NorthWall" or "SouthWall" or "EastWall" or "WestWall"))
-                GetOrAdd<ItemSurface>(wall).Configure(ItemSurfaceKind.Border);
+            var arena = MapSceneSetup.FindIn(scene)
+                ?? throw new System.InvalidOperationException("The scene has no " + MapSceneSetup.RootName + " object.");
+            MapSceneSetup.MarkSurfaces(arena);
 
             var map = GetOrAdd<ItemMap>(composition);
-            map.Configure(floor.GetComponent<Collider>(), 1f);
+            map.Configure(MapSceneSetup.GroundOf(arena), 1f, MapSceneSetup.ItemEdgeMargin);
             GameObjectUtility.RemoveMonoBehavioursWithMissingScript(composition); // the removed MatchItems
             GetOrAdd<ItemWorld>(composition).Configure(map,
                 LoadPrefab<ItemWorldObject>("WaterBucket"), LoadPrefab<ItemWorldObject>("WaterPuddle"),
@@ -92,14 +91,25 @@ namespace MushroomSurvival.Editor
             for (int index = 0; index < BoxPositions.Length; index++)
             {
                 var name = "ItemBox " + (index + 1);
-                if (root.transform.Find(name) != null)
+                var existing = root.transform.Find(name);
+                if (existing != null)
+                {
+                    existing.position = OnMap(scene, BoxPositions[index]);
                     continue;
+                }
 
                 var box = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
                 box.name = name;
                 box.transform.SetParent(root.transform, false);
-                box.transform.position = BoxPositions[index];
+                box.transform.position = OnMap(scene, BoxPositions[index]);
             }
+        }
+
+        private static Vector3 OnMap(Scene scene, Vector3 position)
+        {
+            var map = MapSceneSetup.FindIn(scene);
+            float y = map != null ? MapSceneSetup.SurfaceY(map, position.x, position.z) : position.y;
+            return new Vector3(position.x, float.IsNaN(y) ? position.y : y, position.z);
         }
 
         private static ItemCatalog PrepareCatalog()
