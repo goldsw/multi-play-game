@@ -17,7 +17,7 @@ namespace MushroomSurvival
         private static int failures;
 
         private static IEnumerable<string> AllFbx() => CharacterAnimatorSetup.Variants
-            .SelectMany(variant => new[] { variant.Mesh, variant.Idle, variant.Move, variant.Victory }).Append(CharacterAnimatorSetup.StunFbxPath).Distinct();
+            .SelectMany(variant => new[] { variant.Mesh, variant.Idle, variant.Move, variant.Victory }).Concat(CharacterAnimatorSetup.SharedFbx).Distinct();
 
         public static void Run()
         {
@@ -56,9 +56,9 @@ namespace MushroomSurvival
             var avatar = AssetDatabase.LoadAllAssetsAtPath(path).OfType<Avatar>().FirstOrDefault();
             Check(avatar != null && avatar.isValid && avatar.isHuman, $"{path}: Humanoid avatar is valid");
             var clip = CharacterAnimatorSetup.LoadClip(path);
-            Check(clip != null && clip.humanMotion && clip.isLooping && clip.length > 0.01f &&
+            Check(clip != null && clip.humanMotion && clip.isLooping == !(path == CharacterAnimatorSetup.DeathFbxPath || path == CharacterAnimatorSetup.ThrowFbxPath) && clip.length > 0.01f &&
                   clip.name == CharacterAnimatorSetup.ClipNameFor(path),
-                $"{path}: clip '{clip?.name}' human motion, looping, {clip?.length:F2}s");
+                $"{path}: clip '{clip?.name}' human motion, loop={clip?.isLooping}, {clip?.length:F2}s");
         }
 
         private static void CheckVariant(CharacterAnimatorSetup.Variant variant)
@@ -139,6 +139,12 @@ namespace MushroomSurvival
             Step(animator, skillClip.length + 0.5f);
             Check(In(animator, "Idle"), $"{label}: Skill returns to Idle");
 
+            Check(driver.PlayThrow(), $"{label}: item throw fires");
+            Step(animator, 0.3f);
+            Check(In(animator, "Throw") && StateName(animator) == CharacterAnimator.ThrowSlot, $"{label}: Throw state plays the shared throw clip ({StateName(animator)})");
+            Step(animator, CharacterAnimatorSetup.LoadClip(CharacterAnimatorSetup.ThrowFbxPath).length + 0.5f);
+            Check(In(animator, "Idle"), $"{label}: Throw returns to Idle");
+
             driver.SetStunned(true);
             Step(animator, 0.3f);
             Check(In(animator, "StatusEffect") && StateName(animator) == CharacterAnimator.StatusEffectSlot, $"{label}: Stunned -> StatusEffect plays the shared stun clip ({StateName(animator)})");
@@ -153,7 +159,10 @@ namespace MushroomSurvival
             Check(In(animator, "Victory") && StateName(animator) == victoryName, $"{label}: Victory beats StatusEffect and plays {victoryName} ({StateName(animator)})");
             driver.SetEliminated(true);
             Step(animator, 0.3f);
-            Check(In(animator, "Eliminated") && StateName(animator) == idleName, $"{label}: Eliminated beats Victory and shows Idle ({StateName(animator)})");
+            Check(In(animator, "Eliminated") && StateName(animator) == CharacterAnimator.EliminatedSlot, $"{label}: Eliminated beats Victory and plays the shared death clip ({StateName(animator)})");
+            Step(animator, 3f);
+            var held = animator.GetCurrentAnimatorStateInfo(0);
+            Check(In(animator, "Eliminated") && held.normalizedTime > 1f && !animator.GetCurrentAnimatorClipInfo(0)[0].clip.isLooping, $"{label}: death clip does not loop and the pose is held ({held.normalizedTime:F1})");
             driver.SetStunned(false);
             driver.SetVictory(false);
             Step(animator, 0.3f);
