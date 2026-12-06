@@ -23,7 +23,6 @@ namespace MushroomSurvival
         public const string LobbyScenePath = "Assets/Scenes/MultiplayerLobby.unity";
         private const string SlotFolder = Folder + "/Slots";
         private const string OverrideFolder = Folder + "/Overrides";
-        private const string CharacterFolder = "Assets/Data/Result";
         private const string ModelFolder = "Assets/ClientUI/Models";
         private const float RigScale = 0.49f;
         public const string StunFbxPath = Folder + "/Effects/stun.fbx";
@@ -38,7 +37,7 @@ namespace MushroomSurvival
         // character's other variant is borrowed through the Humanoid avatar where a variant has no file of its own).
         public sealed class Variant
         {
-            public string Character;      // RunnerCharacter name; Character_<name>.asset holds the CharacterDefinition
+            public string Character;      // RunnerCharacter name
             public ClientCharacterId MenuId;
             public bool Skin;
             public string ModelDirectory; // Assets/ClientUI/Models/<dir>, also the prefab name prefix
@@ -123,6 +122,17 @@ namespace MushroomSurvival
             }
         };
 
+        // Only the FBX import step (avatar scale resync). Batch: -executeMethod MushroomSurvival.CharacterAnimatorSetup.ImportAll
+        public static void ImportAll()
+        {
+            foreach (var path in Variants.SelectMany(variant => new[] { variant.Mesh, variant.Idle, variant.Move, variant.Victory })
+                         .Append(StunFbxPath).Distinct())
+                ImportFbx(path);
+            AssetDatabase.SaveAssets();
+            if (Application.isBatchMode)
+                EditorApplication.Exit(0);
+        }
+
         [MenuItem("Mushroom Survival/Setup/Character Animators")]
         public static void Run()
         {
@@ -141,7 +151,6 @@ namespace MushroomSurvival
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
-            LinkCharacterDefinitions();
             LinkCatalog();
             LinkLobbyScene();
             AssetDatabase.SaveAssets();
@@ -181,7 +190,10 @@ namespace MushroomSurvival
                 importer.SaveAndReimport();
             }
             if (importer.animationType == ModelImporterAnimationType.Human && importer.clipAnimations.Length > 0)
+            {
+                RebuildStaleAvatar(importer);
                 return;
+            }
 
             importer.animationType = ModelImporterAnimationType.Human;
             importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
@@ -209,6 +221,34 @@ namespace MushroomSurvival
                 clip.keepOriginalPositionXZ = true;
                 importer.clipAnimations = new[] { clip };
             }
+            importer.SaveAndReimport();
+        }
+
+        // The Humanoid avatar bakes in the import scale it was created at. A file whose avatar was made before RigScale
+        // was applied keeps a stale one: its human scale is ~100x too large (44 instead of 0.44), the retargeted bone
+        // positions are 100x off and the skinned mesh explodes into spikes. Rebuild such an avatar from the file.
+        public const float MaxHumanScale = 2f;
+
+        public static float HumanScaleOf(string fbxPath)
+        {
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
+            var instance = Object.Instantiate(model);
+            var animator = instance.GetComponent<Animator>();
+            float scale = animator != null && animator.avatar != null && animator.avatar.isHuman ? animator.humanScale : -1f;
+            Object.DestroyImmediate(instance);
+            return scale;
+        }
+
+        private static void RebuildStaleAvatar(ModelImporter importer)
+        {
+            float scale = HumanScaleOf(importer.assetPath);
+            if (scale >= 0f && scale <= MaxHumanScale)
+                return;
+            Debug.Log($"CharacterAnimatorSetup: rebuilding the avatar of {importer.assetPath} (human scale {scale:F2})");
+            importer.animationType = ModelImporterAnimationType.Generic;
+            importer.SaveAndReimport();
+            importer.animationType = ModelImporterAnimationType.Human;
+            importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
             importer.SaveAndReimport();
         }
 
@@ -409,23 +449,6 @@ namespace MushroomSurvival
         private static Variant VariantFor(ClientCharacterId id, bool skin) =>
             Variants.FirstOrDefault(variant => variant.MenuId == id && variant.Skin == skin);
 
-        // Default-skin controller of each character: only filled when the definition has none.
-        private static void LinkCharacterDefinitions()
-        {
-            foreach (var variant in Variants.Where(variant => !variant.Skin))
-            {
-                var definition = AssetDatabase.LoadAssetAtPath<CharacterDefinition>(
-                    $"{CharacterFolder}/Character_{variant.Character}.asset");
-                if (definition == null)
-                    continue;
-                var serialized = new SerializedObject(definition);
-                var property = serialized.FindProperty("animatorController");
-                if (property.objectReferenceValue != null)
-                    continue;
-                property.objectReferenceValue = AssetDatabase.LoadAssetAtPath<AnimatorOverrideController>(variant.OverridePath);
-                serialized.ApplyModifiedPropertiesWithoutUndo();
-            }
-        }
 
         // Catalog skin models: static OBJ models are swapped for the rigged prefabs, linked values are kept.
         private static void LinkCatalog()

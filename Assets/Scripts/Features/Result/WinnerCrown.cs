@@ -18,6 +18,8 @@ namespace MushroomSurvival
         private CrownSettings settings;
         private Transform character;
         private Transform carrier;
+        // The part of the character that turns: the walking model of an in-game player, else the character itself.
+        private Transform facingSource;
         private Vector3 pointOnCarrier;
 
         // Null when the crown art is missing; the presentation then goes on without it.
@@ -54,6 +56,7 @@ namespace MushroomSurvival
         private void Bind(Transform target, CrownSettings crownSettings)
         {
             character = target;
+            facingSource = target.TryGetComponent<CharacterModelView>(out var modelView) ? modelView.Visual : target;
             settings = crownSettings;
             float scale = settings.Width;
             var anchor = FindAnchor(target);
@@ -85,7 +88,7 @@ namespace MushroomSurvival
                 return;
             }
 
-            var facing = Quaternion.Euler(0f, character.eulerAngles.y, 0f);
+            var facing = Quaternion.Euler(0f, facingSource.eulerAngles.y, 0f);
             transform.SetPositionAndRotation(carrier.TransformPoint(pointOnCarrier) + facing * settings.Offset,
                 facing * Quaternion.Euler(settings.Rotation));
         }

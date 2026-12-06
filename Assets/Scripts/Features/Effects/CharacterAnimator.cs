@@ -102,6 +102,9 @@ namespace MushroomSurvival
                 parameters.Add(parameter.nameHash);
             ApplyStatusEffectFallback();
             hasPreviousPosition = false;
+            // A model attached after the state changed (late join, eliminated or stunned already) still shows it.
+            if (isActiveAndEnabled && state != null)
+                ApplyCurrentState();
         }
 
         private void OnEnable()
@@ -113,6 +116,11 @@ namespace MushroomSurvival
             if (session != null)
                 session.WinnerChanged += OnWinnerChanged;
             hasPreviousPosition = false;
+            ApplyCurrentState();
+        }
+
+        private void ApplyCurrentState()
+        {
             OnEffectsChanged(state.Effects, state.Effects);
             OnEliminatedChanged(state.IsEliminated);
             OnWinnerChanged();
