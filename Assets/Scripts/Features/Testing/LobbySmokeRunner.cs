@@ -42,6 +42,8 @@ namespace MushroomSurvival
             this.joinCode = joinCode;
             // Several test players share one desktop; the unfocused ones must keep running.
             Application.runInBackground = true;
+            if (LoadingScreenSmokeProbe.ShotRequested)
+                gameObject.AddComponent<LoadingScreenSmokeProbe>();
             expectedPlayers = Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-solo") >= 0
                 ? 1 : LobbySettings.PlayerCount;
         }
@@ -267,6 +269,9 @@ namespace MushroomSurvival
                     if (result.isLoaded && !SceneManager.GetSceneByName(InGameSceneLoader.SceneName).isLoaded &&
                         store.IsReady && store.Entries.Count == expectedPlayers)
                     {
+                        var loadingError = await LoadingScreenSmokeProbe.CheckAsync("result", (int)network.LocalClientId, 2);
+                        if (loadingError != null)
+                            throw new InvalidOperationException(loadingError);
                         Debug.Log($"MUSHROOM_RESULT_PASSED peer={network.LocalClientId}; status={session.State.Status}; " +
                             "entries=" + string.Join(",", System.Linq.Enumerable.Select(store.Entries,
                                 entry => $"{entry.ClientId}/{entry.CharacterId}/{entry.Rank}")));

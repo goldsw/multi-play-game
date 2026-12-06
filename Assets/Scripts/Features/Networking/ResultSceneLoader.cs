@@ -30,9 +30,8 @@ namespace MushroomSurvival
             }
 
             Observe();
-            var status = _observedSceneManager.LoadScene(SceneName, LoadSceneMode.Additive);
-            error = status == SceneEventProgressStatus.Started ? null : $"Result load failed ({status}).";
-            return status == SceneEventProgressStatus.Started;
+            // Behind the loading screen; the screen follows the Netcode scene events on every peer.
+            return Loading.SceneLoader.LoadScene(SceneName, LoadSceneMode.Additive, out error);
         }
 
         public async Task UnloadAsync()
