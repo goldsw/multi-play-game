@@ -17,7 +17,7 @@ namespace MushroomSurvival
         private static int failures;
 
         private static IEnumerable<string> AllFbx() => CharacterAnimatorSetup.Variants
-            .SelectMany(variant => new[] { variant.Mesh, variant.Idle, variant.Move, variant.Victory }).Distinct();
+            .SelectMany(variant => new[] { variant.Mesh, variant.Idle, variant.Move, variant.Victory }).Append(CharacterAnimatorSetup.StunFbxPath).Distinct();
 
         public static void Run()
         {
@@ -141,7 +141,7 @@ namespace MushroomSurvival
 
             driver.SetStunned(true);
             Step(animator, 0.3f);
-            Check(In(animator, "StatusEffect") && StateName(animator) == idleName, $"{label}: Stunned -> StatusEffect shows Idle ({StateName(animator)})");
+            Check(In(animator, "StatusEffect") && StateName(animator) == CharacterAnimator.StatusEffectSlot, $"{label}: Stunned -> StatusEffect plays the shared stun clip ({StateName(animator)})");
             driver.SetStunned(false);
             Step(animator, 0.4f);
             Check(In(animator, "Idle"), $"{label}: Stunned cleared -> Idle");

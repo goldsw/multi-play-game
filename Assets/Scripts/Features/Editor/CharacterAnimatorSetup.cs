@@ -26,6 +26,7 @@ namespace MushroomSurvival
         private const string CharacterFolder = "Assets/Data/Result";
         private const string ModelFolder = "Assets/ClientUI/Models";
         private const float RigScale = 0.49f;
+        public const string StunFbxPath = Folder + "/Effects/stun.fbx";
 
         private static readonly string[] Slots =
         {
@@ -129,7 +130,9 @@ namespace MushroomSurvival
                          .Distinct())
                 ImportFbx(path);
 
+            ImportFbx(StunFbxPath);
             var baseController = BuildBaseController();
+            ApplySharedStun(baseController);
             foreach (var variant in Variants)
             {
                 var controller = BuildOverride(variant, baseController);
@@ -156,6 +159,8 @@ namespace MushroomSurvival
             if (file.EndsWith("Standing_Pose")) return "StandingPose";
             if (file.EndsWith("Fast_Run")) return "FastRun";
             if (file.EndsWith("Dancing")) return "Dancing";
+            // The shared stun clip is named after the StatusEffect slot, so it is the slot's default clip (see ApplySharedStun).
+            if (file == "stun") return CharacterAnimator.StatusEffectSlot;
             return file;
         }
 
@@ -205,6 +210,30 @@ namespace MushroomSurvival
                 importer.clipAnimations = new[] { clip };
             }
             importer.SaveAndReimport();
+        }
+
+        // The StatusEffect state plays the shared stun clip. The clip carries the slot's name, so each override
+        // controller sees it as an (empty) Anim_StatusEffect slot: a character-specific stun clip overrides it later.
+        private static void ApplySharedStun(AnimatorController controller)
+        {
+            var stun = LoadClip(StunFbxPath);
+            if (stun == null)
+            {
+                Debug.LogError("CharacterAnimatorSetup: missing " + StunFbxPath);
+                return;
+            }
+            var status = controller.layers[0].stateMachine.states
+                .Select(entry => entry.state).FirstOrDefault(state => state.name == "StatusEffect");
+            if (status == null || status.motion == stun)
+                return;
+            var placeholder = AssetDatabase.LoadAssetAtPath<AnimationClip>($"{SlotFolder}/{CharacterAnimator.StatusEffectSlot}.anim");
+            // Only the empty placeholder is replaced: an authored clip in the base state stays.
+            if (status.motion == null || status.motion == placeholder)
+            {
+                status.motion = stun;
+                EditorUtility.SetDirty(controller);
+                AssetDatabase.SaveAssets();
+            }
         }
 
         private static AnimatorController BuildBaseController()
