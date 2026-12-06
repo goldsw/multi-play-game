@@ -211,7 +211,7 @@ namespace MushroomSurvival.ClientUI
             profiles.Changed += OnProfileChanged;
             MushroomSurvival.PlayerWallet.Changed += OnWalletChanged;
             if (previewAudio != null) previewAudio.playOnAwake = false;
-            if (lobbyPreview != null) lobbyPreview.Dress = DressLobbyCharacter;
+            if (lobbyPreview != null) lobbyPreview.LocalSkinModelPrefab = GetLocalSkinModelPrefab;
             BindExistingButtons();
             BindExistingSliders();
             BindLanguageDropdown();
@@ -460,7 +460,7 @@ namespace MushroomSurvival.ClientUI
                 }
                 if (slot.icon != null)
                 {
-                    slot.icon.color = SwatchColor(skin, owned);
+                    slot.icon.color = SwatchColor(owned);
                     slot.icon.gameObject.SetActive(!badged);
                 }
                 var width = badged ? slot.badgeWidth : slot.textWidth;
@@ -486,18 +486,23 @@ namespace MushroomSurvival.ClientUI
             return shown;
         }
 
-        private static Color SwatchColor(ClientCosmeticDefinition item, bool owned)
+        private static Color SwatchColor(bool owned)
         {
-            var color = item.tint.a > 0f ? item.tint : new Color(.82f, .78f, .7f, 1f);
+            var color = new Color(.82f, .78f, .7f, 1f);
             if (!owned) color = Color.Lerp(color, Color.black, .45f);
             return color;
         }
 
-        // 내 캐릭터에는 장착 스킨을, 다른 사람의 캐릭터에는 원래 모습을 입힙니다. 스킨은 아직 네트워크로 보내지 않습니다.
-        private void DressLobbyCharacter(Renderer[] renderers, bool local)
+        // 현재 클라이언트의 로비 모델에 장착 스킨 프리팹을 제공합니다.
+        private GameObject GetLocalSkinModelPrefab()
         {
-            var loadout = local && profiles != null ? profiles.Profile.LoadoutFor(profiles.Profile.selectedCharacter) : null;
-            ClientSkinAppearance.Apply(renderers, loadout != null ? catalog.FindCosmetic(loadout.equippedSkinId) : null);
+            if (profiles == null || catalog == null) return null;
+            var character = profiles.Profile.selectedCharacter;
+            var loadout = profiles.Profile.LoadoutFor(character);
+            var skin = catalog.FindCosmetic(loadout?.equippedSkinId);
+            return skin != null && skin.kind == ClientCosmeticKind.Skin
+                ? skin.ModelPrefabFor(character)
+                : null;
         }
 
         // 승리 모션을 누르면 내 캐릭터가 그 자세를 한 모습을 보여 주고, 보유한 모션이면 장착합니다.
@@ -875,7 +880,7 @@ namespace MushroomSurvival.ClientUI
                 var owned = economy.Owns(pose.id);
                 var equipped = owned && pose.id == equippedId;
                 if (slot.label != null) slot.label.text = pose.displayName;
-                if (slot.icon != null) slot.icon.color = SwatchColor(pose, owned);
+                if (slot.icon != null) slot.icon.color = SwatchColor(owned);
                 if (slot.statusLabel != null)
                     slot.statusLabel.text = equipped ? "사용 중" : owned ? "보유중" : $"잠김 · {pose.price:N0} 잎";
                 if (slot.button != null && slot.button.image != null)
@@ -949,7 +954,7 @@ namespace MushroomSurvival.ClientUI
                 {
                     slot.icon.gameObject.SetActive(!badged);
                     if (item.icon != null) slot.icon.sprite = item.icon;
-                    slot.icon.color = item.icon != null ? Color.white : SwatchColor(item, true);
+                    slot.icon.color = item.icon != null ? Color.white : SwatchColor(true);
                 }
                 if (slot.statusLabel != null)
                 {

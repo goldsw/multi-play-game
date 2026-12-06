@@ -9,15 +9,6 @@ namespace MushroomSurvival.ClientUI
     public enum ClientCosmeticKind { Skin, Voice, VictoryPose }
     public enum ClientItemKind { TrapItem, Throwable, Consumable }
 
-    // 특정 Renderer 슬롯에 적용할 스킨 Material 묶음입니다.
-    [Serializable]
-    public sealed class ClientRendererMaterialOverride
-    {
-        [Tooltip("ClientCharacterPresenter의 슬롯 키입니다. 씬 오브젝트 참조가 아닌 표시 데이터입니다.")]
-        public string rendererKey;
-        public Material[] materials = Array.Empty<Material>();
-    }
-
     // 캐릭터 선택 화면에 표시할 기본 정보입니다.
     [Serializable]
     public sealed class ClientCharacterDefinition
@@ -42,6 +33,14 @@ namespace MushroomSurvival.ClientUI
         public Sprite inactive;
     }
 
+    // 하나의 공용 스킨이 캐릭터마다 다른 모델을 사용할 때 지정합니다.
+    [Serializable]
+    public sealed class ClientSkinModelBinding
+    {
+        public ClientCharacterId character;
+        public GameObject modelPrefab;
+    }
+
     // 스킨, 음성, 승리 포즈의 상품 정보와 미리보기 에셋입니다.
     [Serializable]
     public sealed class ClientCosmeticDefinition
@@ -63,12 +62,21 @@ namespace MushroomSurvival.ClientUI
         public AudioClip characterAudio;
         [Tooltip("승리 모션 상품이 쓰는 VictoryPoseCatalog의 클립 번호입니다. 음수면 클립 없는 기본 자세입니다.")]
         public int victoryPoseIndex = -1;
-        // 스킨 적용 시 Renderer 키별로 덮어쓸 Material 목록입니다.
-        public ClientRendererMaterialOverride[] materialOverrides = Array.Empty<ClientRendererMaterialOverride>();
-        [Tooltip("Material 에셋이 아직 없는 스킨을 구분하는 임시 색입니다. 알파가 0이면 원래 색입니다.")]
-        public Color tint = Color.clear;
-        [Tooltip("스킨의 캐릭터별 아이콘입니다. 없는 상품은 색 견본과 이름으로 표시합니다.")]
+        [Tooltip("이 스킨에 사용할 공용 3D 모델 프리팹입니다. 비워두면 캐릭터 기본 모델을 사용합니다.")]
+        public GameObject modelPrefab;
+        [Tooltip("캐릭터별 스킨 모델이 다르면 여기에 캐릭터와 모델 프리팹을 연결합니다.")]
+        public ClientSkinModelBinding[] characterModels = Array.Empty<ClientSkinModelBinding>();
+        [Tooltip("스킨의 캐릭터별 아이콘입니다. 없는 상품은 기본 견본과 이름으로 표시합니다.")]
         public ClientSkinBadge[] badges = Array.Empty<ClientSkinBadge>();
+
+        public GameObject ModelPrefabFor(ClientCharacterId characterId)
+        {
+            if (characterModels != null)
+                foreach (var entry in characterModels)
+                    if (entry != null && entry.character == characterId && entry.modelPrefab != null)
+                        return entry.modelPrefab;
+            return modelPrefab;
+        }
 
         // 두 그림이 모두 연결된 아이콘만 반환합니다.
         public ClientSkinBadge BadgeFor(ClientCharacterId id)

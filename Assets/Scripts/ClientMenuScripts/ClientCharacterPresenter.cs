@@ -60,15 +60,18 @@ namespace MushroomSurvival.ClientUI
                 return false;
             }
 
-            shown = Instantiate(binding.sceneRoot, transform);
-            shown.name = binding.sceneRoot.name + "_Preview";
-            shown.transform.SetPositionAndRotation(transform.position, binding.sceneRoot.transform.rotation);
-            shown.transform.localScale = binding.sceneRoot.transform.localScale;
+            var skinModel = skin != null && skin.kind == ClientCosmeticKind.Skin
+                ? skin.ModelPrefabFor(character)
+                : null;
+            var modelPrefab = skinModel != null ? skinModel : binding.sceneRoot;
+            shown = Instantiate(modelPrefab, transform);
+            shown.name = modelPrefab.name + "_Preview";
+            shown.transform.SetPositionAndRotation(transform.position, modelPrefab.transform.rotation);
+            shown.transform.localScale = modelPrefab.transform.localScale;
             SetLayerRecursively(shown.transform, previewLayer);
             shown.SetActive(true);
             // 모델마다 원점 위치가 다르므로 발을 같은 바닥선에 놓습니다.
             ModelFootAlignment.StandOn(shown.transform, transform.position.y);
-            ClientSkinAppearance.Apply(shown.GetComponentsInChildren<Renderer>(true), skin);
             if (previewCamera != null) previewCamera.enabled = true;
 
             shownCharacter = character;
