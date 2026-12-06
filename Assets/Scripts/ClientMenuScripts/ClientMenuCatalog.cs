@@ -39,6 +39,10 @@ namespace MushroomSurvival.ClientUI
     {
         public ClientCharacterId character;
         public GameObject modelPrefab;
+        [Tooltip("이 캐릭터에서만 쓰는 스킨 이름입니다. 비우면 상품 이름을 사용합니다.")]
+        public string displayName;
+        [Tooltip("이 캐릭터가 이 스킨을 입었을 때의 사운드 묶음입니다. 비우면 상품의 기본 사운드 묶음을 사용합니다.")]
+        public SkinSoundSet soundSet;
     }
 
     // 스킨, 음성, 승리 포즈의 상품 정보와 미리보기 에셋입니다.
@@ -68,6 +72,36 @@ namespace MushroomSurvival.ClientUI
         public ClientSkinModelBinding[] characterModels = Array.Empty<ClientSkinModelBinding>();
         [Tooltip("스킨의 캐릭터별 아이콘입니다. 없는 상품은 기본 견본과 이름으로 표시합니다.")]
         public ClientSkinBadge[] badges = Array.Empty<ClientSkinBadge>();
+        [Tooltip("스킬 사용 등 스킨별 소리 묶음입니다. 비워두면 소리가 나지 않습니다.")]
+        public SkinSoundSet soundSet;
+
+        // 캐릭터별 이름이 있으면 그 이름을, 없으면 상품 이름을 반환합니다.
+        public string DisplayNameFor(ClientCharacterId characterId)
+        {
+            var entry = BindingFor(characterId);
+            return entry != null && !string.IsNullOrWhiteSpace(entry.displayName) ? entry.displayName : displayName;
+        }
+
+        // 설명 안의 상품 이름을 캐릭터별 이름으로 바꿔 반환합니다.
+        public string DescriptionFor(ClientCharacterId characterId)
+        {
+            var name = DisplayNameFor(characterId);
+            return string.IsNullOrEmpty(description) || string.IsNullOrEmpty(displayName) || name == displayName
+                ? description
+                : description.Replace(displayName, name);
+        }
+
+        // 캐릭터별 사운드 묶음이 있으면 그것을, 없으면 상품의 기본 묶음을 반환합니다. 둘 다 없으면 null입니다.
+        public SkinSoundSet SoundSetFor(ClientCharacterId characterId)
+        {
+            var entry = BindingFor(characterId);
+            return entry != null && entry.soundSet != null ? entry.soundSet : soundSet;
+        }
+
+        private ClientSkinModelBinding BindingFor(ClientCharacterId characterId)
+        {
+            return characterModels == null ? null : Array.Find(characterModels, entry => entry != null && entry.character == characterId);
+        }
 
         public GameObject ModelPrefabFor(ClientCharacterId characterId)
         {
@@ -130,6 +164,12 @@ namespace MushroomSurvival.ClientUI
         public ClientCharacterDefinition FindCharacter(ClientCharacterId id)
         {
             return characters != null ? characters.Find(entry => entry != null && entry.id == id) : null;
+        }
+
+        // 스킨 ID와 캐릭터에 맞는 사운드 묶음을 반환합니다. 인게임에서 플레이어의 스킨 ID를 알게 되면 여기서 찾습니다.
+        public SkinSoundSet FindSkinSoundSet(string skinId, ClientCharacterId characterId)
+        {
+            return FindCosmetic(skinId)?.SoundSetFor(characterId);
         }
 
         // ID가 일치하는 코스메틱 정의를 반환합니다.

@@ -47,20 +47,37 @@ MonoBehaviour:
     characterAudio: {fileID: 0}
     victoryPoseIndex: -1
     modelPrefab: {fileID: 0}
-    characterModels: []
+    characterModels:
+    - character: 0
+      modelPrefab: {fileID: 919132149155446097, guid: dd64c4bd24372b84aaad8580dbca3f02, type: 3}
+      displayName: 
+      soundSet: {fileID: 11400000, guid: 4d7c7889f5c128b40b80333693613b3c, type: 2}
+    - character: 1
+      modelPrefab: {fileID: 919132149155446097, guid: 90dafbc09ffb4a10bbffef8e487d5927, type: 3}
+      displayName: 
+      soundSet: {fileID: 11400000, guid: 68cb1fd392fa3c74a9575968be16ca85, type: 2}
+    - character: 2
+      modelPrefab: {fileID: 919132149155446097, guid: 3f10438e5d0d419c8915353eff15594e, type: 3}
+      displayName: 
+      soundSet: {fileID: 11400000, guid: c6e479f203c863d4e836c04ac02f4872, type: 2}
+    - character: 3
+      modelPrefab: {fileID: 919132149155446097, guid: 06aa63ee3f9243e98d8b324b901307ab, type: 3}
+      displayName: 
+      soundSet: {fileID: 11400000, guid: 8d6384d64e5ff424bae218dfe133e4cb, type: 2}
     badges:
     - character: 0
       active: {fileID: 21300000, guid: e9a33e939fae61a42a7c4c29c092a4f2, type: 3}
       inactive: {fileID: 21300000, guid: b6a8ba654ef4431429861ec0e26d2232, type: 3}
     - character: 1
-      active: {fileID: 21300000, guid: 94be3e78c17301d409902225534bdac0, type: 3}
-      inactive: {fileID: 21300000, guid: d19165781e7e5c54485cc9baa0f17cc2, type: 3}
+      active: {fileID: 21300000, guid: d56638142cb707c47901d06514f7a734, type: 3}
+      inactive: {fileID: 21300000, guid: 5dff9f011d7ce5046bea7a5b2fe32d9d, type: 3}
     - character: 2
       active: {fileID: 21300000, guid: afca62506636da64584b190a300206b2, type: 3}
       inactive: {fileID: 21300000, guid: 75e79e27d478d1f489ff9bc23b480bba, type: 3}
     - character: 3
       active: {fileID: 21300000, guid: 89d8695b0ed066c469fa5fa2e6e376da, type: 3}
       inactive: {fileID: 21300000, guid: b92533e68af49534587b3e5399c16cb4, type: 3}
+    soundSet: {fileID: 0}
   - id: pose_default
     kind: 2
     character: 4
@@ -75,6 +92,7 @@ MonoBehaviour:
     modelPrefab: {fileID: 0}
     characterModels: []
     badges: []
+    soundSet: {fileID: 0}
   - id: skin_forest
     kind: 0
     character: 4
@@ -87,20 +105,37 @@ MonoBehaviour:
     characterAudio: {fileID: 0}
     victoryPoseIndex: -1
     modelPrefab: {fileID: 0}
-    characterModels: []
+    characterModels:
+    - character: 0
+      modelPrefab: {fileID: 2841530106837981528, guid: 4b59338c503b51141a16b05e2ba2e535, type: 3}
+      displayName: XXX
+      soundSet: {fileID: 11400000, guid: 3b5838093da17a348a16900d66f93ec4, type: 2}
+    - character: 1
+      modelPrefab: {fileID: 1043661107473314877, guid: a33fa0c877c3d1c4d840af6547e45010, type: 3}
+      displayName: "\uB0D0\uBBF8"
+      soundSet: {fileID: 11400000, guid: 979c0a994ca4ab54b89a7504a03ae2eb, type: 2}
+    - character: 2
+      modelPrefab: {fileID: 3314059390001932492, guid: c4e27221327238844a2aa32854c045b7, type: 3}
+      displayName: "\uBCF4\uB2C8"
+      soundSet: {fileID: 11400000, guid: aaff71f551a0911448b73bc7ff7d1f28, type: 2}
+    - character: 3
+      modelPrefab: {fileID: 9217999179819220017, guid: 9da54acc5cf63b842a986fce05407d8d, type: 3}
+      displayName: "\uACE0\uB77C\uD30C\uB355"
+      soundSet: {fileID: 11400000, guid: c5a979749c3d12543b4215725ea60db3, type: 2}
     badges:
     - character: 0
       active: {fileID: 21300000, guid: 04fa2efa99a16004c94747991a50de1c, type: 3}
       inactive: {fileID: 21300000, guid: 5e889180c54324d49985bbbcb74d742b, type: 3}
     - character: 1
-      active: {fileID: 21300000, guid: d56638142cb707c47901d06514f7a734, type: 3}
-      inactive: {fileID: 21300000, guid: 5dff9f011d7ce5046bea7a5b2fe32d9d, type: 3}
+      active: {fileID: 21300000, guid: 94be3e78c17301d409902225534bdac0, type: 3}
+      inactive: {fileID: 21300000, guid: d19165781e7e5c54485cc9baa0f17cc2, type: 3}
     - character: 2
       active: {fileID: 21300000, guid: dc670e4316fbc6046a8527c47cffe885, type: 3}
       inactive: {fileID: 21300000, guid: e9e8b88e595a45e40981f9e028c8154a, type: 3}
     - character: 3
       active: {fileID: 21300000, guid: a878e1588da919f4aac891055ca5ca35, type: 3}
       inactive: {fileID: 21300000, guid: 2fff3bf689364644eb39c4521eeb7ba6, type: 3}
+    soundSet: {fileID: 0}
   items:
   - itemId: 001
     displayName: "\uBB3C\uC6C5\uB369\uC774"
