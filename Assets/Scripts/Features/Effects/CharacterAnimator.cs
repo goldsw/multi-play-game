@@ -30,7 +30,10 @@ namespace MushroomSurvival
         private static readonly int ActionParameter = Animator.StringToHash("CharacterAction");
         private static readonly int EffectsParameter = Animator.StringToHash("CharacterEffects");
 
-        private const float SpeedDamp = 0.08f;
+        private const float SpeedUpDamp = 0.08f;
+        // Slowing down follows almost at once so Move ends with the walk. Not zero: a remote character can stall for
+        // a frame between network updates, which must not drop it to Idle.
+        private const float SpeedDownDamp = 0.02f;
 
         [SerializeField] private Animator animator;
         [Tooltip("The character's AnimatorOverrideController. Assigned to the Animator when set.")]
@@ -153,13 +156,16 @@ namespace MushroomSurvival
         }
 
         // Public so tests and the model-attach step can drive the machine without a network session.
-        public void SetSpeed(float speed)
+        public void SetSpeed(float speed) => SetSpeed(speed, Time.deltaTime);
+
+        public void SetSpeed(float speed, float deltaTime)
         {
             Speed = speed;
             if (Has(SpeedParameter))
             {
-                if (Time.deltaTime > 0f)
-                    animator.SetFloat(SpeedParameter, speed, SpeedDamp, Time.deltaTime);
+                if (deltaTime > 0f)
+                    animator.SetFloat(SpeedParameter, speed,
+                        speed < animator.GetFloat(SpeedParameter) ? SpeedDownDamp : SpeedUpDamp, deltaTime);
                 else
                     animator.SetFloat(SpeedParameter, speed);
             }

@@ -353,8 +353,8 @@ namespace MushroomSurvival
             var eliminated = states["Eliminated"];
             var victory = states["Victory"];
 
-            Link(idle, move, 0.1f, (AnimatorConditionMode.Greater, "Speed", 0.1f));
-            Link(move, idle, 0.1f, (AnimatorConditionMode.Less, "Speed", 0.1f));
+            Link(idle, move, 0.1f, (AnimatorConditionMode.Greater, "Speed", 0.5f));
+            Link(move, idle, 0.1f, (AnimatorConditionMode.Less, "Speed", 0.3f));
 
             // Any State, in priority order (first match wins): elimination, victory, status effect, skill.
             AnyTo(machine, eliminated, 0.05f, false,
