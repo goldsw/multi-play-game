@@ -19,6 +19,7 @@ namespace MushroomSurvival
             public CapsuleCollider Collider; // the movement body: what the walls are checked against
             public Vector3 StaticOffset;
             public Vector3 StaticHalfExtents;
+            public float WalkableNormalY; // an overlap pushed out at least this far upwards is floor, not wall
             public PlayerPositionCorrection Correction;
             public Vector3 Accepted;
             public Vector3 Observed;
@@ -154,6 +155,8 @@ namespace MushroomSurvival
                 Player = player,
                 Body = body,
                 Collider = capsule,
+                WalkableNormalY = player.TryGetComponent(out GroundMovement ground) && ground.Settings != null
+                    ? ground.Settings.WalkableNormalY : float.PositiveInfinity,
                 Correction = correction,
                 Accepted = body.position,
                 StaticOffset = Vector3.Scale(capsule.center, scale),
@@ -332,7 +335,9 @@ namespace MushroomSurvival
 
                 if (Physics.ComputePenetration(state.Collider, position, Quaternion.identity,
                     other, other.transform.position, other.transform.rotation, out Vector3 direction,
-                    out float depth) && depth > StaticPenetrationTolerance)
+                    out float depth) && depth > StaticPenetrationTolerance
+                    // Floors and ramps are walked on: a late replica cutting a crest must not be rolled back.
+                    && direction.y < state.WalkableNormalY)
                 {
                     normal = direction;
                     return false;

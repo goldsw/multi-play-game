@@ -21,6 +21,7 @@ namespace MushroomSurvival
         private float quitAt;
         private SessionRulesSmokeProbe rules;
         private ModelSyncSmokeProbe models;
+        private SkinBroadcastSmokeProbe skins;
 
         public static bool TryGetRole(out bool isHost, out bool useRelay, out string joinCode)
         {
@@ -47,6 +48,8 @@ namespace MushroomSurvival
                 gameObject.AddComponent<LoadingScreenSmokeProbe>();
             expectedPlayers = Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-solo") >= 0
                 ? 1 : LobbySettings.PlayerCount;
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-skin-broadcast") >= 0)
+                expectedPlayers = 2;
         }
 
         private async void Start()
@@ -61,6 +64,14 @@ namespace MushroomSurvival
             {
                 models = gameObject.AddComponent<ModelSyncSmokeProbe>();
                 models.Initialize(session, network);
+            }
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-skin-broadcast") >= 0)
+            {
+                skins = gameObject.AddComponent<SkinBroadcastSmokeProbe>();
+                skins.Initialize(session, network);
+                // The client dresses before it joins, so it enters the room already wearing the skin.
+                if (!host)
+                    await skins.WearBeforeJoinAsync();
             }
             if (!host && LateJoinSmokeProbe.IsRequested)
             {
@@ -131,7 +142,7 @@ namespace MushroomSurvival
                 return;
             if (!succeeded && host && !ClientUiSmokeProbe.IsRequested && session.State.Status == SessionStatus.Lobby &&
                 session.State.PlayerCount == expectedPlayers && (rules == null || rules.LobbyVerified) &&
-                (models == null || models.LobbyVerified))
+                (models == null || models.LobbyVerified) && (skins == null || skins.LobbyVerified))
                 session.StartMatch();
 
             if (!succeeded && session.State.Status == SessionStatus.Playing &&
@@ -182,6 +193,12 @@ namespace MushroomSurvival
                     verifyingReturn = true;
                     quitAt = Time.realtimeSinceStartup + 45f;
                     _ = VerifyResultAsync(presentation.Completion);
+                }
+                if (skins != null)
+                {
+                    skins.BeginMatch();
+                    verifyingReturn = true; // the probe quits with 0 itself; reaching quitAt means it never finished
+                    quitAt = Time.realtimeSinceStartup + 60f;
                 }
                 // With --smoke-end-match the probe only dresses the lobby; the result scene checks the podium.
                 if (models != null && Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-end-match") < 0)

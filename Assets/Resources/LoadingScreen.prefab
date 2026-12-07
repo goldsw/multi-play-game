@@ -393,7 +393,7 @@ MonoBehaviour:
   group: {fileID: 5329892614703515966}
   loadingLabel: {fileID: 8805976679473799296}
   tip: {fileID: 1969721666261546989}
-  minimumSeconds: 1
+  minimumSeconds: 3
   fadeInSeconds: 0.25
   fadeOutSeconds: 0.3
   dotSeconds: 0.4
