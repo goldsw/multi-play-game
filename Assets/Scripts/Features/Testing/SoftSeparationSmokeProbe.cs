@@ -182,9 +182,17 @@ namespace MushroomSurvival
             for (int index = 0; index < 4; index++)
             {
                 Vector3 range = windowMax[index] - windowMin[index];
-                if (Planar(range).magnitude > 0.08f)
+                float spread = Planar(range).magnitude;
+                if (index == 3)
                 {
-                    Fail($"player {index} still moving at the end: range {Planar(range).magnitude:F3} over {Window}s (oscillation).");
+                    // The walker leans into a round box on a frictionless body: a slow slide around the circle is
+                    // legitimate, so only the span along the walking direction counts as oscillation.
+                    var axis = Planar(boxPositions[1] - end[3]).normalized;
+                    spread = Mathf.Abs(Vector3.Dot(Planar(range), axis));
+                }
+                if (spread > 0.08f)
+                {
+                    Fail($"player {index} still moving at the end: range {spread:F3} over {Window}s (oscillation).");
                     yield break;
                 }
             }

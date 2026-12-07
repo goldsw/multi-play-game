@@ -16,7 +16,9 @@ namespace MushroomSurvival
         {
             public NetworkObject Player;
             public Rigidbody Body;
-            public BoxCollider Collider;
+            public CapsuleCollider Collider; // the movement body: what the walls are checked against
+            public Vector3 StaticOffset;
+            public Vector3 StaticHalfExtents;
             public PlayerPositionCorrection Correction;
             public Vector3 Accepted;
             public Vector3 Observed;
@@ -142,6 +144,7 @@ namespace MushroomSurvival
 
             if (freeSlot < 0 || !player.TryGetComponent(out Rigidbody body)
                 || !player.TryGetComponent(out BoxCollider box)
+                || !player.TryGetComponent(out CapsuleCollider capsule)
                 || !player.TryGetComponent(out PlayerPositionCorrection correction))
                 return null;
 
@@ -150,9 +153,11 @@ namespace MushroomSurvival
             {
                 Player = player,
                 Body = body,
-                Collider = box,
+                Collider = capsule,
                 Correction = correction,
                 Accepted = body.position,
+                StaticOffset = Vector3.Scale(capsule.center, scale),
+                StaticHalfExtents = CapsuleHalfExtents(capsule, scale),
                 CenterOffset = Vector3.Scale(box.center, scale),
                 HalfExtents = Vector3.Scale(box.size * 0.5f,
                     new Vector3(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z)))
@@ -306,10 +311,17 @@ namespace MushroomSurvival
             return true;
         }
 
+        private static Vector3 CapsuleHalfExtents(CapsuleCollider capsule, Vector3 scale)
+        {
+            float radius = capsule.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z));
+            float height = Mathf.Max(capsule.height * Mathf.Abs(scale.y), radius * 2f);
+            return new Vector3(radius, height * 0.5f, radius);
+        }
+
         private bool IsClearOfStatics(PlayerState state, Vector3 position, out Vector3 normal)
         {
             normal = Vector3.zero;
-            int count = Physics.OverlapBoxNonAlloc(position + state.CenterOffset, state.HalfExtents,
+            int count = Physics.OverlapBoxNonAlloc(position + state.StaticOffset, state.StaticHalfExtents,
                 staticHits, Quaternion.identity, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {

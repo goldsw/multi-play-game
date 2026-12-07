@@ -40,6 +40,8 @@ GameObject:
   - component: {fileID: 1995087889510212558}
   - component: {fileID: 4125276593929797900}
   - component: {fileID: 3850220199892277254}
+  - component: {fileID: 153880652510029068}
+  - component: {fileID: 1058339233775560628}
   - component: {fileID: 8336294912037570565}
   m_Layer: 0
   m_Name: CubePlayer
@@ -86,7 +88,7 @@ BoxCollider:
     serializedVersion: 2
     m_Bits: 0
   m_LayerOverridePriority: 0
-  m_IsTrigger: 0
+  m_IsTrigger: 1
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
@@ -597,6 +599,42 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.ContactImpulseReceiver
   ShowTopMostFoldoutHeaderGroup: 1
+--- !u!136 &153880652510029068
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7642104388839635564}
+  m_Material: {fileID: 13400000, guid: 5326f2e18af57164d91cf54e7d3035d9, type: 2}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.45
+  m_Height: 1
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &1058339233775560628
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7642104388839635564}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 37158fb0afa0c39468b967f4843a6b15, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.GroundMovement
+  settings: {fileID: 11400000, guid: 84667a9d16d752c4ab62b313788d5074, type: 2}
 --- !u!114 &8336294912037570565
 MonoBehaviour:
   m_ObjectHideFlags: 0

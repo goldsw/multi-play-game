@@ -11,12 +11,15 @@ namespace MushroomSurvival
         private readonly NetworkVariable<CharacterEffects> effectFlags = new();
         private readonly NetworkVariable<EliminationResult> elimination = new();
         private readonly NetworkVariable<double> castEndsAt = new();
+        private readonly NetworkVariable<bool> castIsItem = new();
         private EffectManager effects;
         private Vector3 previousPosition;
         private double lastMovedAt = double.NegativeInfinity;
 
         public CharacterAction Action { get; private set; }
         public CharacterEffects Effects => effectFlags.Value;
+        // True while the current cast is a thrown item (plays the shared throw clip) rather than a skill.
+        public bool CastIsItem => castIsItem.Value;
         public EliminationResult Elimination => elimination.Value;
         public bool IsEliminated => Elimination.Rank > 0;
         public bool StopsMovement => IsEliminated || (Effects & CharacterEffects.Stunned) != 0;
@@ -63,10 +66,12 @@ namespace MushroomSurvival
             effects.ClearEffects();
         }
 
-        internal void PlayCast()
+        internal void PlayCast(bool item = false)
         {
-            if (IsServer)
-                castEndsAt.Value = NetworkManager.ServerTime.Time + 0.25d;
+            if (!IsServer)
+                return;
+            castIsItem.Value = item;
+            castEndsAt.Value = NetworkManager.ServerTime.Time + 0.25d;
         }
 
         private void LateUpdate()

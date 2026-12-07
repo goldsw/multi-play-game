@@ -19,9 +19,11 @@ namespace MushroomSurvival
         public const string StatusEffectSlot = "Anim_StatusEffect";
         public const string EliminatedSlot = "Anim_Eliminated";
         public const string VictorySlot = "Anim_Victory";
+        public const string ThrowSlot = "Anim_Throw";
 
         public static readonly int SpeedParameter = Animator.StringToHash("Speed");
         public static readonly int SkillParameter = Animator.StringToHash("Skill");
+        public static readonly int ThrowParameter = Animator.StringToHash("Throw");
         public static readonly int StunnedParameter = Animator.StringToHash("Stunned");
         public static readonly int EliminatedParameter = Animator.StringToHash("Eliminated");
         public static readonly int VictoryParameter = Animator.StringToHash("Victory");
@@ -193,10 +195,25 @@ namespace MushroomSurvival
             return true;
         }
 
+        // Plays the shared throw clip (Throw slot) for a thrown item. An empty slot skips the Throw state.
+        public bool PlayThrow()
+        {
+            var clip = GetSlot(ThrowSlot);
+            if (clip == null || clip.empty || !Has(ThrowParameter))
+                return false;
+            animator.SetTrigger(ThrowParameter);
+            return true;
+        }
+
         private void OnActionChanged(CharacterAction previous, CharacterAction current)
         {
             if (current == CharacterAction.Casting)
-                PlaySkill(skills != null ? skills.Skill?.AnimationClip : null);
+            {
+                if (state.CastIsItem)
+                    PlayThrow();
+                else
+                    PlaySkill(skills != null ? skills.Skill?.AnimationClip : null);
+            }
             if (Has(ActionParameter))
                 animator.SetInteger(ActionParameter, (int)current);
         }
@@ -219,7 +236,7 @@ namespace MushroomSurvival
 
         private bool Has(int hash) => animator != null && animator.runtimeAnimatorController != null && parameters.Contains(hash);
 
-        // StatusEffect and Eliminated have no art of their own yet: they show the Idle clip until a clip is authored.
+        // A StatusEffect or Eliminated slot with no clip shows the Idle clip.
         private void ApplyStatusEffectFallback()
         {
             var idle = GetSlot(IdleSlot);
