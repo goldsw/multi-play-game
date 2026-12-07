@@ -24,7 +24,7 @@ MonoBehaviour:
   footstepBridge: {fileID: 8300000, guid: ee6c8c0eaaba1fa47bef09d0a25da8b7, type: 3}
   tossed: {fileID: 8300000, guid: e08f53649ed723f4db48a9508e3ead70, type: 3}
   skillDog: {fileID: 8300000, guid: c4882068e034a184fb65e30d1b7627a3, type: 3}
-  skillCat: {fileID: 0}
+  skillCat: {fileID: 8300000, guid: d6388c905d068db48ac6ac4aff5e19d9, type: 3}
   skillRabbit: {fileID: 8300000, guid: 264ea98e0f23d4649937699ed03526c3, type: 3}
   skillDuck: {fileID: 8300000, guid: 1f9bbf3e4284f0b4a9dd8e2ee88c4a86, type: 3}
   skillChipmunk: {fileID: 8300000, guid: 9c093d8ca1501a04e899ca453048c118, type: 3}

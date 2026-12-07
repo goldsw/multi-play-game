@@ -17,6 +17,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Result.unity
     guid: b7b50032f161719418d761d04681219d
+  - enabled: 1
+    path: Assets/Scenes/SkillDebug.unity
+    guid: a164c4e828944cfcbb68cd73c7124d45
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0
