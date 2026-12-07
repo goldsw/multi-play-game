@@ -1,3 +1,4 @@
+using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -11,7 +12,9 @@ namespace MushroomSurvival
         public ulong CasterId { get; private set; }
         protected ulong SourcePlayerId { get; private set; }
         protected SkillDefinition Definition { get; private set; }
-        public string SkillId => Definition.SkillId;
+        // Only the host holds the definition. Other peers read the replicated ID, which is empty until it arrives.
+        private readonly NetworkVariable<FixedString32Bytes> replicatedSkillId = new();
+        public string SkillId => Definition != null ? Definition.SkillId : replicatedSkillId.Value.ToString();
 
         internal abstract bool TryGetSpawnPose(SkillDefinition skill, Collider caster, Collider floor,
             Vector3 direction, out Vector3 position, out Quaternion rotation);
@@ -30,6 +33,7 @@ namespace MushroomSurvival
             if (!IsServer)
                 return;
 
+            replicatedSkillId.Value = Definition.SkillId;
             ticks = NetworkManager.NetworkTickSystem;
             OnEffectStart(ticks.ServerTime.Time);
             ticks.Tick += Tick;
