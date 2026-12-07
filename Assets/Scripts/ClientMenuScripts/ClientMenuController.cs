@@ -177,6 +177,19 @@ namespace MushroomSurvival.ClientUI
             ? profiles.Profile.selectedCharacter
             : ClientCharacterId.Dog;
 
+        public SkinSoundSet EquippedSkillSoundSet
+        {
+            get
+            {
+                if (profiles == null || profiles.Profile == null || catalog == null)
+                    return null;
+                var character = profiles.Profile.selectedCharacter;
+                var loadout = profiles.Profile.LoadoutFor(character);
+                var skin = catalog.FindCosmetic(loadout?.equippedSkinId);
+                return skin != null ? skin.SoundSetFor(character) : null;
+            }
+        }
+
         private sealed class ButtonListener
         {
             public Button button;
@@ -261,7 +274,15 @@ namespace MushroomSurvival.ClientUI
                 }
                 if (action.action == ClientMenuActionType.EquipSelected) equipButton = button;
                 var capturedAction = action;
-                UnityAction callback = () => Dispatch(capturedAction.action, capturedAction.index);
+                UnityAction callback = () =>
+                {
+                    bool isBackAction = capturedAction.action == ClientMenuActionType.CloseRoomSearch ||
+                                        capturedAction.action == ClientMenuActionType.LeaveRoomPreview ||
+                                        (capturedAction.action == ClientMenuActionType.OpenPage &&
+                                         capturedAction.index < currentPage);
+                    SoundManager.Instance?.PlayCue(isBackAction ? SoundCue.UiBack : SoundCue.UiConfirm);
+                    Dispatch(capturedAction.action, capturedAction.index);
+                };
                 button.onClick.AddListener(callback);
                 buttonListeners.Add(new ButtonListener { button = button, callback = callback });
             }
@@ -599,15 +620,23 @@ namespace MushroomSurvival.ClientUI
         // 선택 상품에 연결된 오디오 미리보기를 재생합니다.
         private void PreviewSelectedAudio()
         {
-            if (selectedCosmetic == null || selectedCosmetic.previewAudio == null || previewAudio == null)
+            if (selectedCosmetic == null || selectedCosmetic.previewAudio == null ||
+                (SoundManager.Instance == null && previewAudio == null))
             {
                 SetNotice("연결된 사운드 미리보기 에셋이 없습니다.");
                 return;
             }
-            previewAudio.Stop();
-            previewAudio.clip = selectedCosmetic.previewAudio;
-            previewAudio.volume = MushroomSurvival.GameAudioSettings.EffectsVolume;
-            previewAudio.Play();
+            if (SoundManager.Instance != null)
+            {
+                SoundManager.Instance.PlayClip(selectedCosmetic.previewAudio);
+            }
+            else
+            {
+                previewAudio.Stop();
+                previewAudio.clip = selectedCosmetic.previewAudio;
+                previewAudio.volume = MushroomSurvival.GameAudioSettings.EffectsVolume;
+                previewAudio.Play();
+            }
             SetNotice(selectedCosmetic.DisplayNameFor(SelectedCharacter) + " 미리 듣기");
         }
 
@@ -619,12 +648,16 @@ namespace MushroomSurvival.ClientUI
         {
             var loadout = profiles.Profile.LoadoutFor(profiles.Profile.selectedCharacter);
             var voice = catalog.FindCosmetic(loadout?.equippedVoiceId);
-            if (voice == null || voice.characterAudio == null || previewAudio == null)
+            if (voice == null || voice.characterAudio == null ||
+                (SoundManager.Instance == null && previewAudio == null))
             {
                 SetNotice("장착한 캐릭터 사운드가 연결되지 않았습니다.");
                 return;
             }
-            previewAudio.PlayOneShot(voice.characterAudio, MushroomSurvival.GameAudioSettings.EffectsVolume);
+            if (SoundManager.Instance != null)
+                SoundManager.Instance.PlayClip(voice.characterAudio);
+            else
+                previewAudio.PlayOneShot(voice.characterAudio, MushroomSurvival.GameAudioSettings.EffectsVolume);
             SetNotice("장착한 캐릭터 사운드를 재생합니다.");
         }
 

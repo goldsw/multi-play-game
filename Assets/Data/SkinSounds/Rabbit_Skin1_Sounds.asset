@@ -12,4 +12,4 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e200569d7e5ffe040bb64539440db209, type: 3}
   m_Name: Rabbit_Skin1_Sounds
   m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.ClientUI.SkinSoundSet
-  skillUse: {fileID: 0}
+  skillUse: {fileID: 8300000, guid: 264ea98e0f23d4649937699ed03526c3, type: 3}
