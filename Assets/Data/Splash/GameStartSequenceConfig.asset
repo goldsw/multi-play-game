@@ -16,7 +16,7 @@ MonoBehaviour:
   - name: Team
     stage: 1
     image: {fileID: 0}
-    placeholderText: "\uD300 \uC774\uB984"
+    placeholderText: "20\uC138 \uCD5C\uAC00\uC628"
     size: {x: 1200, y: 400}
     blackBefore: 0.6
     fadeIn: 0.6
