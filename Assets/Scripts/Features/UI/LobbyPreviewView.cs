@@ -45,6 +45,8 @@ namespace MushroomSurvival
 
         // Set by the menu to select the local player's equipped skin model prefab.
         public Func<GameObject> LocalSkinModelPrefab { get; set; }
+        // Set by the menu to select another player's model from the skin their replicated slot carries.
+        public Func<LobbySlotData, GameObject> RemoteSkinModelPrefab { get; set; }
 
         public void Redress()
         {
@@ -89,7 +91,7 @@ namespace MushroomSurvival
                 GameObject selectedModel = null;
                 if (occupied && characterId >= 0 && characterId < slotModels.GetLength(1))
                 {
-                    var skinPrefab = local ? LocalSkinModelPrefab?.Invoke() : null;
+                    var skinPrefab = local ? LocalSkinModelPrefab?.Invoke() : RemoteSkinModelPrefab?.Invoke(slots[index]);
                     var modelPrefab = skinPrefab != null ? skinPrefab : CharacterModelPrefab(characterId);
                     if (modelPrefab != null)
                         selectedModel = GetOrCreateModel(index, characterId, modelPrefab, slotObject.transform);

@@ -236,7 +236,11 @@ namespace MushroomSurvival.ClientUI
             notifiedSkinId = EquippedSkinId;
             MushroomSurvival.PlayerWallet.Changed += OnWalletChanged;
             if (previewAudio != null) previewAudio.playOnAwake = false;
-            if (lobbyPreview != null) lobbyPreview.LocalSkinModelPrefab = GetLocalSkinModelPrefab;
+            if (lobbyPreview != null)
+            {
+                lobbyPreview.LocalSkinModelPrefab = GetLocalSkinModelPrefab;
+                lobbyPreview.RemoteSkinModelPrefab = GetRemoteSkinModelPrefab;
+            }
             BindExistingButtons();
             BindExistingSliders();
             BindLanguageDropdown();
@@ -533,6 +537,10 @@ namespace MushroomSurvival.ClientUI
             if (profiles == null || catalog == null) return null;
             return catalog.ResolveModelPrefab(EquippedSkinId, profiles.Profile.selectedCharacter);
         }
+
+        // 다른 플레이어의 로비 모델은 방 슬롯에 복제된 캐릭터와 스킨 ID로 고릅니다.
+        private GameObject GetRemoteSkinModelPrefab(MushroomSurvival.LobbySlotData slot) =>
+            catalog.ResolveModelPrefab(slot.SkinId.ToString(), ClientMenuCatalog.ToClientCharacterId(slot.CharacterId));
 
         // 선택한 캐릭터가 지금 입고 있는 스킨의 카탈로그 ID입니다. 프로필이 없으면 기본 스킨입니다.
         public string EquippedSkinId
