@@ -30,7 +30,7 @@ namespace MushroomSurvival.Loading
         [SerializeField] private Text loadingLabel;
         [SerializeField] private LoadingTip tip;
         [SerializeField, Min(0f), Tooltip("Shortest time the screen stays up once shown, in seconds.")]
-        private float minimumSeconds = 1f;
+        private float minimumSeconds = 3f;
         [SerializeField, Min(0.01f)] private float fadeInSeconds = 0.25f;
         [SerializeField, Min(0.01f)] private float fadeOutSeconds = 0.3f;
         [SerializeField, Min(0.05f), Tooltip("Seconds between one more dot.")]
