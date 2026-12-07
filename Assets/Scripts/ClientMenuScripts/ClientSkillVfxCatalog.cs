@@ -9,7 +9,8 @@ namespace MushroomSurvival.ClientUI
         public GameObject prefab;
         public Vector3 localOffset;
         public Vector3 localEulerAngles;
-        [Min(0.01f)] public float scale = 1f;
+        [Min(0.01f), Tooltip("Multiplier applied to the prefab's authored root scale.")]
+        public float scale = 1f;
     }
 
     [Serializable]

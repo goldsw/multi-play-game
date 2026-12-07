@@ -2068,9 +2068,9 @@ MonoBehaviour:
   - {fileID: 234879181}
   characterModelPrefabs:
   - {fileID: 5394620542522448562, guid: a3879fc82799ebd47a15cb15b5b3741f, type: 3}
-  - {fileID: 6085522596336622939, guid: 6088597f09f9cae4aa30ef43ce589cac, type: 3}
-  - {fileID: 2445942755557747207, guid: cc035a39a61821c438f1ba362108bc93, type: 3}
   - {fileID: 1314876312174469424, guid: b1f6508da5c2ba64ca0d170c8db6603f, type: 3}
+  - {fileID: 2445942755557747207, guid: cc035a39a61821c438f1ba362108bc93, type: 3}
+  - {fileID: 6085522596336622939, guid: 6088597f09f9cae4aa30ef43ce589cac, type: 3}
   modelLocalPosition: {x: 0, y: -0.55, z: 0}
   modelLocalScale: {x: 1, y: 1, z: 1}
   floorHeight: 0

@@ -420,7 +420,9 @@ namespace MushroomSurvival.ClientUI
             Quaternion rotation = target != null ? target.rotation * localRotation : localRotation;
 
             var visualObject = Instantiate(prefab, position, rotation);
-            visualObject.transform.localScale *= Mathf.Max(0.01f, settings.scale);
+            // Restore the prefab-authored root scale explicitly before applying the per-entry multiplier.
+            // This keeps imported effects (for example Lana FX authored at 0.33) from spawning at unit scale.
+            visualObject.transform.localScale = prefab.transform.localScale * Mathf.Max(0.01f, settings.scale);
 
             var lifetime = visualObject.GetComponent<ClientSkillVfxInstance>();
             if (lifetime == null)

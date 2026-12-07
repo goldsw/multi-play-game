@@ -27,7 +27,6 @@ namespace MushroomSurvival.ClientUI
         private Transform followTarget;
         private Vector3 followOffset;
         private Quaternion followRotation;
-        private Vector3 baseScale;
         private float createdAt;
         private float fadeAt;
         private float expiresAt;
@@ -51,7 +50,6 @@ namespace MushroomSurvival.ClientUI
             bool releaseWhenParticlesStop)
         {
             createdAt = Time.unscaledTime;
-            baseScale = transform.localScale;
             followTarget = target;
             followWasSet = target != null;
             followOffset = localOffset;
@@ -200,7 +198,6 @@ namespace MushroomSurvival.ClientUI
         private void ApplyFade(float alpha)
         {
             float amount = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(alpha));
-            transform.localScale = baseScale * amount;
 
             for (int index = 0; index < fadeTargets.Count; index++)
             {
