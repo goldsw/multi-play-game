@@ -30,6 +30,7 @@ namespace MushroomSurvival
                 {
                     CheckVariant(variant);
                     CheckStateMachine(variant);
+                    CheckStopTiming(variant);
                 }
             }
             catch (System.Exception exception)
@@ -124,7 +125,7 @@ namespace MushroomSurvival
 
             driver.SetSpeed(3f);
             Step(animator, 0.5f);
-            Check(In(animator, "Move") && StateName(animator) == moveName, $"{label}: Speed>0.1 -> Move plays {moveName} ({StateName(animator)})");
+            Check(In(animator, "Move") && StateName(animator) == moveName, $"{label}: Speed>0.5 -> Move plays {moveName} ({StateName(animator)})");
             driver.SetSpeed(0f);
             Step(animator, 0.5f);
             Check(In(animator, "Idle"), $"{label}: Speed 0 -> Idle");
@@ -170,6 +171,74 @@ namespace MushroomSurvival
             driver.SetEliminated(false);
             Step(animator, 0.4f);
             Check(In(animator, "Idle"), $"{label}: rematch reset -> Idle");
+
+            Object.DestroyImmediate(host);
+        }
+
+        // Walking speed 4 m/s at 60 fps: how soon Move starts leaving for Idle, and that small pushes never start Move.
+        private static void CheckStopTiming(CharacterAnimatorSetup.Variant variant)
+        {
+            const float frame = 1f / 60f, walk = 4f, limit = 0.15f;
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(variant.PrefabPath);
+            var controller = AssetDatabase.LoadAssetAtPath<AnimatorOverrideController>(variant.OverridePath);
+            if (prefab == null || controller == null)
+                return;
+
+            var host = new GameObject("timing-" + variant.Id);
+            var root = (GameObject)PrefabUtility.InstantiatePrefab(prefab, host.transform);
+            var animator = root.GetComponent<Animator>();
+            var driver = host.AddComponent<CharacterAnimator>();
+            driver.Bind(animator, controller);
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            animator.Rebind();
+
+            void Frame(float speed)
+            {
+                driver.SetSpeed(speed, frame);
+                animator.Update(frame);
+            }
+            bool Leaving() => In(animator, "Move") && animator.IsInTransition(0) && animator.GetNextAnimatorStateInfo(0).IsName("Idle");
+            void Walk()
+            {
+                for (int index = 0; index < 60; index++)
+                    Frame(walk);
+            }
+            int FramesUntilLeaving(System.Func<float, float> speedAt)
+            {
+                Walk();
+                for (int index = 1; index <= 120; index++)
+                {
+                    Frame(speedAt(index * frame));
+                    if (Leaving())
+                        return index;
+                }
+                return int.MaxValue;
+            }
+
+            int step = FramesUntilLeaving(_ => 0f);
+            Check(step * frame <= limit, $"{variant.Id}: Speed {walk} -> 0 starts Move->Idle after {step} frames ({step * frame:F3}s, limit {limit}s)");
+            // Releasing the input: the body brakes at the movement acceleration (24 m/s^2) instead of stopping at once.
+            int braking = FramesUntilLeaving(time => Mathf.Max(0f, walk - 24f * time));
+            Debug.Log($"STOP_TIMING {variant.Id}: with braking, Move->Idle starts after {braking} frames ({braking * frame:F3}s)");
+
+            Walk();
+            Frame(0f);
+            bool left = Leaving();
+            for (int index = 0; index < 30; index++)
+            {
+                Frame(walk);
+                left |= !In(animator, "Move") || animator.IsInTransition(0);
+            }
+            Check(!left, $"{variant.Id}: one stalled frame while walking stays in Move");
+
+            animator.Rebind();
+            bool moved = false;
+            for (int index = 0; index < 60; index++)
+            {
+                Frame(0.2f);
+                moved |= !In(animator, "Idle") || animator.IsInTransition(0);
+            }
+            Check(!moved, $"{variant.Id}: Speed 0.2 stays in Idle");
 
             Object.DestroyImmediate(host);
         }
