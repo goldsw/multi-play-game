@@ -43,6 +43,7 @@ GameObject:
   - component: {fileID: 153880652510029068}
   - component: {fileID: 1058339233775560628}
   - component: {fileID: 8336294912037570565}
+  - component: {fileID: 8472019365501234567}
   m_Layer: 0
   m_Name: CubePlayer
   m_TagString: Untagged
@@ -653,3 +654,22 @@ MonoBehaviour:
   heightFill: 1
   turnDegreesPerSecond: 720
   turnMinimumSpeed: 0.3
+--- !u!114 &8472019365501234567
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7642104388839635564}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7c3e91a4d5b24f08a6e1b2f09d8c4a17, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MushroomSurvival.MovementDebugVectors
+  drawVectors: 0
+  ownerOnly: 1
+  remoteVelocity: 1
+  lengthScale: 0.5
+  velocityColor: {r: 1, g: 0, b: 0, a: 1}
+  normalColor: {r: 0.6, g: 0.2, b: 0.9, a: 1}
+  slideColor: {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
