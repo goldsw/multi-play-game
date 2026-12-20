@@ -7,7 +7,7 @@ namespace MushroomSurvival
 {
     /// <summary>
     /// Draws the vectors the movement code works with, so the sliding along floors and walls can be seen:
-    /// red = the Rigidbody velocity, purple = the floor and wall normals, yellow = the sliding vectors.
+    /// red = the Rigidbody velocity, purple = the floor and wall normals, orange = the sliding vectors.
     /// It only reads values the movement code already computed (<see cref="GroundMovement"/>,
     /// <see cref="WallContactResponse"/>, the Rigidbody) and changes nothing. Off by default (tick "Draw Vectors" in the
     /// Inspector). Everything but the (empty) component is compiled only in the editor and in development builds, so a
@@ -26,7 +26,7 @@ namespace MushroomSurvival
         [SerializeField, Min(0.01f)] private float lengthScale = 0.5f;
         [SerializeField] private Color velocityColor = Color.red;
         [SerializeField] private Color normalColor = new(0.6f, 0.2f, 0.9f);
-        [SerializeField] private Color slideColor = Color.yellow;
+        [SerializeField] private Color slideColor = new(1f, 0.5f, 0f);
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         private struct Arrow

@@ -672,4 +672,4 @@ MonoBehaviour:
   lengthScale: 0.5
   velocityColor: {r: 1, g: 0, b: 0, a: 1}
   normalColor: {r: 0.6, g: 0.2, b: 0.9, a: 1}
-  slideColor: {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
+  slideColor: {r: 1, g: 0.5, b: 0, a: 1}
