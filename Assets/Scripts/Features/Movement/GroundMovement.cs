@@ -69,6 +69,11 @@ namespace MushroomSurvival
         /// <summary>True while the body is being lifted over a ledge.</summary>
         public bool IsStepping => stepping;
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>Debug only: the planar velocity projected onto the floor of the last <see cref="Drive"/> call (zero in the air).</summary>
+        public Vector3 LastSlideVelocity { get; private set; }
+#endif
+
         public void Configure(GroundMovementSettings value) => settings = value;
 
         private void Awake()
@@ -94,6 +99,9 @@ namespace MushroomSurvival
         public Vector3 Drive(Vector3 planar, Vector3 velocity)
         {
             planar.y = 0f;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            LastSlideVelocity = Vector3.zero;
+#endif
             var air = new Vector3(planar.x, velocity.y, planar.z);
             if (settings == null)
                 return air;
@@ -137,6 +145,10 @@ namespace MushroomSurvival
                 if (along.sqrMagnitude > 1e-8f)
                     target = along.normalized * speed;
             }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            LastSlideVelocity = target;
+#endif
 
             // Closes the gap to the floor in a few steps instead of one, so it cannot be overshot into the floor.
             if (floor.Gap > SnapTolerance)

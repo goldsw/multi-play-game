@@ -12,6 +12,16 @@ namespace MushroomSurvival
 
         public Vector3 LastReactionForce { get; private set; }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        private readonly List<Vector3> lastWallNormals = new(4);
+
+        /// <summary>Debug only: the wall normals that <see cref="ApplyReaction"/> used in the last physics step.</summary>
+        public IReadOnlyList<Vector3> LastWallNormals => lastWallNormals;
+
+        /// <summary>Debug only: the movement force left after the wall normals were projected out (the sliding force).</summary>
+        public Vector3 LastSlideForce { get; private set; }
+#endif
+
         private void Awake()
         {
             body = GetComponent<Rigidbody>();
@@ -63,6 +73,11 @@ namespace MushroomSurvival
                     allowedForce -= intoWall * normal;
             }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            lastWallNormals.Clear();
+            lastWallNormals.AddRange(wallNormals);
+            LastSlideForce = allowedForce;
+#endif
             wallNormals.Clear();
             LastReactionForce = allowedForce - movementForce;
             body.AddForce(LastReactionForce, ForceMode.Force);
@@ -72,6 +87,10 @@ namespace MushroomSurvival
         {
             wallNormals.Clear();
             LastReactionForce = Vector3.zero;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            lastWallNormals.Clear();
+            LastSlideForce = Vector3.zero;
+#endif
         }
 
         private void OnDisable() => ClearContacts();
