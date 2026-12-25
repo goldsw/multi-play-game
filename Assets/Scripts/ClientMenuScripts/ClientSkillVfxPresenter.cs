@@ -406,36 +406,10 @@ namespace MushroomSurvival.ClientUI
             float fadeSeconds,
             bool destroyWhenParticlesStop)
         {
-            if (settings == null || settings.prefab == null)
-                return null;
-
-            var prefab = settings.prefab;
-            if (prefab == null)
-                return null;
-
-            Vector3 position = target != null
-                ? target.TransformPoint(settings.localOffset)
-                : settings.localOffset;
-            Quaternion localRotation = Quaternion.Euler(settings.localEulerAngles);
-            Quaternion rotation = target != null ? target.rotation * localRotation : localRotation;
-
-            var visualObject = Instantiate(prefab, position, rotation);
-            // Restore the prefab-authored root scale explicitly before applying the per-entry multiplier.
-            // This keeps imported effects (for example Lana FX authored at 0.33) from spawning at unit scale.
-            visualObject.transform.localScale = prefab.transform.localScale * Mathf.Max(0.01f, settings.scale);
-
-            var lifetime = visualObject.GetComponent<ClientSkillVfxInstance>();
-            if (lifetime == null)
-                lifetime = visualObject.AddComponent<ClientSkillVfxInstance>();
-
-            lifetime.Initialize(
-                followTarget ? target : null,
-                settings.localOffset,
-                localRotation,
-                duration,
-                fadeSeconds,
-                destroyWhenParticlesStop);
-            return lifetime;
+            var manager = VfxManager.GetOrCreate();
+            return manager != null
+                ? manager.Play(settings, target, followTarget, duration, fadeSeconds, destroyWhenParticlesStop)
+                : null;
         }
     }
 }

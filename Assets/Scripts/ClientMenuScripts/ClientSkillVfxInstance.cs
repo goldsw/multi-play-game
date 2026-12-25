@@ -6,6 +6,8 @@ namespace MushroomSurvival.ClientUI
     /// <summary>Client-only lifetime and fade control for a spawned skill VFX instance.</summary>
     public sealed class ClientSkillVfxInstance : MonoBehaviour
     {
+        private const float LoopingOneShotLifetimeSeconds = 10f;
+
         private sealed class FadeTarget
         {
             public Renderer renderer;
@@ -34,6 +36,7 @@ namespace MushroomSurvival.ClientUI
         private bool followWasSet;
         private bool timed;
         private bool fading;
+        private bool waitForParticles;
 
         private void Awake()
         {
@@ -50,6 +53,9 @@ namespace MushroomSurvival.ClientUI
             bool releaseWhenParticlesStop)
         {
             createdAt = Time.unscaledTime;
+            timed = false;
+            fading = false;
+            waitForParticles = false;
             followTarget = target;
             followWasSet = target != null;
             followOffset = localOffset;
@@ -69,11 +75,21 @@ namespace MushroomSurvival.ClientUI
             }
             else if (releaseWhenParticlesStop)
             {
-                timed = true;
-                float naturalLifetime = EstimateParticleLifetime();
-                float minimumLifetime = fadeSeconds + 0.05f;
-                expiresAt = createdAt + Mathf.Max(naturalLifetime, minimumLifetime);
-                fadeAt = expiresAt - fadeSeconds;
+                // Observe all systems instead of truncating curve-driven or delayed particles
+                // with an estimated duration. Looping one-shots retain a bounded fallback.
+                waitForParticles = particles != null && particles.Length > 0;
+                bool hasLoop = false;
+                if (particles != null)
+                    for (int index = 0; index < particles.Length; index++)
+                        if (particles[index] != null && particles[index].gameObject.activeInHierarchy &&
+                            particles[index].main.loop)
+                            hasLoop = true;
+                if (hasLoop || !waitForParticles)
+                {
+                    timed = true;
+                    expiresAt = createdAt + (hasLoop ? LoopingOneShotLifetimeSeconds : fadeSeconds + 0.05f);
+                    fadeAt = expiresAt - fadeSeconds;
+                }
             }
 
             ApplyFade(1f);
@@ -108,6 +124,22 @@ namespace MushroomSurvival.ClientUI
                 fading = true;
             }
 
+            if (waitForParticles && !fading && now > createdAt)
+            {
+                bool alive = false;
+                for (int index = 0; index < particles.Length; index++)
+                    if (particles[index] != null && particles[index].IsAlive(true))
+                    {
+                        alive = true;
+                        break;
+                    }
+                if (!alive)
+                {
+                    Destroy(gameObject);
+                    return;
+                }
+            }
+
             float fadeOut = fading
                 ? 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((now - fadeAt) / Mathf.Max(0.001f, expiresAt - fadeAt)))
                 : 1f;
@@ -134,27 +166,6 @@ namespace MushroomSurvival.ClientUI
             for (int index = 0; index < particles.Length; index++)
                 if (particles[index] != null)
                     particles[index].Stop(true, ParticleSystemStopBehavior.StopEmitting);
-        }
-
-        private float EstimateParticleLifetime()
-        {
-            if (particles == null)
-                return 0.8f;
-
-            float maximum = 0.35f;
-            for (int index = 0; index < particles.Length; index++)
-            {
-                if (particles[index] == null)
-                    continue;
-
-                var main = particles[index].main;
-                float delay = Mathf.Max(0f, main.startDelay.constantMax);
-                float emission = Mathf.Max(0f, main.duration);
-                float particleLife = Mathf.Max(0.05f, main.startLifetime.constantMax);
-                maximum = Mathf.Max(maximum, delay + emission + particleLife);
-            }
-
-            return Mathf.Clamp(maximum, 0.35f, 10f);
         }
 
         private void CacheFadeTargets()
